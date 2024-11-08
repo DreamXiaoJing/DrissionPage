@@ -76,6 +76,9 @@ class ChromiumOptions(object):
 
         return
 
+    def __repr__(self):
+        return f'<ChromiumOptions at {id(self)}>'
+
     @property
     def download_path(self):
         return self._download_path
@@ -268,7 +271,8 @@ class ChromiumOptions(object):
 
     def incognito(self, on_off=True):
         on_off = None if on_off else False
-        return self.set_argument('--incognito', on_off)
+        self.set_argument('--incognito', on_off)
+        return self.set_argument('--inprivate', on_off)  # edge
 
     def new_env(self, on_off=True):
         self._new_env = on_off
@@ -332,7 +336,7 @@ class ChromiumOptions(object):
         return self
 
     def set_address(self, address):
-        address = address.replace('localhost', '127.0.0.1').lstrip('http://').lstrip('https://')
+        address = address.replace('localhost', '127.0.0.1').lstrip('htps:/')
         self._address = address
         return self
 
@@ -422,6 +426,3 @@ class ChromiumOptions(object):
 
     def save_to_default(self):
         return self.save('default')
-
-    def __repr__(self):
-        return f'<ChromiumOptions at {id(self)}>'

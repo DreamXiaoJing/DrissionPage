@@ -8,16 +8,17 @@
 from pathlib import Path
 from typing import Union, Tuple, List, Optional
 
-from .._base.browser import Chromium
+from .._base.chromium import Chromium
 from .._configs.chromium_options import ChromiumOptions
 from .._pages.chromium_base import ChromiumBase
-from .._pages.tabs import ChromiumTab
+from .._pages.chromium_tab import ChromiumTab
 from .._units.rect import TabRect
 from .._units.setter import ChromiumPageSetter
 from .._units.waiter import ChromiumPageWaiter
 
 
 class ChromiumPage(ChromiumBase):
+    """用于管理浏览器和一个标签页的类"""
     _PAGES: dict = ...
     tab: ChromiumPage = ...
     _browser: Chromium = ...
@@ -26,23 +27,19 @@ class ChromiumPage(ChromiumBase):
 
     def __new__(cls,
                 addr_or_opts: Union[str, int, ChromiumOptions] = None,
-                tab_id: str = None,
-                timeout: float = None):
+                tab_id: str = None):
         """
         :param addr_or_opts: 浏览器地址:端口、ChromiumOptions对象或端口数字（int）
         :param tab_id: 要控制的标签页id，不指定默认为激活的
-        :param timeout: 超时时间（秒）
         """
         ...
 
     def __init__(self,
                  addr_or_opts: Union[str, int, ChromiumOptions] = None,
-                 tab_id: str = None,
-                 timeout: float = None):
+                 tab_id: str = None):
         """
         :param addr_or_opts: 浏览器地址:端口、ChromiumOptions对象或端口数字（int）
         :param tab_id: 要控制的标签页id，不指定默认为激活的
-        :param timeout: 超时时间（秒）
         """
         ...
 
@@ -201,10 +198,10 @@ class ChromiumPage(ChromiumBase):
 
     def close_tabs(self,
                    tabs_or_ids: Union[str, ChromiumTab, List[Union[str, ChromiumTab]],
-                   Tuple[Union[str, ChromiumTab]]] = None,
+                                Tuple[Union[str, ChromiumTab]]],
                    others: bool = False) -> None:
-        """关闭传入的标签页，默认关闭当前页。可传入多个
-        :param tabs_or_ids: 要关闭的标签页对象或id，可传入列表或元组，为None时关闭当前页
+        """关闭传入的标签页，可传入多个
+        :param tabs_or_ids: 要关闭的标签页对象或id，可传入列表或元组
         :param others: 是否关闭指定标签页之外的
         :return: None
         """

@@ -5,16 +5,17 @@
 @Copyright: (c) 2024 by g1879, Inc. All Rights Reserved.
 @License  : BSD 3-Clause.
 """
-from typing import Union, Tuple, List, Any
+from typing import Union, Tuple, Any
 
 from .downloader import DownloadMission
-from .._base.browser import Chromium
+from .._base.chromium import Chromium
 from .._elements.chromium_element import ChromiumElement
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_frame import ChromiumFrame
 from .._pages.chromium_page import ChromiumPage
-from .._pages.mix_page import MixPage
-from .._pages.tabs import ChromiumTab, MixTab
+from .._pages.chromium_tab import ChromiumTab
+from .._pages.mix_tab import MixTab
+from .._pages.web_page import WebPage
 
 
 class OriginWaiter(object):
@@ -26,7 +27,7 @@ class OriginWaiter(object):
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: 调用等待的对象
         """
         ...
 
@@ -44,23 +45,23 @@ class BrowserWaiter(OriginWaiter):
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: Chromium对象
         """
         ...
 
     def new_tab(self,
                 timeout: float = None,
-                curr_tab: Union[str, ChromiumTab] = None,
+                curr_tab: Union[str, ChromiumTab, MixTab] = None,
                 raise_err: bool = None) -> Union[str, bool]:
         """等待新标签页出现
-        :param timeout: 超时时间（秒），为None则使用页面对象timeout属性
+        :param timeout: 超时时间（秒），为None则使用对象timeout属性
         :param curr_tab: 指定当前最新的tab对象或tab id，用于判断新tab出现，为None自动获取
         :param raise_err: 等待失败时是否报错，为None时根据Settings设置
         :return: 等到新标签页返回其id，否则返回False
         """
         ...
 
-    def download_begin(self, timeout: float = None, cancel_it: bool = False) -> DownloadMission:
+    def download_begin(self, timeout: float = None, cancel_it: bool = False) -> Union[DownloadMission, False]:
         """等待浏览器下载开始，可将其拦截
         :param timeout: 超时时间（秒），None使用页面对象超时时间
         :param cancel_it: 是否取消该任务
@@ -68,7 +69,7 @@ class BrowserWaiter(OriginWaiter):
         """
         ...
 
-    def all_downloads_done(self, timeout: float = None, cancel_if_timeout: bool = True) -> bool:
+    def downloads_done(self, timeout: float = None, cancel_if_timeout: bool = True) -> bool:
         """等待所有浏览器下载任务结束
         :param timeout: 超时时间（秒），为None时无限等待
         :param cancel_if_timeout: 超时时是否取消剩余任务
@@ -150,11 +151,11 @@ class BaseWaiter(OriginWaiter):
         """等待自动填写上传文件路径"""
         ...
 
-    def download_begin(self, timeout: float = None, cancel_it: bool = False) -> Union[DownloadMission, bool]:
+    def download_begin(self, timeout: float = None, cancel_it: bool = False) -> Union[DownloadMission, bool, dict]:
         """等待浏览器下载开始，可将其拦截
         :param timeout: 超时时间（秒），None使用页面对象超时时间
         :param cancel_it: 是否取消该任务
-        :return: 成功返回任务对象，失败返回False
+        :return: 成功返回任务对象（cancel_it为True时返回dict格式的下载信息），失败返回False
         """
         ...
 
@@ -162,7 +163,7 @@ class BaseWaiter(OriginWaiter):
                    text: str,
                    exclude: bool = False,
                    timeout: float = None,
-                   raise_err: bool = None) -> bool:
+                   raise_err: bool = None) -> ChromiumBase:
         """等待url变成包含或不包含指定文本
         :param text: 用于识别的文本
         :param exclude: 是否排除，为True时当url不包含text指定文本时返回True
@@ -176,7 +177,7 @@ class BaseWaiter(OriginWaiter):
                      text: str,
                      exclude: bool = False,
                      timeout: float = None,
-                     raise_err: bool = None) -> bool:
+                     raise_err: bool = None) -> ChromiumBase:
         """等待title变成包含或不包含指定文本
         :param text: 用于识别的文本
         :param exclude: 是否排除，为True时当title不包含text指定文本时返回True
@@ -218,7 +219,7 @@ class BaseWaiter(OriginWaiter):
 
 
 class TabWaiter(BaseWaiter):
-    _owner: Union[ChromiumTab, MixTab] = ...
+    _owner: ChromiumTab = ...
 
     def __init__(self, owner: ChromiumTab):
         """
@@ -232,7 +233,7 @@ class TabWaiter(BaseWaiter):
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: ChromiumTab对象
         """
         ...
 
@@ -246,8 +247,11 @@ class TabWaiter(BaseWaiter):
         """
         ...
 
-    def alert_closed(self) -> ChromiumTab:
-        """等待弹出框关闭"""
+    def alert_closed(self, timeout: float = None) -> ChromiumTab:
+        """等待弹出框关闭
+        :param timeout: 超时时间，为None无限等待
+        :return: 标签页对象自己
+        """
         ...
 
     def url_change(self,
@@ -280,7 +284,7 @@ class TabWaiter(BaseWaiter):
 
 
 class MixTabWaiter(BaseWaiter):
-    _owner: Union[ChromiumTab, MixTab] = ...
+    _owner: MixTab = ...
 
     def __init__(self, owner: MixTab):
         """
@@ -294,7 +298,7 @@ class MixTabWaiter(BaseWaiter):
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: MixTab对象
         """
         ...
 
@@ -308,8 +312,11 @@ class MixTabWaiter(BaseWaiter):
         """
         ...
 
-    def alert_closed(self) -> MixTab:
-        """等待弹出框关闭"""
+    def alert_closed(self, timeout: float = None) -> MixTab:
+        """等待弹出框关闭
+        :param timeout: 超时时间，为None无限等待
+        :return: 标签页对象自己
+        """
         ...
 
     def url_change(self,
@@ -342,7 +349,7 @@ class MixTabWaiter(BaseWaiter):
 
 
 class ChromiumPageWaiter(TabWaiter):
-    _owner: Union[ChromiumPage, MixPage] = ...
+    _owner: Union[ChromiumPage, WebPage] = ...
 
     def __init__(self, owner: ChromiumPage):
         """
@@ -356,7 +363,7 @@ class ChromiumPageWaiter(TabWaiter):
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: ChromiumPage对象
         """
         ...
 
@@ -409,10 +416,10 @@ class ChromiumPageWaiter(TabWaiter):
         ...
 
 
-class MixPageWaiter(TabWaiter):
-    _owner: Union[ChromiumPage, MixPage] = ...
+class WebPageWaiter(TabWaiter):
+    _owner: Union[ChromiumPage, WebPage] = ...
 
-    def __init__(self, owner: MixPage):
+    def __init__(self, owner: WebPage):
         """
         :param owner: Page对象
         """
@@ -420,11 +427,11 @@ class MixPageWaiter(TabWaiter):
 
     def __call__(self,
                  second: float,
-                 scope: float = None) -> MixPage:
+                 scope: float = None) -> WebPage:
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: WebPage对象
         """
         ...
 
@@ -452,7 +459,7 @@ class MixPageWaiter(TabWaiter):
                    text: str,
                    exclude: bool = False,
                    timeout: float = None,
-                   raise_err: bool = None) -> Union[False, MixPage]:
+                   raise_err: bool = None) -> Union[False, WebPage]:
         """等待url变成包含或不包含指定文本
         :param text: 用于识别的文本
         :param exclude: 是否排除，为True时当url不包含text指定文本时返回True
@@ -466,7 +473,7 @@ class MixPageWaiter(TabWaiter):
                      text: str,
                      exclude: bool = False,
                      timeout: float = None,
-                     raise_err: bool = None) -> Union[False, MixPage]:
+                     raise_err: bool = None) -> Union[False, WebPage]:
         """等待title变成包含或不包含指定文本
         :param text: 用于识别的文本
         :param exclude: 是否排除，为True时当title不包含text指定文本时返回True
@@ -493,7 +500,7 @@ class ElementWaiter(OriginWaiter):
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: ChromiumElement对象
         """
         ...
 
@@ -526,7 +533,7 @@ class ElementWaiter(OriginWaiter):
         """
         ...
 
-    def covered(self, timeout: float = None, raise_err: bool = None) -> Union[False, int]:
+    def covered(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
         """等待当前元素被遮盖
         :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
         :param raise_err: 等待失败时是否报错，为None时根据Settings设置
@@ -580,11 +587,11 @@ class ElementWaiter(OriginWaiter):
 
     def has_rect(self,
                  timeout: float = None,
-                 raise_err: bool = None) -> Union[False, List[Tuple[float, float]]]:
+                 raise_err: bool = None) -> Union[ChromiumElement, False]:
         """等待当前元素有大小及位置属性
         :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
         :param raise_err: 等待失败时是否报错，为None时根据Settings设置
-        :return: 成功返回元素四角坐标（左上 右上 右下 左下），失败返回False
+        :return: 成功返回元素对象，失败返回False
         """
         ...
 
@@ -632,7 +639,7 @@ class FrameWaiter(BaseWaiter, ElementWaiter):
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: ChromiumFrame对象
         """
         ...
 
@@ -663,3 +670,111 @@ class FrameWaiter(BaseWaiter, ElementWaiter):
         :return: 等待成功返回页面对象，否则返回False
         """
         ...
+
+    def deleted(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待元素从dom删除
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def displayed(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待元素从dom显示
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def hidden(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待元素从dom隐藏
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def has_rect(self,
+                 timeout: float = None,
+                 raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待当前元素有大小及位置属性
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def covered(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待当前元素被遮盖
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回覆盖元素id，返回False
+        """
+        ...
+
+    def not_covered(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待当前元素不被遮盖
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def enabled(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待当前元素变成可用
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def disabled(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待当前元素变成不可用
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def disabled_or_deleted(self, timeout: float = None, raise_err: bool = None) -> bool:
+        """等待当前元素变成不可用或从DOM移除
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def clickable(self,
+                  wait_moved: bool = True,
+                  timeout: float = None,
+                  raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待当前元素可被点击
+        :param wait_moved: 是否等待元素运动结束
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+    def stop_moving(self,
+                    timeout: float = None,
+                    gap: float = .1,
+                    raise_err: bool = None) -> Union[ChromiumFrame, False]:
+        """等待当前元素停止运动
+        :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
+        :param gap: 检测间隔时间
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 成功返回元素对象，失败返回False
+        """
+        ...
+
+
+def wait_mission(browser: Chromium, tid: str, timeout: float = None) -> Union[DownloadMission, False]:
+    """等待下载任务
+    :param browser: Chromium对象
+    :param tid: 标签页id
+    :param timeout: 超时时间
+    :return:
+    """
+    ...

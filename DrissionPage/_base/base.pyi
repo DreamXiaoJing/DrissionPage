@@ -6,21 +6,26 @@
 @License  : BSD 3-Clause.
 """
 from abc import abstractmethod
-from typing import Union, Tuple, List, Any, Optional
+from typing import Union, Tuple, List, Any, Optional, Dict
 
 from DownloadKit import DownloadKit
+from requests import Session
+from requests.structures import CaseInsensitiveDict
 
+from .._configs.session_options import SessionOptions
+from .._elements.chromium_element import ChromiumElement
 from .._elements.none_element import NoneElement
 from .._elements.session_element import SessionElement
 from .._functions.elements import SessionElementsList
 from .._pages.chromium_frame import ChromiumFrame
 from .._pages.chromium_page import ChromiumPage
-from .._pages.mix_page import MixPage
 from .._pages.session_page import SessionPage
+from .._pages.web_page import WebPage
 
 
 class BaseParser(object):
     _type: str
+    timeout: float
 
     def __call__(self, locator: Union[Tuple[str, str], str], index: int = 1): ...
 
@@ -30,6 +35,23 @@ class BaseParser(object):
             timeout: float = None): ...
 
     def eles(self, locator: Union[Tuple[str, str], str], timeout=None): ...
+
+    def find(self,
+             locators: Union[str, List[str], tuple],
+             any_one: bool = True,
+             first_ele: bool = True,
+             timeout: float = None) -> Union[Dict[str, ChromiumElement], Dict[str, SessionElement],
+    Dict[str, List[ChromiumElement]], Dict[str, List[SessionElement]], Tuple[str, SessionElement],
+    Tuple[str, ChromiumElement]]:
+        """传入多个定位符，获取多个ele
+        :param locators: 定位符组成的列表
+        :param any_one: 是否任何一个定位符找到结果即返回
+        :param first_ele: 每个定位符是否只获取第一个元素
+        :param timeout: 超时时间（秒）
+        :return: any_one为True时，返回一个找到的元素定位符和对象组成的元组，格式：(loc, ele)，全都没找到返回(None, None)
+                 any_one为False时，返回dict格式，key为定位符，value为找到的元素或列表
+        """
+        ...
 
     # ----------------以下属性或方法待后代实现----------------
     @property
@@ -50,7 +72,7 @@ class BaseParser(object):
 
     def _find_elements(self,
                        locator: Union[Tuple[str, str], str],
-                       timeout: float = None,
+                       timeout: float,
                        index: Optional[int] = 1,
                        relative: bool = False,
                        raise_err: bool = None): ...
@@ -60,6 +82,11 @@ class BaseElement(BaseParser):
     owner: BasePage = ...
 
     def __init__(self, owner: BasePage = None): ...
+
+    @property
+    def timeout(self) -> float:
+        """返回其查找元素时超时时间"""
+        ...
 
     # ----------------以下属性或方法由后代实现----------------
     @property
@@ -325,7 +352,7 @@ class DrissionElement(BaseElement):
     @abstractmethod
     def attr(self, name: str) -> str: ...
 
-    def _get_ele_path(self, mode) -> str: ...
+    def _get_ele_path(self, xpath: bool = True) -> str: ...
 
 
 class BasePage(BaseParser):
@@ -338,7 +365,10 @@ class BasePage(BaseParser):
     _DownloadKit: Optional[DownloadKit] = ...
     _none_ele_return_value: bool = ...
     _none_ele_value: Any = ...
-    _page: Union[ChromiumPage, SessionPage, MixPage] = ...
+    _page: Union[ChromiumPage, SessionPage, WebPage] = ...
+    _session: Optional[Session] = ...
+    _headers: Optional[CaseInsensitiveDict] = ...
+    _session_options: Optional[SessionOptions] = ...
 
     def __init__(self): ...
 
@@ -369,6 +399,17 @@ class BasePage(BaseParser):
         :param interval: 重试间隔
         :return: 重试次数、间隔、是否文件组成的tuple
         """
+        ...
+
+    def _set_session_options(self, session_or_options: Union[Session, SessionOptions] = None) -> None:
+        """启动配置
+        :param session_or_options: Session、SessionOptions对象
+        :return: None
+        """
+        ...
+
+    def _create_session(self) -> None:
+        """创建内建Session对象"""
         ...
 
     # ----------------以下属性或方法由后代实现----------------

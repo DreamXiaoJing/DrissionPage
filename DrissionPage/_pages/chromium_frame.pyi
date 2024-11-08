@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Union, Tuple, List, Any, Optional, Literal
 
 from .chromium_base import ChromiumBase
-from .tabs import ChromiumTab, MixTab
+from .chromium_tab import ChromiumTab
+from .mix_tab import MixTab
 from .._elements.chromium_element import ChromiumElement, ShadowRoot
 from .._functions.elements import ChromiumElementsList
 from .._units.listener import FrameListener
@@ -58,9 +59,9 @@ class ChromiumFrame(ChromiumBase):
         """
         ...
 
-    def __eq__(self, other: ChromiumFrame) -> bool: ...
-
     def __repr__(self) -> str: ...
+
+    def __eq__(self, other: ChromiumFrame) -> bool: ...
 
     def _d_set_runtime_settings(self) -> None:
         """重写设置浏览器运行参数方法"""
@@ -425,7 +426,7 @@ class ChromiumFrame(ChromiumBase):
 
     def _find_elements(self,
                        locator: Union[Tuple[str, str], str, ChromiumElement, ChromiumFrame],
-                       timeout: float = None,
+                       timeout: float,
                        index: Optional[int] = 1,
                        relative: bool = False,
                        raise_err: bool = None) -> Union[ChromiumElement, ChromiumFrame, None, ChromiumElementsList]:

@@ -14,7 +14,9 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 
 官方网站：[https://DrissionPage.cn](https://drissionpage.cn)
 
-项目地址：[gitcode](https://gitcode.com/g1879/DrissionPage)    |    [gitee](https://gitee.com/g1879/DrissionPage)    |    [github](https://github.com/g1879/DrissionPage) 
+<a href='https://gitee.com/g1879/DrissionPage/stargazers'><img src='https://gitee.com/g1879/DrissionPage/badge/star.svg?theme=dark' alt='star'></img></a> <a href='https://gitee.com/g1879/DrissionPage/members'><img src='https://gitee.com/g1879/DrissionPage/badge/fork.svg?theme=dark' alt='fork'></img></a>
+
+项目地址：[gitee](https://gitee.com/g1879/DrissionPage)    |    [github](https://github.com/g1879/DrissionPage) 
 
 您的星星是对我最大的支持💖
 
@@ -92,4 +94,4 @@ python 版本：3.6 及以上
 
 如果本项目对您有所帮助，不妨打赏一下作者 ：）
 
-![](https://drissionpage.cn/assets/images/code-5d7b571a5c225a47606640fc02c0d6ba.jpg)
+![](https://gitee.com/g1879/DrissionPageDocs/raw/master/static/img/code.jpg)

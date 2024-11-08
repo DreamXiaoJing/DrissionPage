@@ -5,7 +5,7 @@
 @Copyright: (c) 2024 by g1879, Inc. All Rights Reserved.
 @License  : BSD 3-Clause.
 """
-from typing import Union, List, Optional, Iterable
+from typing import Union, List, Optional, Iterable, Dict
 
 from .._base.base import BaseParser
 from .._elements.chromium_element import ChromiumElement
@@ -20,7 +20,18 @@ class SessionElementsList(list):
 
     def __init__(self,
                  owner: SessionPage = None,
-                 *args): ...
+                 *args):
+        """
+        :param owner: 产生元素列表的页面
+        :param args:
+        """
+        ...
+
+    def __next__(self) -> SessionElement: ...
+
+    def __getitem__(self, _i) -> Union[SessionElement, SessionElementsList]: ...
+
+    def __iter__(self) -> List[SessionElement]: ...
 
     @property
     def get(self) -> Getter:
@@ -37,15 +48,24 @@ class SessionElementsList(list):
         """用于筛选单个元素的对象"""
         ...
 
-    def __next__(self) -> SessionElement: ...
-
 
 class ChromiumElementsList(SessionElementsList):
     _owner: ChromiumBase = ...
 
     def __init__(self,
                  owner: ChromiumBase = None,
-                 *args): ...
+                 *args):
+        """
+        :param owner: 产生元素列表的页面
+        :param args:
+        """
+        ...
+
+    def __next__(self) -> ChromiumElement: ...
+
+    def __getitem__(self, _i) -> Union[ChromiumElement, ChromiumElementsList]: ...
+
+    def __iter__(self) -> List[ChromiumElement]: ...
 
     @property
     def filter(self) -> ChromiumFilter:
@@ -64,7 +84,8 @@ class ChromiumElementsList(SessionElementsList):
                enabled: Optional[bool] = None,
                clickable: Optional[bool] = None,
                have_rect: Optional[bool] = None,
-               have_text: Optional[bool] = None) -> ChromiumFilter:
+               have_text: Optional[bool] = None,
+               tag: str = None) -> ChromiumFilter:
         """或关系筛选元素
         :param displayed: 是否显示，bool，None为忽略该项
         :param checked: 是否被选中，bool，None为忽略该项
@@ -73,6 +94,7 @@ class ChromiumElementsList(SessionElementsList):
         :param clickable: 是否可点击，bool，None为忽略该项
         :param have_rect: 是否拥有大小和位置，bool，None为忽略该项
         :param have_text: 是否含有文本，bool，None为忽略该项
+        :param tag: 指定的元素类型
         :return: 筛选结果
         """
         ...
@@ -85,7 +107,8 @@ class ChromiumElementsList(SessionElementsList):
                    enabled: Optional[bool] = None,
                    clickable: Optional[bool] = None,
                    have_rect: Optional[bool] = None,
-                   have_text: Optional[bool] = None) -> ChromiumElement:
+                   have_text: Optional[bool] = None,
+                   tag: str = None) -> ChromiumElement:
         """或关系筛选元素，获取一个结果
         :param index: 元素序号，从1开始
         :param displayed: 是否显示，bool，None为忽略该项
@@ -95,11 +118,10 @@ class ChromiumElementsList(SessionElementsList):
         :param clickable: 是否可点击，bool，None为忽略该项
         :param have_rect: 是否拥有大小和位置，bool，None为忽略该项
         :param have_text: 是否含有文本，bool，None为忽略该项
+        :param tag: 指定的元素类型
         :return: 筛选结果
         """
         ...
-
-    def __next__(self) -> ChromiumElement: ...
 
 
 class SessionFilterOne(object):
@@ -116,6 +138,14 @@ class SessionFilterOne(object):
         """返回结果中第几个元素
         :param index: 元素序号，从1开始
         :return: 对象自身
+        """
+        ...
+
+    def tag(self, name: str, equal: bool = True) -> SessionElement:
+        """筛选某种元素
+        :param name: 标签页名称
+        :param equal: True表示匹配这种元素，False表示匹配非这种元素
+        :return: 筛选结果
         """
         ...
 
@@ -166,6 +196,14 @@ class SessionFilter(SessionFilterOne):
         """返回用于获取元素属性的对象"""
         ...
 
+    def tag(self, name: str, equal: bool = True) -> SessionFilter:
+        """筛选某种元素
+        :param name: 标签页名称
+        :param equal: True表示匹配这种元素，False表示匹配非这种元素
+        :return: 筛选结果
+        """
+        ...
+
     def attr(self, name: str, value: str, equal: bool = True) -> SessionFilter:
         """以是否拥有某个attribute值为条件筛选元素
         :param name: 属性名称
@@ -211,6 +249,35 @@ class ChromiumFilterOne(SessionFilterOne):
         """返回结果中第几个元素
         :param index: 元素序号，从1开始
         :return: 对象自身
+        """
+        ...
+
+    def tag(self, name: str, equal: bool = True) -> SessionElement:
+        """筛选某种元素
+        :param name: 标签页名称
+        :param equal: True表示匹配这种元素，False表示匹配非这种元素
+        :return: 筛选结果
+        """
+        ...
+
+    def attr(self, name: str, value: str, equal: bool = True) -> ChromiumElement:
+        """以是否拥有某个attribute值为条件筛选元素
+        :param name: 属性名称
+        :param value: 属性值
+        :param equal: True表示匹配name值为value值的元素，False表示匹配name值不为value值的
+        :return: 筛选结果
+        """
+        ...
+
+    def text(self,
+             text: str,
+             fuzzy: bool = True,
+             contain: bool = True) -> ChromiumElement:
+        """以是否含有指定文本为条件筛选元素
+        :param text: 用于匹配的文本
+        :param fuzzy: 是否模糊匹配
+        :param contain: 是否包含该字符串，False表示不包含
+        :return: 筛选结果
         """
         ...
 
@@ -276,27 +343,6 @@ class ChromiumFilterOne(SessionFilterOne):
         """
         ...
 
-    def attr(self, name: str, value: str, equal: bool = True) -> ChromiumElement:
-        """以是否拥有某个attribute值为条件筛选元素
-        :param name: 属性名称
-        :param value: 属性值
-        :param equal: True表示匹配name值为value值的元素，False表示匹配name值不为value值的
-        :return: 筛选结果
-        """
-        ...
-
-    def text(self,
-             text: str,
-             fuzzy: bool = True,
-             contain: bool = True) -> ChromiumElement:
-        """以是否含有指定文本为条件筛选元素
-        :param text: 用于匹配的文本
-        :param fuzzy: 是否模糊匹配
-        :param contain: 是否包含该字符串，False表示不包含
-        :return: 筛选结果
-        """
-        ...
-
     def _get_attr(self,
                   name: str,
                   value: str,
@@ -331,6 +377,32 @@ class ChromiumFilter(ChromiumFilterOne):
     @property
     def get(self) -> Getter:
         """返回用于获取元素属性的对象"""
+        ...
+
+    def tag(self, name: str, equal: bool = True) -> ChromiumFilter:
+        """筛选某种元素
+        :param name: 标签页名称
+        :param equal: True表示匹配这种元素，False表示匹配非这种元素
+        :return: 筛选结果
+        """
+        ...
+
+    def attr(self, name: str, value: str, equal: bool = True) -> ChromiumFilter:
+        """以是否拥有某个attribute值为条件筛选元素
+        :param name: 属性名称
+        :param value: 属性值
+        :param equal: True表示匹配name值为value值的元素，False表示匹配name值不为value值的
+        :return: 筛选结果
+        """
+        ...
+
+    def text(self, text: str, fuzzy: bool = True, contain: bool = True) -> ChromiumFilter:
+        """以是否含有指定文本为条件筛选元素
+        :param text: 用于匹配的文本
+        :param fuzzy: 是否模糊匹配
+        :param contain: 是否包含该字符串，False表示不包含
+        :return: 筛选结果
+        """
         ...
 
     def displayed(self, equal: bool = True) -> ChromiumFilter:
@@ -395,15 +467,6 @@ class ChromiumFilter(ChromiumFilterOne):
         """
         ...
 
-    def attr(self, name: str, value: str, equal: bool = True) -> ChromiumFilter:
-        """以是否拥有某个attribute值为条件筛选元素
-        :param name: 属性名称
-        :param value: 属性值
-        :param equal: True表示匹配name值为value值的元素，False表示匹配name值不为value值的
-        :return: 筛选结果
-        """
-        ...
-
     def search_one(self,
                    index: int = 1,
                    displayed: Optional[bool] = None,
@@ -412,7 +475,8 @@ class ChromiumFilter(ChromiumFilterOne):
                    enabled: Optional[bool] = None,
                    clickable: Optional[bool] = None,
                    have_rect: Optional[bool] = None,
-                   have_text: Optional[bool] = None) -> ChromiumElement:
+                   have_text: Optional[bool] = None,
+                   tag: str = None) -> ChromiumElement:
         """或关系筛选元素，获取一个结果
         :param index: 元素序号，从1开始
         :param displayed: 是否显示，bool，None为忽略该项
@@ -422,6 +486,7 @@ class ChromiumFilter(ChromiumFilterOne):
         :param clickable: 是否可点击，bool，None为忽略该项
         :param have_rect: 是否拥有大小和位置，bool，None为忽略该项
         :param have_text: 是否含有文本，bool，None为忽略该项
+        :param tag: 指定的元素类型
         :return: 筛选结果
         """
         ...
@@ -433,7 +498,8 @@ class ChromiumFilter(ChromiumFilterOne):
                enabled: Optional[bool] = None,
                clickable: Optional[bool] = None,
                have_rect: Optional[bool] = None,
-               have_text: Optional[bool] = None) -> ChromiumFilter:
+               have_text: Optional[bool] = None,
+               tag: str = None) -> ChromiumFilter:
         """或关系筛选元素
         :param displayed: 是否显示，bool，None为忽略该项
         :param checked: 是否被选中，bool，None为忽略该项
@@ -442,15 +508,7 @@ class ChromiumFilter(ChromiumFilterOne):
         :param clickable: 是否可点击，bool，None为忽略该项
         :param have_rect: 是否拥有大小和位置，bool，None为忽略该项
         :param have_text: 是否含有文本，bool，None为忽略该项
-        :return: 筛选结果
-        """
-        ...
-
-    def text(self, text: str, fuzzy: bool = True, contain: bool = True) -> ChromiumFilter:
-        """以是否含有指定文本为条件筛选元素
-        :param text: 用于匹配的文本
-        :param fuzzy: 是否模糊匹配
-        :param contain: 是否包含该字符串，False表示不包含
+        :param tag: 指定的元素类型
         :return: 筛选结果
         """
         ...
@@ -501,18 +559,19 @@ class Getter(object):
         ...
 
 
-def get_eles(locators: Union[List[str], tuple],
+def get_eles(locators: Union[str, tuple, List[Union[str, tuple]]],
              owner: BaseParser,
              any_one: bool = False,
              first_ele: bool = True,
-             timeout: float = 10) -> dict:
+             timeout: float = 10) -> Union[Dict[str, ChromiumElement], Dict[str, SessionElement],
+Dict[str, List[ChromiumElement]], Dict[str, List[SessionElement]]]:
     """传入多个定位符，获取多个ele
-    :param locators: 定位符组成的列表
+    :param locators: 定位符或它们组成的列表
     :param owner: 页面或元素对象
     :param any_one: 是否找到任何一个即返回
     :param first_ele: 每个定位符是否只获取第一个元素
     :param timeout: 超时时间（秒）
-    :return: 多个定位符组成的dict
+    :return: 多个定位符组成的dict，first_only为False返回列表，否则为元素，无结果的返回False
     """
     ...
 

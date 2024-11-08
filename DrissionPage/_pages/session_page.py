@@ -5,63 +5,46 @@
 @Copyright: (c) 2024 by g1879, Inc. All Rights Reserved.
 @License  : BSD 3-Clause.
 """
-from copy import copy
 from pathlib import Path
 from re import search, DOTALL
 from time import sleep
 from urllib.parse import urlparse
 
-from requests import Session, Response
+from requests import Response
 from requests.structures import CaseInsensitiveDict
-from tldextract import extract
+from tldextract import TLDExtract
 
 from .._base.base import BasePage
-from .._configs.session_options import SessionOptions
 from .._elements.session_element import SessionElement, make_session_ele
 from .._functions.cookies import cookie_to_dict, CookiesList
+from .._functions.settings import Settings
 from .._functions.web import format_headers
 from .._units.setter import SessionPageSetter
 
 
 class SessionPage(BasePage):
-    """SessionPage封装了页面操作的常用功能，使用requests来获取、解析网页"""
-
-    def __init__(self, session_or_options=None):
-        super(SessionPage, SessionPage).__init__(self)
-        self._headers = None
+    def __init__(self, session_or_options=None, timeout=None):
+        super().__init__()
         self._response = None
-        self._session = None
         self._set = None
         self._encoding = None
         self._type = 'SessionPage'
         self._page = self
-        self._timeout = 10
-        self._s_set_start_options(session_or_options)
+        self._set_session_options(session_or_options)
         self._s_set_runtime_settings()
-        self._create_session()
+        if timeout is not None:  # 即将废弃
+            self._timeout = timeout
+        if not self._session:
+            self._create_session()
 
-    def _s_set_start_options(self, session_or_options):
-        if not session_or_options:
-            self._session_options = SessionOptions(session_or_options)
-
-        elif isinstance(session_or_options, SessionOptions):
-            self._session_options = session_or_options
-
-        elif isinstance(session_or_options, Session):
-            self._session_options = SessionOptions()
-            self._session = copy(session_or_options)
-            self._headers = self._session.headers
-            self._session.headers = None
+    def __repr__(self):
+        return f'<SessionPage url={self.url}>'
 
     def _s_set_runtime_settings(self):
         self._timeout = self._session_options.timeout
         self._download_path = str(Path(self._session_options.download_path or '.').absolute())
         self.retry_times = self._session_options.retry_times
         self.retry_interval = self._session_options.retry_interval
-
-    def _create_session(self):
-        if not self._session:
-            self._session, self._headers = self._session_options.make_session()
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index=index)
@@ -165,7 +148,7 @@ class SessionPage(BasePage):
     def s_eles(self, locator):
         return self._ele(locator, index=None)
 
-    def _find_elements(self, locator, timeout=None, index=1, relative=True, raise_err=None):
+    def _find_elements(self, locator, timeout, index=1, relative=True, raise_err=None):
         return locator if isinstance(locator, SessionElement) else make_session_ele(self, locator, index=index)
 
     def cookies(self, all_domains=False, all_info=False):
@@ -173,7 +156,9 @@ class SessionPage(BasePage):
             cookies = self.session.cookies
         else:
             if self.url:
-                ex_url = extract(self._session_url)
+                ex_url = TLDExtract(
+                    suffix_list_urls=["https://publicsuffix.org/list/public_suffix_list.dat",
+                                      f"file:///{Settings.suffixes_list_path}"]).extract_str(self._session_url)
                 domain = f'{ex_url.domain}.{ex_url.suffix}' if ex_url.suffix else ex_url.domain
                 cookies = tuple(c for c in self.session.cookies if domain in c.domain or c.domain == '')
             else:
@@ -215,10 +200,10 @@ class SessionPage(BasePage):
 
     def _make_response(self, url, mode='get', retry=None, interval=None, show_errmsg=False, **kwargs):
         kwargs = CaseInsensitiveDict(kwargs)
-        if 'headers' not in kwargs:
-            kwargs['headers'] = CaseInsensitiveDict()
-        else:
+        if 'headers' in kwargs:
             kwargs['headers'] = CaseInsensitiveDict(format_headers(kwargs['headers']))
+        else:
+            kwargs['headers'] = CaseInsensitiveDict()
 
         # 设置referer和host值
         parsed_url = urlparse(url)
@@ -226,8 +211,12 @@ class SessionPage(BasePage):
         scheme = parsed_url.scheme
         if not check_headers(kwargs['headers'], self._headers, 'Referer'):
             kwargs['headers']['Referer'] = self.url if self.url else f'{scheme}://{hostname}'
+        elif not kwargs['headers']['Referer']:
+            kwargs['headers'].pop('Referer')
         if not check_headers(kwargs['headers'], self._headers, 'Host'):
             kwargs['headers']['Host'] = hostname
+        elif not kwargs['headers']['Host']:
+            kwargs['headers'].pop('Host')
         if not check_headers(kwargs, self._headers, 'timeout'):
             kwargs['timeout'] = self.timeout
 
@@ -276,9 +265,6 @@ class SessionPage(BasePage):
                 return (r, f'状态码：{r.status_code}') if r.content else (None, '返回内容为空')
             else:
                 return None, '连接失败' if err is None else err
-
-    def __repr__(self):
-        return f'<SessionPage url={self.url}>'
 
 
 def check_headers(kwargs, headers, arg):

@@ -7,7 +7,8 @@
 """
 from time import sleep
 
-from .._base.browser import Chromium
+from .._base.chromium import Chromium
+from .._functions.settings import Settings
 from .._functions.web import save_page
 from .._pages.chromium_base import ChromiumBase
 from .._units.setter import ChromiumPageSetter
@@ -15,10 +16,10 @@ from .._units.waiter import ChromiumPageWaiter
 
 
 class ChromiumPage(ChromiumBase):
-    """用于管理浏览器的类"""
     _PAGES = {}
 
     def __new__(cls, addr_or_opts=None, tab_id=None, timeout=None):
+        # 即将废弃timeout
         browser = Chromium(addr_or_opts=addr_or_opts)
         if browser.id in cls._PAGES:
             r = cls._PAGES[browser.id]
@@ -32,6 +33,7 @@ class ChromiumPage(ChromiumBase):
         return r
 
     def __init__(self, addr_or_opts=None, tab_id=None, timeout=None):
+        # 即将废弃timeout
         if hasattr(self, '_created'):
             return
         self._created = True
@@ -39,8 +41,12 @@ class ChromiumPage(ChromiumBase):
         self.tab = self
         super().__init__(self.browser, tab_id)
         self._type = 'ChromiumPage'
-        self.set.timeouts(base=timeout)
+        self.set.timeouts(base=timeout)  # 即将废弃
         self._tab = self
+        self._browser._dl_mgr._page_id = self.tab_id
+
+    def __repr__(self):
+        return f'<ChromiumPage browser_id={self.browser.id} tab_id={self.tab_id}>'
 
     def _d_set_runtime_settings(self):
         """设置运行时用到的属性"""
@@ -49,6 +55,7 @@ class ChromiumPage(ChromiumBase):
         self._download_path = self.browser.download_path
         self.retry_times = self.browser.retry_times
         self.retry_interval = self.browser.retry_interval
+        self._auto_handle_alert = self.browser._auto_handle_alert
 
     @property
     def set(self):
@@ -76,7 +83,7 @@ class ChromiumPage(ChromiumBase):
 
     @property
     def latest_tab(self):
-        return self.browser.latest_tab
+        return self.browser._get_tab(id_or_num=self.tab_ids[0], as_id=not Settings.singleton_tab_obj)
 
     @property
     def process_id(self):
@@ -90,32 +97,35 @@ class ChromiumPage(ChromiumBase):
     def address(self):
         return self.browser.address
 
+    @property
+    def download_path(self):
+        return self.browser.download_path
+
     def save(self, path=None, name=None, as_pdf=False, **kwargs):
         return save_page(self, path, name, as_pdf, kwargs)
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
-        return self.browser.get_tab(id_or_num=id_or_num, title=title, url=url, tab_type=tab_type, as_id=as_id)
+        return self.browser._get_tab(id_or_num=id_or_num, title=title, url=url,
+                                     tab_type=tab_type, mix=False, as_id=as_id)
 
     def get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
-        return self.browser.get_tabs(title=title, url=url, tab_type=tab_type, as_id=as_id)
+        return self.browser._get_tabs(title=title, url=url, tab_type=tab_type, mix=False, as_id=as_id)
 
     def new_tab(self, url=None, new_window=False, background=False, new_context=False):
-        return self.browser.new_tab(url=url, new_window=new_window, background=background, new_context=new_context)
+        return self.browser._new_tab(False, url=url, new_window=new_window,
+                                     background=background, new_context=new_context)
 
     def activate_tab(self, id_ind_tab):
         self.browser.activate_tab(id_ind_tab)
 
     def close(self):
-        self.close_tabs(self.tab_id)
+        self.browser._close_tab(self)
 
-    def close_tabs(self, tabs_or_ids=None, others=False):
-        self.browser.close_tabs(tabs_or_ids=tabs_or_ids or self.tab_id, others=others)
+    def close_tabs(self, tabs_or_ids, others=False):
+        self.browser.close_tabs(tabs_or_ids=tabs_or_ids, others=others)
 
     def quit(self, timeout=5, force=True, del_data=False):
         self.browser.quit(timeout, force, del_data=del_data)
 
     def _on_disconnect(self):
         ChromiumPage._PAGES.pop(self._browser.id, None)
-
-    def __repr__(self):
-        return f'<ChromiumPage browser_id={self.browser.id} tab_id={self.tab_id}>'

@@ -25,11 +25,6 @@ class SessionElement(DrissionElement):
         self.owner: SessionPage = ...
         self.page: SessionPage = ...
 
-    @property
-    def inner_ele(self) -> HtmlElement: ...
-
-    def __repr__(self) -> str: ...
-
     def __call__(self,
                  locator: Union[Tuple[str, str], str],
                  index: int = 1,
@@ -43,7 +38,12 @@ class SessionElement(DrissionElement):
         """
         ...
 
+    def __repr__(self) -> str: ...
+
     def __eq__(self, other: SessionElement) -> bool: ...
+
+    @property
+    def inner_ele(self) -> HtmlElement: ...
 
     @property
     def tag(self) -> str:
@@ -269,7 +269,7 @@ class SessionElement(DrissionElement):
 
     def _find_elements(self,
                        locator: Union[Tuple[str, str], str],
-                       timeout: float = None,
+                       timeout: float,
                        index: Optional[int] = 1,
                        relative: bool = False,
                        raise_err: bool = None) -> Union[SessionElement, SessionElementsList]:
@@ -283,9 +283,9 @@ class SessionElement(DrissionElement):
         """
         ...
 
-    def _get_ele_path(self, mode: str) -> str:
+    def _get_ele_path(self, xpath: bool=True) -> str:
         """获取css路径或xpath路径
-        :param mode: 'css' 或 'xpath'
+        :param xpath: 用xpath还是css
         :return: css路径或xpath路径
         """
         ...

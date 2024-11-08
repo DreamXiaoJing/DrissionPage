@@ -6,11 +6,16 @@
 @License  : BSD 3-Clause.
 """
 from pathlib import Path
-from typing import Union, Tuple, List, Any, Optional, Literal
+from typing import Union, Tuple, Any, Optional, Literal
 
-from .tabs import ChromiumTab, MixTab
+from requests import Session
+
+from .chromium_page import ChromiumPage
+from .chromium_tab import ChromiumTab
+from .mix_tab import MixTab
+from .web_page import WebPage
 from .._base.base import BasePage
-from .._base.browser import Chromium
+from .._base.chromium import Chromium
 from .._base.driver import Driver
 from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
@@ -31,7 +36,8 @@ PIC_TYPE = Literal['jpg', 'jpeg', 'png', 'webp', True]
 
 
 class ChromiumBase(BasePage):
-    _tab: Union[ChromiumTab, MixTab, ChromiumFrame, ChromiumPage, MixPage] = ...
+    """标签页、Frame、Page基类"""
+    _tab: Union[ChromiumTab, MixTab, ChromiumFrame, ChromiumPage, WebPage] = ...
     _browser: Chromium = ...
     _driver: Optional[Driver] = ...
     _frame_id: str = ...
@@ -53,19 +59,22 @@ class ChromiumBase(BasePage):
     _states: Optional[PageStates] = ...
     _alert: Alert = ...
     _has_alert: bool = ...
+    _auto_handle_alert: Optional[bool] = ...
     _doc_got: bool = ...
     _load_end_time: float = ...
     _init_jss: list = ...
     _ready_state: Optional[str] = ...
     _rect: Optional[TabRect] = ...
     _console: Optional[Console] = ...
+    _disconnect_flag: bool = ...
     _type: str = ...
+
     def __init__(self,
                  browser: Chromium,
                  tab_id: str = None):
         """
         :param browser: Chromium
-        :param target_id: 要控制的target id，不指定默认为激活的标签页
+        :param tab_id: 要控制的tab id，不指定默认为激活的标签页
         """
         ...
 
@@ -258,6 +267,11 @@ class ChromiumBase(BasePage):
         ...
 
     @property
+    def session(self)->Session:
+        """返回用于转换模式或download的Session对象"""
+        ...
+
+    @property
     def _js_ready_state(self) -> str:
         """返回js获取的ready state信息"""
         ...
@@ -409,7 +423,7 @@ class ChromiumBase(BasePage):
 
     def _find_elements(self,
                        locator: Union[Tuple[str, str], str, ChromiumElement, ChromiumFrame],
-                       timeout: float = None,
+                       timeout: float,
                        index: Optional[int] = 1,
                        relative: bool = False,
                        raise_err: bool = None) -> Union[ChromiumElement, ChromiumFrame, ChromiumElementsList]:
@@ -484,7 +498,9 @@ class ChromiumBase(BasePage):
         """
         ...
 
-    def get_frames(self, locator: Union[str, tuple] = None, timeout: float = None) -> List[ChromiumFrame]:
+    def get_frames(self,
+                   locator: Union[str, tuple] = None,
+                   timeout: float = None) -> ChromiumElementsList:
         """获取所有符合条件的frame对象
         :param locator: 定位符，为None时返回所有
         :param timeout: 查找超时时间（秒）
@@ -624,6 +640,7 @@ class ChromiumBase(BasePage):
 
 
 class Timeout(object):
+    """用于保存d模式timeout信息的类"""
     base: float = ...
     page_load: float = ...
     script: float = ...
@@ -643,6 +660,7 @@ class Timeout(object):
 
 
 class Alert(object):
+    """用于保存alert信息的类"""
     activated: Optional[bool] = ...
     text: Optional[str] = ...
     type: Optional[str] = ...
@@ -652,3 +670,5 @@ class Alert(object):
     handle_next: Optional[bool] = ...
     next_text: Optional[str] = ...
     auto: Optional[bool] = ...
+
+    def __init__(self, auto: bool = None): ...

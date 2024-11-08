@@ -10,8 +10,8 @@ from time import sleep
 
 from requests.structures import CaseInsensitiveDict
 
-from .cookies_setter import SessionCookiesSetter, CookiesSetter, MixPageCookiesSetter, BrowserCookiesSetter
-from .._functions.settings import Settings
+from .cookies_setter import (SessionCookiesSetter, CookiesSetter, WebPageCookiesSetter, BrowserCookiesSetter,
+                             MixTabCookiesSetter)
 from .._functions.tools import show_or_hide_browser
 from .._functions.web import format_headers
 from ..errors import ElementLostError, JavaScriptError
@@ -39,9 +39,6 @@ class BaseSetter(object):
 
 class SessionPageSetter(BaseSetter):
     def __init__(self, owner):
-        """
-        :param owner: SessionPage对象
-        """
         super().__init__(owner)
         self._cookies_setter = None
 
@@ -54,7 +51,7 @@ class SessionPageSetter(BaseSetter):
     def download_path(self, path):
         super().download_path(path)
         if self._owner._DownloadKit:
-            self._owner._DownloadKit.set.goal_path(self._owner._download_path)
+            self._owner._DownloadKit.set.save_path(self._owner._download_path)
 
     def timeout(self, second):
         self._owner._timeout = second
@@ -106,12 +103,7 @@ class SessionPageSetter(BaseSetter):
 
 
 class BrowserBaseSetter(BaseSetter):
-    """Browser和ChromiumBase设置"""
-
     def __init__(self, owner):
-        """
-        :param owner: ChromiumBase对象
-        """
         super().__init__(owner)
         self._cookies_setter = None
 
@@ -139,7 +131,7 @@ class BrowserSetter(BrowserBaseSetter):
         return self._cookies_setter
 
     def auto_handle_alert(self, on_off=True, accept=True):
-        Settings.auto_handle_alert = accept if on_off else None
+        self._owner._auto_handle_alert = None if on_off is None else accept if on_off else 'close'
 
     def download_path(self, path):
         super().download_path(path)
@@ -213,7 +205,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         self._owner._upload_list = [str(Path(i).absolute()) for i in files]
 
     def auto_handle_alert(self, on_off=True, accept=True):
-        self._owner._alert.auto = accept if on_off else None
+        self._owner._alert.auto = None if on_off is None else accept if on_off else 'close'
 
     def blocked_urls(self, urls):
         if not urls:
@@ -238,14 +230,14 @@ class TabSetter(ChromiumBaseSetter):
         super().download_path(path)
         self._owner.browser._dl_mgr.set_path(self._owner, self._owner._download_path)
         if self._owner._DownloadKit:
-            self._owner._DownloadKit.set.goal_path(self._owner._download_path)
+            self._owner._DownloadKit.set.save_path(self._owner._download_path)
 
     def download_file_name(self, name=None, suffix=None):
         self._owner.browser._dl_mgr.set_rename(self._owner.tab_id, name, suffix)
 
     def when_download_file_exists(self, mode):
-        types = {'rename': 'rename', 'overwrite': 'overwrite', 'skip': 'skip', 'r': 'rename', 'o': 'overwrite',
-                 's': 'skip'}
+        types = {'rename': 'rename', 'overwrite': 'overwrite', 'skip': 'skip',
+                 'r': 'rename', 'o': 'overwrite', 's': 'skip'}
         mode = types.get(mode, mode)
         if mode not in types:
             raise ValueError(f'''mode参数只能是 '{"', '".join(types.keys())}' 之一，现在是：{mode}''')
@@ -258,41 +250,34 @@ class TabSetter(ChromiumBaseSetter):
 class ChromiumPageSetter(TabSetter):
 
     def NoneElement_value(self, value=None, on_off=True):
-        """设置空元素是否返回设定值
-        :param value: 返回的设定值
-        :param on_off: 是否启用
-        :return: None
-        """
         super().NoneElement_value(value, on_off)
         self._owner.browser._none_ele_return_value = on_off
         self._owner.browser._none_ele_value = value
 
     def retry_times(self, times):
-        """设置连接失败重连次数"""
         super().retry_times(times)
         self._owner.browser.retry_times = times
 
     def retry_interval(self, interval):
-        """设置连接失败重连间隔"""
         super().retry_interval(interval)
         self._owner.browser.retry_interval = interval
 
     def download_path(self, path):
-        """设置下载路径
-        :param path: 下载路径
-        :return: None
-        """
-        super().download_path(path)
-        self._owner.browser._download_path = self._owner._download_path
+        if path is None:
+            path = '.'
+        self._owner._download_path = str(Path(path).absolute())
+        self._owner.browser.set.download_path(path)
+        if self._owner._DownloadKit:
+            self._owner._DownloadKit.set.save_path(path)
 
-    def auto_handle_alert(self, on_off=True, accept=True, all_tabs=False):
-        if all_tabs:
-            Settings.auto_handle_alert = on_off
-        else:
-            self._owner._alert.auto = accept if on_off else None
+    def download_file_name(self, name=None, suffix=None):
+        self._owner.browser.set.download_file_name(name, suffix)
+
+    def when_download_file_exists(self, mode):
+        self._owner.browser.set.when_download_file_exists(mode)
 
 
-class MixPageSetter(ChromiumPageSetter):
+class WebPageSetter(ChromiumPageSetter):
     def __init__(self, owner):
         super().__init__(owner)
         self._session_setter = SessionPageSetter(self._owner)
@@ -300,9 +285,8 @@ class MixPageSetter(ChromiumPageSetter):
 
     @property
     def cookies(self):
-        """返回用于设置cookies的对象"""
         if self._cookies_setter is None:
-            self._cookies_setter = MixPageCookiesSetter(self._owner)
+            self._cookies_setter = WebPageCookiesSetter(self._owner)
         return self._cookies_setter
 
     def headers(self, headers):
@@ -327,19 +311,19 @@ class MixTabSetter(TabSetter):
     @property
     def cookies(self):
         if self._cookies_setter is None:
-            self._cookies_setter = MixPageCookiesSetter(self._owner)
+            self._cookies_setter = MixTabCookiesSetter(self._owner)
         return self._cookies_setter
 
     def headers(self, headers):
-        if self._owner._has_session:
+        if self._owner._session:
             self._session_setter.headers(headers)
-        if self._owner._has_driver:
+        if self._owner._driver and self._owner._driver.is_running:
             self._chromium_setter.headers(headers)
 
     def user_agent(self, ua, platform=None):
-        if self._owner._has_session:
+        if self._owner._session:
             self._session_setter.user_agent(ua)
-        if self._owner._has_driver:
+        if self._owner._driver and self._owner._driver.is_running:
             self._chromium_setter.user_agent(ua, platform)
 
     def timeouts(self, base=None, page_load=None, script=None):
@@ -390,8 +374,6 @@ class ChromiumFrameSetter(ChromiumBaseSetter):
 
 
 class LoadMode(object):
-    """用于设置页面加载策略的类"""
-
     def __init__(self, owner):
         self._owner = owner
 
@@ -399,7 +381,7 @@ class LoadMode(object):
         if value.lower() not in ('normal', 'eager', 'none'):
             raise ValueError("只能选择 'normal', 'eager', 'none'。")
         self._owner._load_mode = value
-        if self._owner._type in ('ChromiumPage', 'MixPage'):
+        if self._owner._type in ('ChromiumPage', 'WebPage'):
             self._owner.browser._load_mode = value
 
     def normal(self):
@@ -430,8 +412,6 @@ class PageScrollSetter(object):
 
 
 class WindowSetter(object):
-    """用于设置窗口大小的类"""
-
     def __init__(self, owner):
         self._owner = owner
         self._window_id = self._get_info()['windowId']

@@ -14,8 +14,8 @@ from .._functions.elements import SessionElementsList, ChromiumElementsList
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_frame import ChromiumFrame
 from .._pages.chromium_page import ChromiumPage
-from .._pages.tabs import ChromiumTab
-from .._pages.mix_page import MixPage
+from .._pages.chromium_tab import ChromiumTab
+from .._pages.web_page import WebPage
 from .._units.clicker import Clicker
 from .._units.rect import ElementRect
 from .._units.scroller import ElementScroller
@@ -30,7 +30,7 @@ PIC_TYPE = Literal['jpg', 'jpeg', 'png', 'webp', True]
 class ChromiumElement(DrissionElement):
     _tag: Optional[str] = ...
     owner: ChromiumBase = ...
-    page: Union[ChromiumPage, MixPage] = ...
+    page: Union[ChromiumPage, WebPage] = ...
     tab: Union[ChromiumPage, ChromiumTab] = ...
     _node_id: int = ...
     _obj_id: str = ...
@@ -58,8 +58,6 @@ class ChromiumElement(DrissionElement):
         """
         ...
 
-    def __repr__(self) -> str: ...
-
     def __call__(self,
                  locator: Union[Tuple[str, str], str],
                  index: int = 1,
@@ -70,6 +68,8 @@ class ChromiumElement(DrissionElement):
         :return: ChromiumElement对象或属性、文本
         """
         ...
+
+    def __repr__(self) -> str: ...
 
     def __eq__(self, other: ChromiumElement) -> bool: ...
 
@@ -377,7 +377,7 @@ class ChromiumElement(DrissionElement):
         """
         ...
 
-    def remove_attr(self, name: str) -> None:
+    def remove_attr(self, name: str) -> ChromiumElement:
         """删除元素一个attribute属性
         :param name: 属性名
         :return: None
@@ -466,7 +466,7 @@ class ChromiumElement(DrissionElement):
 
     def _find_elements(self,
                        locator: Union[Tuple[str, str], str],
-                       timeout: float = None,
+                       timeout: float,
                        index: Optional[int] = 1,
                        relative: bool = False,
                        raise_err: bool = False) -> Union[ChromiumElement, ChromiumFrame, ChromiumElementsList]:
@@ -587,7 +587,7 @@ class ChromiumElement(DrissionElement):
         """根据backend id刷新其它id"""
         ...
 
-    def _get_ele_path(self, mode: str) -> str:
+    def _get_ele_path(self, xpath: bool = True) -> str:
         """返获取绝对的css路径或xpath路径"""
         ...
 
@@ -616,8 +616,6 @@ class ShadowRoot(BaseElement):
         """
         ...
 
-    def __repr__(self) -> str: ...
-
     def __call__(self,
                  locator: Union[Tuple[str, str], str],
                  index: int = 1,
@@ -630,6 +628,8 @@ class ShadowRoot(BaseElement):
         :return: 元素对象或属性、文本
         """
         ...
+
+    def __repr__(self) -> str: ...
 
     def __eq__(self, other: ShadowRoot) -> bool: ...
 
@@ -831,7 +831,7 @@ class ShadowRoot(BaseElement):
 
     def _find_elements(self,
                        locator: Union[Tuple[str, str], str],
-                       timeout: float = None,
+                       timeout: float,
                        index: Optional[int] = 1,
                        relative: bool = False,
                        raise_err: bool = None) -> Union[ChromiumElement, ChromiumFrame, str, ChromiumElementsList]:
@@ -898,7 +898,7 @@ def find_by_css(ele: ChromiumElement,
     ...
 
 
-def make_chromium_eles(page: Union[ChromiumBase, ChromiumPage, MixPage, ChromiumTab, ChromiumFrame],
+def make_chromium_eles(page: Union[ChromiumBase, ChromiumPage, WebPage, ChromiumTab, ChromiumFrame],
                        _ids: Union[tuple, list, str, int],
                        index: Optional[int] = 1,
                        is_obj_id: bool = True,

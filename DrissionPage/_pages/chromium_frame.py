@@ -70,12 +70,12 @@ class ChromiumFrame(ChromiumBase):
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index=index, timeout=timeout)
 
-    def __eq__(self, other):
-        return self._frame_id == getattr(other, '_frame_id', None)
-
     def __repr__(self):
         attrs = [f"{k}='{v}'" for k, v in self._frame_ele.attrs.items()]
         return f'<ChromiumFrame {self.frame_ele.tag} {" ".join(attrs)}>'
+
+    def __eq__(self, other):
+        return self._frame_id == getattr(other, '_frame_id', None)
 
     def _d_set_runtime_settings(self):
         if not hasattr(self, '_timeouts'):
@@ -83,6 +83,7 @@ class ChromiumFrame(ChromiumBase):
             self.retry_times = self._target_page.retry_times
             self.retry_interval = self._target_page.retry_interval
             self._download_path = self._target_page.download_path
+            self._auto_handle_alert = self._target_page._auto_handle_alert
         self._load_mode = self._target_page._load_mode if not self._is_diff_domain else 'normal'
 
     def _driver_init(self, target_id, is_init=True):
@@ -437,7 +438,7 @@ class ChromiumFrame(ChromiumBase):
         self.tab.remove_ele(new_ele)
         return r
 
-    def _find_elements(self, locator, timeout=None, index=1, relative=False, raise_err=None):
+    def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         if isinstance(locator, ChromiumElement):
             return locator
         self.wait.doc_loaded()

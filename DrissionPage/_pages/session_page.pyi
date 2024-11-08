@@ -20,9 +20,8 @@ from .._units.setter import SessionPageSetter
 
 
 class SessionPage(BasePage):
-    _headers: Optional[CaseInsensitiveDict] = ...
-    _session: Optional[Session] = ...
-    _session_options: SessionOptions = ...
+    """SessionPage封装了页面操作的常用功能，使用requests来获取、解析网页"""
+    _session_options: Optional[SessionOptions] = ...
     _url: str = ...
     _response: Optional[Response] = ...
     _url_available: bool = ...
@@ -33,26 +32,14 @@ class SessionPage(BasePage):
     _encoding: Optional[str] = ...
     _page: SessionPage = ...
 
-    def __init__(self,
-                 session_or_options: Union[Session, SessionOptions] = None):
+    def __init__(self, session_or_options: Union[Session, SessionOptions] = None):
         """
         :param session_or_options: Session对象或SessionOptions对象
         """
         ...
 
-    def _s_set_start_options(self, session_or_options: Union[Session, SessionOptions]) -> None:
-        """启动配置
-        :param session_or_options: Session、SessionOptions对象
-        :return: None
-        """
-        ...
-
     def _s_set_runtime_settings(self) -> None:
         """设置运行时用到的属性"""
-        ...
-
-    def _create_session(self) -> None:
-        """创建内建Session对象"""
         ...
 
     def __call__(self,
@@ -115,7 +102,7 @@ class SessionPage(BasePage):
 
     @property
     def encoding(self) -> str:
-        """返回设置的编码"""
+        """返回设置的编码，s模式专用"""
         ...
 
     @property
@@ -165,7 +152,7 @@ class SessionPage(BasePage):
         :param hooks: 回调方法
         :param stream: 是否使用流式传输
         :param verify: 是否验证 SSL 证书
-        :param cert: SSL客户端证书文件的路径(.pem格式)，或(‘cert’, ‘key’)元组
+        :param cert: SSL客户端证书文件的路径(.pem格式)，或('cert', 'key')元组
         :return: s模式时返回url是否可用，d模式时返回获取到的Response对象
         """
         ...
@@ -207,7 +194,7 @@ class SessionPage(BasePage):
         :param hooks: 回调方法
         :param stream: 是否使用流式传输
         :param verify: 是否验证 SSL 证书
-        :param cert: SSL客户端证书文件的路径(.pem格式)，或(‘cert’, ‘key’)元组
+        :param cert: SSL客户端证书文件的路径(.pem格式)，或('cert', 'key')元组
         :return: s模式时返回url是否可用，d模式时返回获取到的Response对象
         """
         ...
@@ -253,7 +240,7 @@ class SessionPage(BasePage):
 
     def _find_elements(self,
                        locator: Union[Tuple[str, str], str, SessionElement],
-                       timeout: float = None,
+                       timeout: float,
                        index: Optional[int] = 1,
                        relative: bool = True,
                        raise_err: bool = None) -> Union[SessionElement, SessionElementsList]:
@@ -272,7 +259,7 @@ class SessionPage(BasePage):
         """返回cookies
         :param all_domains: 是否返回所有域的cookies
         :param all_info: 是否返回所有信息，False则只返回name、value、domain
-        :return: cookies信息
+        :return: cookies组成的列表
         """
         ...
 

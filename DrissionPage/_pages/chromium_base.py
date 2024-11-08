@@ -39,8 +39,6 @@ __ERROR__ = 'error'
 
 
 class ChromiumBase(BasePage):
-    """标签页、Frame、Page基类"""
-
     def __init__(self, browser, target_id=None):
         super().__init__()
         self._browser = browser
@@ -58,9 +56,10 @@ class ChromiumBase(BasePage):
         self._console = None
         self._upload_list = None
         self._doc_got = False  # 用于在LoadEventFired和FrameStoppedLoading间标记是否已获取doc
-        self._download_path = None
+        self._auto_handle_alert = None
         self._load_end_time = 0
         self._init_jss = []
+        self._disconnect_flag = False
         self._type = 'ChromiumBase'
         if not hasattr(self, '_listener'):
             self._listener = None
@@ -107,7 +106,7 @@ class ChromiumBase(BasePage):
         self._is_loading = True
         self._driver = self.browser._get_driver(target_id, self)
 
-        self._alert = Alert()
+        self._alert = Alert(self._auto_handle_alert)
         self._driver.set_callback('Page.javascriptDialogOpening', self._on_alert_open, immediate=True)
         self._driver.set_callback('Page.javascriptDialogClosed', self._on_alert_close)
 
@@ -188,6 +187,8 @@ class ChromiumBase(BasePage):
             self._doc_got = False
             self._ready_state = 'loading'
             self._is_loading = True
+            if kwargs.get('type', None) == 'BackForwardCacheRestore':
+                self._get_document()
 
     def _onDomContentEventFired(self, **kwargs):
         if self._load_mode == 'eager':
@@ -330,11 +331,11 @@ class ChromiumBase(BasePage):
 
     @property
     def tab_id(self):
-        return self._target_id
+        return self.driver.id
 
     @property
     def _target_id(self):
-        return self.driver.id if self.driver.is_running else ''
+        return self.driver.id
 
     @property
     def active_ele(self):
@@ -353,6 +354,12 @@ class ChromiumBase(BasePage):
         return self._upload_list
 
     @property
+    def session(self):
+        if self._session is None:
+            self._create_session()
+        return self._session
+
+    @property
     def _js_ready_state(self):
         try:
             return self._run_cdp('Runtime.evaluate', expression='document.readyState;', _timeout=3)['result']['value']
@@ -363,17 +370,17 @@ class ChromiumBase(BasePage):
 
     def run_cdp(self, cmd, **cmd_args):
         r = self.driver.run(cmd, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, user=True)
+        return r if __ERROR__ not in r else raise_error(r, self.browser, user=True)
 
     def run_cdp_loaded(self, cmd, **cmd_args):
         self.wait.doc_loaded()
         r = self.driver.run(cmd, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, user=True)
+        return r if __ERROR__ not in r else raise_error(r, self.browser, user=True)
 
     def _run_cdp(self, cmd, **cmd_args):
         ignore = cmd_args.pop('_ignore', None)
         r = self.driver.run(cmd, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, ignore)
+        return r if __ERROR__ not in r else raise_error(r, self.browser, ignore)
 
     def _run_cdp_loaded(self, cmd, **cmd_args):
         self.wait.doc_loaded()
@@ -420,7 +427,9 @@ class ChromiumBase(BasePage):
         return self._ele(locator, timeout=timeout, index=None)
 
     def s_ele(self, locator=None, index=1, timeout=None):
-        return (NoneElement(self, method='s_ele()', args={'locator': locator, 'index': index})
+        if timeout is None:
+            timeout = self.timeout
+        return (NoneElement(self, method='s_ele()', args={'locator': locator, 'index': index, 'timeout': timeout})
                 if locator and not self.wait.eles_loaded(locator, timeout=timeout)
                 else make_session_ele(self, locator, index=index, method='s_ele()'))
 
@@ -428,7 +437,7 @@ class ChromiumBase(BasePage):
         return (make_session_ele(self, locator, index=None)
                 if self.wait.eles_loaded(locator, timeout=timeout) else SessionElementsList())
 
-    def _find_elements(self, locator, timeout=None, index=1, relative=False, raise_err=None):
+    def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         if isinstance(locator, (str, tuple)):
             loc = get_loc(locator)[1]
         elif locator._type in ('ChromiumElement', 'ChromiumFrame'):
@@ -437,7 +446,6 @@ class ChromiumBase(BasePage):
             raise ValueError('locator参数只能是tuple、str、ChromiumElement类型。')
 
         self.wait.doc_loaded()
-        timeout = timeout if timeout is not None else self.timeout
         end_time = perf_counter() + timeout
 
         search_ids = []
@@ -476,7 +484,7 @@ class ChromiumBase(BasePage):
                         raise PageDisconnectedError
 
             if perf_counter() >= end_time:
-                return NoneElement(self) if index is not None else ChromiumElementsList()
+                return NoneElement(self) if index is not None else ChromiumElementsList(owner=self)
 
             sleep(.1)
             timeout = end_time - perf_counter()
@@ -601,7 +609,7 @@ class ChromiumBase(BasePage):
     def get_frames(self, locator=None, timeout=None):
         locator = locator or 'xpath://*[name()="iframe" or name()="frame"]'
         frames = self._ele(locator, timeout=timeout, index=None, raise_err=False)
-        return [i for i in frames if i._type == 'ChromiumFrame']
+        return ChromiumElementsList(self, frames)
 
     def session_storage(self, item=None):
         js = f'sessionStorage.getItem("{item}")' if item else 'sessionStorage'
@@ -650,8 +658,10 @@ class ChromiumBase(BasePage):
 
     def disconnect(self):
         if self._driver:
+            self._disconnect_flag = True
             self._driver.stop()
             self.browser._all_drivers.get(self._driver.id, set()).discard(self._driver)
+            self._disconnect_flag = False
 
     def reconnect(self, wait=0):
         t_id = self._target_id
@@ -675,8 +685,8 @@ class ChromiumBase(BasePage):
             self._alert.handle_next = accept
             self._alert.next_text = send
             return
-
-        timeout = self.timeout if timeout is None else timeout
+        if timeout is None:
+            timeout = self.timeout
         timeout = .1 if timeout <= 0 else timeout
         end_time = perf_counter() + timeout
         while not self._alert.activated and perf_counter() < end_time:
@@ -703,7 +713,8 @@ class ChromiumBase(BasePage):
         self._has_alert = True
 
         if self._alert.auto is not None:
-            self._handle_alert(self._alert.auto)
+            if self._alert.auto != 'close':
+                self._handle_alert(self._alert.auto)
         elif Settings.auto_handle_alert is not None:
             self._handle_alert(Settings.auto_handle_alert)
         elif self._alert.handle_next is not None:
@@ -720,7 +731,8 @@ class ChromiumBase(BasePage):
         self._has_alert = False
 
     def _wait_loaded(self, timeout=None):
-        timeout = timeout if timeout is not None else self.timeouts.page_load
+        if timeout is None:
+            timeout = self.timeouts.page_load
         end_time = perf_counter() + timeout
         while perf_counter() < end_time:
             if self._ready_state == 'complete':
@@ -864,8 +876,6 @@ class ChromiumBase(BasePage):
 
 
 class Timeout(object):
-    """用于保存d模式timeout信息的类"""
-
     def __init__(self, base=None, page_load=None, script=None):
         self.base = 10 if base is None else base
         self.page_load = 30 if page_load is None else page_load
@@ -880,9 +890,7 @@ class Timeout(object):
 
 
 class Alert(object):
-    """用于保存alert信息的类"""
-
-    def __init__(self):
+    def __init__(self, auto=None):
         self.activated = False
         self.text = None
         self.type = None
@@ -891,7 +899,7 @@ class Alert(object):
         self.response_text = None
         self.handle_next = None
         self.next_text = None
-        self.auto = None
+        self.auto = auto
 
 
 def close_privacy_dialog(page, tid):

@@ -27,8 +27,8 @@ from .._units.selector import SelectElement
 from .._units.setter import ChromiumElementSetter
 from .._units.states import ElementStates, ShadowRootStates
 from .._units.waiter import ElementWaiter
-from ..errors import ContextLostError, ElementLostError, JavaScriptError, CDPError, NoResourceError, AlertExistsError, \
-    NoRectError
+from ..errors import (ContextLostError, ElementLostError, JavaScriptError, CDPError, NoResourceError,
+                      AlertExistsError, NoRectError)
 
 __FRAME_ELEMENT__ = ('iframe', 'frame')
 
@@ -69,12 +69,12 @@ class ChromiumElement(DrissionElement):
         else:
             raise ElementLostError
 
+    def __call__(self, locator, index=1, timeout=None):
+        return self.ele(locator, index=index, timeout=timeout)
+
     def __repr__(self):
         attrs = [f"{k}='{v}'" for k, v in self.attrs.items()]
         return f'<ChromiumElement {self.tag} {" ".join(attrs)}>'
-
-    def __call__(self, locator, index=1, timeout=None):
-        return self.ele(locator, index=index, timeout=timeout)
 
     def __eq__(self, other):
         return self._backend_id == getattr(other, '_backend_id', None)
@@ -141,7 +141,7 @@ class ChromiumElement(DrissionElement):
 
     @property
     def sr(self):
-        end_time = perf_counter() + self.owner.timeout
+        end_time = perf_counter() + self.timeout
         while perf_counter() < end_time:
             info = self.owner._run_cdp('DOM.describeNode', backendNodeId=self._backend_id)['node']
             if info.get('shadowRoots', None):
@@ -204,6 +204,8 @@ class ChromiumElement(DrissionElement):
             if (is_checked and uncheck) or (not is_checked and not uncheck):
                 self.click()
 
+        return self
+
     def parent(self, level_or_loc=1, index=1, timeout=0):
         return super().parent(level_or_loc, index, timeout=timeout)
 
@@ -238,12 +240,14 @@ class ChromiumElement(DrissionElement):
         return ChromiumElementsList(self.owner, super().afters(locator, timeout, ele_only=ele_only))
 
     def over(self, timeout=None):
-        timeout = timeout if timeout is None else self.owner.timeout
-        bid = self.wait.covered(timeout=timeout)
-        if bid:
-            return ChromiumElement(owner=self.owner, backend_id=bid)
-        else:
-            return NoneElement(page=self.owner, method='on()', args={'timeout': timeout})
+        if timeout is None:
+            timeout = self.timeout
+        bid = self.states.is_covered
+        end_time = perf_counter() + timeout
+        while not bid and perf_counter() < end_time:
+            bid = self.states.is_covered
+        return (ChromiumElement(owner=self.owner, backend_id=bid)
+                if bid else NoneElement(page=self.owner, method='over()', args={'timeout': timeout}))
 
     def offset(self, locator=None, x=None, y=None, timeout=None):
         if locator and not (isinstance(locator, str) and not locator.startswith(
@@ -261,7 +265,8 @@ class ChromiumElement(DrissionElement):
             x = int(nx)
             y = int(ny)
         loc_data = locator_to_tuple(locator) if locator else None
-        timeout = timeout if timeout is not None else self.owner.timeout
+        if timeout is None:
+            timeout = self.timeout
         end_time = perf_counter() + timeout
         try:
             ele = ChromiumElement(owner=self.owner,
@@ -396,6 +401,7 @@ class ChromiumElement(DrissionElement):
 
     def remove_attr(self, name):
         self._run_js(f'this.removeAttribute("{name}");')
+        return self
 
     def property(self, name):
         try:
@@ -421,14 +427,14 @@ class ChromiumElement(DrissionElement):
 
     def s_ele(self, locator=None, index=1, timeout=None):
         return (make_session_ele(self, locator, index=index, method='s_ele()')
-                if self.ele(locator, index=index, timeout=timeout)
+                if locator is None or self.ele(locator, index=index, timeout=timeout)
                 else NoneElement(self.owner, method='s_ele()', args={'locator': locator, 'index': index}))
 
     def s_eles(self, locator=None, timeout=None):
         return (make_session_ele(self, locator, index=None)
                 if self.ele(locator, timeout=timeout) else SessionElementsList())
 
-    def _find_elements(self, locator, timeout=None, index=1, relative=False, raise_err=None):
+    def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         return find_in_chromium_ele(self, locator, index, timeout, relative=relative)
 
     def style(self, style, pseudo_ele=''):
@@ -437,7 +443,8 @@ class ChromiumElement(DrissionElement):
         return self._run_js(f'return window.getComputedStyle(this{pseudo_ele}).getPropertyValue("{style}");')
 
     def src(self, timeout=None, base64_to_bytes=True):
-        timeout = self.owner.timeout if timeout is None else timeout
+        if timeout is None:
+            timeout = self.timeout
         if self.tag == 'img':  # 等待图片加载完成
             js = ('return this.complete && typeof this.naturalWidth != "undefined" '
                   '&& this.naturalWidth > 0 && typeof this.naturalHeight != "undefined" '
@@ -524,7 +531,7 @@ class ChromiumElement(DrissionElement):
         if self.tag == 'img':  # 等待图片加载完成
             js = ('return this.complete && typeof this.naturalWidth != "undefined" && this.naturalWidth > 0 '
                   '&& typeof this.naturalHeight != "undefined" && this.naturalHeight > 0')
-            end_time = perf_counter() + self.owner.timeout
+            end_time = perf_counter() + self.timeout
             while not self._run_js(js) and perf_counter() < end_time:
                 sleep(.1)
         if scroll_to_center:
@@ -551,7 +558,7 @@ class ChromiumElement(DrissionElement):
                 vals = ''.join([str(i) for i in vals])
             self.set.property('value', str(vals))
             self._run_js('this.dispatchEvent(new Event("change", {bubbles: true}));')
-            return
+            return self
 
         self.wait.clickable(wait_moved=False, timeout=.5)
         if clear and vals not in ('\n', '\ue007'):
@@ -571,7 +578,7 @@ class ChromiumElement(DrissionElement):
         if by_js:
             self._run_js("this.value='';")
             self._run_js('this.dispatchEvent(new Event("change", {bubbles: true}));')
-            return
+            return self
 
         self._input_focus()
         self.input(('\ue009', 'a', '\ue017'), clear=False)
@@ -632,31 +639,26 @@ class ChromiumElement(DrissionElement):
         self._obj_id = self._get_obj_id(backend_id=self._backend_id)
         self._node_id = self._get_node_id(obj_id=self._obj_id)
 
-    def _get_ele_path(self, mode):
-        if mode == 'xpath':
+    def _get_ele_path(self, xpath=True):
+        if xpath:
             txt1 = 'let tag = el.nodeName.toLowerCase();'
-            txt3 = ''' && sib.nodeName.toLowerCase()==tag'''
-            txt4 = '''
-            if(nth>1){path = '/' + tag + '[' + nth + ']' + path;}
-                    else{path = '/' + tag + path;}'''
+            txt3 = ''' && sib.nodeName.toLowerCase()===tag'''
+            txt4 = '''path = '/' + tag + '[' + nth + ']' + path;'''
             txt5 = '''return path;'''
 
-        elif mode == 'css':
+        else:
             txt1 = '''
             let i = el.getAttribute("id");
             if (i){path = '>' + el.tagName.toLowerCase() + "#" + i + path;
-            break;}
+            el = el.parentNode;
+            continue;}
             '''
             txt3 = ''
             txt4 = '''path = '>' + el.tagName.toLowerCase() + ":nth-child(" + nth + ")" + path;'''
             txt5 = '''return path.substr(1);'''
 
-        else:
-            raise ValueError(f"mode参数只能是'xpath'或'css'，现在是：'{mode}'。")
-
         js = '''function(){
         function e(el) {
-        //return el;
             if (!(el instanceof Element)) return;
             let path = '';
             while (el.nodeType === Node.ELEMENT_NODE) {
@@ -673,8 +675,7 @@ class ChromiumElement(DrissionElement):
         }
         return e(this);}
         '''
-        t = self._run_js(js)
-        return f'{t}' if mode == 'css' else t
+        return self._run_js(js)
 
     def _set_file_input(self, files):
         if isinstance(files, str):
@@ -701,11 +702,11 @@ class ShadowRoot(BaseElement):
         self._states = None
         self._type = 'ShadowRoot'
 
-    def __repr__(self):
-        return f'<ShadowRoot in {self.parent_ele}>'
-
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index=index, timeout=timeout)
+
+    def __repr__(self):
+        return f'<ShadowRoot in {self.parent_ele}>'
 
     def __eq__(self, other):
         return self._backend_id == getattr(other, '_backend_id', None)
@@ -844,14 +845,14 @@ class ShadowRoot(BaseElement):
 
     def s_ele(self, locator=None, index=1, timeout=None):
         return (make_session_ele(self, locator, index=index, method='s_ele()')
-                if self.ele(locator, index=index, timeout=timeout)
+                if locator is None or self.ele(locator, index=index, timeout=timeout)
                 else NoneElement(self.owner, method='s_ele()', args={'locator': locator, 'index': index}))
 
     def s_eles(self, locator, timeout=None):
         return (make_session_ele(self, locator, index=None)
                 if self.ele(locator, timeout=timeout) else SessionElementsList())
 
-    def _find_elements(self, locator, timeout=None, index=1, relative=False, raise_err=None):
+    def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         loc = get_loc(locator, css_mode=False)
         if loc[0] == 'css selector' and str(loc[1]).startswith(':root'):
             loc = loc[0], loc[1][5:]
@@ -866,7 +867,7 @@ class ShadowRoot(BaseElement):
 
                 else:
                     nod_ids = self.owner._run_cdp('DOM.querySelectorAll',
-                                                  nodeId=self._node_id, selector=loc[1])['nodeId']
+                                                  nodeId=self._node_id, selector=loc[1])['nodeIds']
                     r = make_chromium_eles(self.owner, _ids=nod_ids, index=index, is_obj_id=False)
                     return None if r is False else r
 
@@ -901,7 +902,6 @@ class ShadowRoot(BaseElement):
                     r = make_chromium_eles(self.owner, _ids=node_ids, index=index, is_obj_id=False)
                     return None if r is False else r
 
-        timeout = timeout if timeout is not None else self.owner.timeout
         end_time = perf_counter() + timeout
         result = do_find()
         while result is None and perf_counter() <= end_time:
@@ -910,7 +910,7 @@ class ShadowRoot(BaseElement):
 
         if result:
             return result
-        return NoneElement(self.owner) if index is not None else ChromiumElementsList()
+        return NoneElement(self.owner) if index is not None else ChromiumElementsList(self.owner)
 
     def _get_node_id(self, obj_id):
         return self.owner._run_cdp('DOM.requestNode', objectId=obj_id)['nodeId']
@@ -938,7 +938,8 @@ def find_in_chromium_ele(ele, locator, index=1, timeout=None, relative=True):
         loc_str = f'{ele.css_path}{loc[1]}'
     loc = loc[0], loc_str
 
-    timeout = timeout if timeout is not None else ele.owner.timeout
+    if timeout is None:
+        timeout = ele.timeout
 
     # ---------------执行查找-----------------
     if loc[0] == 'xpath':

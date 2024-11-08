@@ -28,15 +28,15 @@ class OriginWaiter(object):
 class BrowserWaiter(OriginWaiter):
     def new_tab(self, timeout=None, curr_tab=None, raise_err=None):
         if not curr_tab:
-            curr_tab = self._owner.tab_ids[0]
+            curr_tab = self._owner._newest_tab_id
         elif hasattr(curr_tab, '_type'):
             curr_tab = curr_tab.tab_id
-        timeout = timeout if timeout is not None else self._owner.timeout
+        if timeout is None:
+            timeout = self._owner.timeout
         end_time = perf_counter() + timeout
         while perf_counter() < end_time:
-            latest_tid = self._owner.tab_ids[0]
-            if curr_tab != latest_tid:
-                return latest_tid
+            if curr_tab != self._owner._newest_tab_id:
+                return self._owner._newest_tab_id
             sleep(.01)
 
         if raise_err is True or Settings.raise_when_wait_failed is True:
@@ -50,20 +50,9 @@ class BrowserWaiter(OriginWaiter):
         self._owner._dl_mgr.set_flag('browser', False if cancel_it else True)
         if timeout is None:
             timeout = self._owner.timeout
+        return wait_mission(self._owner, 'browser', timeout)
 
-        r = False
-        end_time = perf_counter() + timeout
-        while perf_counter() < end_time:
-            v = self._owner._dl_mgr.get_flag('browser')
-            if not isinstance(v, bool):
-                r = v
-                break
-            sleep(.005)
-
-        self._owner._dl_mgr.set_flag('browser', None)
-        return r
-
-    def all_downloads_done(self, timeout=None, cancel_if_timeout=True):
+    def downloads_done(self, timeout=None, cancel_if_timeout=True):
         if not self._owner._dl_mgr._running:
             raise RuntimeError('此功能需显式设置下载路径（使用set.download_path()方法、配置对象或ini文件均可）。')
         if not timeout:
@@ -151,7 +140,8 @@ class BaseWaiter(OriginWaiter):
                     else [get_loc(x)[1] for x in locators])
         method = any if any_one else all
 
-        timeout = self._owner.timeout if timeout is None else timeout
+        if timeout is None:
+            timeout = self._owner.timeout
         end_time = perf_counter() + timeout
         while perf_counter() < end_time:
             if method([_find(l, self._owner.driver) for l in locators]):
@@ -182,18 +172,7 @@ class BaseWaiter(OriginWaiter):
         self._owner.browser._dl_mgr.set_flag(self._owner.tab_id, False if cancel_it else True)
         if timeout is None:
             timeout = self._owner.timeout
-
-        r = False
-        end_time = perf_counter() + timeout
-        while perf_counter() < end_time:
-            v = self._owner.browser._dl_mgr.get_flag(self._owner.tab_id)
-            if not isinstance(v, bool):
-                r = v
-                break
-            sleep(.005)
-
-        self._owner.browser._dl_mgr.set_flag(self._owner.tab_id, None)
-        return r
+        return wait_mission(self._owner.browser, self._owner.tab_id, timeout)
 
     def url_change(self, text, exclude=False, timeout=None, raise_err=None):
         return self._owner if self._change('url', text, exclude, timeout, raise_err) else False
@@ -205,9 +184,9 @@ class BaseWaiter(OriginWaiter):
 
         def do():
             if arg == 'url':
-                v = self._owner.url
+                v = self._owner._run_cdp('Target.getTargetInfo', targetId=self._owner._target_id)['targetInfo']['url']
             elif arg == 'title':
-                v = self._owner.title
+                v = self._owner._run_cdp('Target.getTargetInfo', targetId=self._owner._target_id)['targetInfo']['title']
             else:
                 raise ValueError
             if (not exclude and text in v) or (exclude and text not in v):
@@ -270,20 +249,32 @@ class TabWaiter(BaseWaiter):
             else:
                 return self._owner
 
-    def alert_closed(self):
-        while not self._owner.states.has_alert:
-            sleep(.2)
-        while self._owner.states.has_alert:
-            sleep(.2)
-        return self._owner
+    def alert_closed(self, timeout=None):
+        if timeout is None:
+            while not self._owner.states.has_alert:
+                sleep(.2)
+            while self._owner.states.has_alert:
+                sleep(.2)
+
+        else:
+            end_time = perf_counter() + timeout
+            while not self._owner.states.has_alert and perf_counter() < end_time:
+                sleep(.2)
+            while self._owner.states.has_alert and perf_counter() < end_time:
+                sleep(.2)
+
+        return False if self._owner.states.has_alert else self._owner
 
 
 class ChromiumPageWaiter(TabWaiter):
     def new_tab(self, timeout=None, raise_err=None):
         return self._owner.browser.wait.new_tab(timeout=timeout, raise_err=raise_err)
 
+    def download_begin(self, timeout=None, cancel_it=False):
+        return self._owner.browser.wait.download_begin(timeout=timeout, cancel_it=cancel_it)
+
     def all_downloads_done(self, timeout=None, cancel_if_timeout=True):
-        return self._owner.browser.wait.all_downloads_done(timeout=timeout, cancel_if_timeout=cancel_if_timeout)
+        return self._owner.browser.wait.downloads_done(timeout=timeout, cancel_if_timeout=cancel_if_timeout)
 
 
 class ElementWaiter(OriginWaiter):
@@ -293,7 +284,7 @@ class ElementWaiter(OriginWaiter):
 
     @property
     def _timeout(self):
-        return self._ele.owner.timeout
+        return self._ele.timeout
 
     def deleted(self, timeout=None, raise_err=None):
         return self._wait_state('is_alive', False, timeout, raise_err, err_text='等待元素被删除失败。')
@@ -305,7 +296,8 @@ class ElementWaiter(OriginWaiter):
         return self._wait_state('is_displayed', False, timeout, raise_err, err_text='等待元素隐藏失败。')
 
     def covered(self, timeout=None, raise_err=None):
-        return self._wait_state('is_covered', True, timeout, raise_err, err_text='等待元素被覆盖失败。')
+        return self._ele if self._wait_state('is_covered', True, timeout, raise_err,
+                                             err_text='等待元素被覆盖失败。') else False
 
     def not_covered(self, timeout=None, raise_err=None):
         return self._wait_state('is_covered', False, timeout, raise_err, err_text='等待元素不被覆盖失败。')
@@ -344,7 +336,8 @@ class ElementWaiter(OriginWaiter):
         return r
 
     def has_rect(self, timeout=None, raise_err=None):
-        return self._wait_state('has_rect', True, timeout, raise_err, err_text='等待元素拥有大小及位置失败（等{}秒）。')
+        return self._ele if self._wait_state('has_rect', True, timeout, raise_err,
+                                             err_text='等待元素拥有大小及位置失败（等{}秒）。') else False
 
     def stop_moving(self, timeout=None, gap=.1, raise_err=None):
         if timeout is None:
@@ -405,3 +398,17 @@ class FrameWaiter(BaseWaiter, ElementWaiter):
     @property
     def _timeout(self):
         return self._owner.timeout
+
+
+def wait_mission(browser, tid, timeout=None):
+    r = False
+    end_time = perf_counter() + timeout
+    while perf_counter() < end_time:
+        v = browser._dl_mgr.get_flag(tid)
+        if not isinstance(v, bool):
+            r = v
+            break
+        sleep(.005)
+
+    browser._dl_mgr.set_flag(tid, None)
+    return r

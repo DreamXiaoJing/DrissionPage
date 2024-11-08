@@ -8,11 +8,11 @@
 from http.cookiejar import Cookie, CookieJar
 from typing import Union
 
-from .._base.browser import Chromium
+from .._base.chromium import Chromium
 from .._pages.chromium_base import ChromiumBase
-from .._pages.tabs import MixTab
+from .._pages.mix_tab import MixTab
 from .._pages.session_page import SessionPage
-from .._pages.mix_page import MixPage
+from .._pages.web_page import WebPage
 
 
 class BrowserCookiesSetter(object):
@@ -99,12 +99,47 @@ class SessionCookiesSetter(object):
         ...
 
 
-class MixPageCookiesSetter(CookiesSetter, SessionCookiesSetter):
-    _owner: Union[MixPage, MixTab] = ...
+class WebPageCookiesSetter(CookiesSetter, SessionCookiesSetter):
+    _owner: WebPage = ...
 
-    def __init__(self, owner: Union[MixPage, MixTab]):
+    def __init__(self, owner: WebPage):
         """
-        :param owner: MixPage, MixTab对象
+        :param owner: WebPage对象
+        """
+        ...
+
+    def __call__(self, cookies: Union[CookieJar, Cookie, list, tuple, str, dict]) -> None:
+        """设置一个或多个cookie
+        :param cookies: cookies信息
+        :return: None
+        """
+        ...
+
+    def remove(self,
+               name: str,
+               url: str = None,
+               domain: str = None,
+               path: str = None) -> None:
+        """删除一个cookie
+        :param name: cookie的name字段
+        :param url: cookie的url字段，可选，d模式时才有效
+        :param domain: cookie的domain字段，可选，d模式时才有效
+        :param path: cookie的path字段，可选，d模式时才有效
+        :return: None
+        """
+        ...
+
+    def clear(self) -> None:
+        """清除cookies"""
+        ...
+
+
+class MixTabCookiesSetter(CookiesSetter, SessionCookiesSetter):
+    _owner: MixTab = ...
+
+    def __init__(self, owner: MixTab):
+        """
+        :param owner: MixTab对象
         """
         ...
 

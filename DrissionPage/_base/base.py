@@ -6,15 +6,18 @@
 @License  : BSD 3-Clause.
 """
 from abc import abstractmethod
+from copy import copy
 from pathlib import Path
 from re import sub
 from urllib.parse import quote
 
 from DownloadKit import DownloadKit
+from requests import Session
 
+from .._configs.session_options import SessionOptions
 from .._elements.none_element import NoneElement
-from .._functions.elements import get_frame
-from .._functions.locator import get_loc
+from .._functions.elements import get_frame, get_eles
+from .._functions.locator import get_loc, is_selenium_loc
 from .._functions.settings import Settings
 from .._functions.web import format_html
 from ..errors import ElementNotFoundError
@@ -32,6 +35,23 @@ class BaseParser(object):
     def eles(self, locator, timeout=None):
         return self._ele(locator, timeout, index=None)
 
+    def find(self, locators, any_one=True, first_ele=True, timeout=None):
+        if 'Session' in self._type:
+            timeout = 0
+        if timeout is None:
+            timeout = self.timeout
+        if isinstance(locators, tuple) and not is_selenium_loc(locators):
+            raise ValueError(f"locators参数为tuple时必须是单独的定位符，即长度为2，且第一位是'id', 'xpath', 'link text', "
+                             f"'partial link text','name', 'tag name', 'class name', 'css selector' 之一。\n"
+                             f"现在是：{locators}")
+        r = get_eles(locators, self, any_one, first_ele, timeout)
+        if any_one:
+            for ele in r:
+                if r[ele]:
+                    return ele, r[ele]
+            return None, None
+        return r
+
     # ----------------以下属性或方法待后代实现----------------
     @property
     def html(self):
@@ -46,7 +66,7 @@ class BaseParser(object):
     def _ele(self, locator, timeout=None, index=1, raise_err=None, method=None):
         pass
 
-    def _find_elements(self, locator, timeout=None, index=1, relative=False, raise_err=None):
+    def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         pass
 
 
@@ -65,15 +85,21 @@ class BaseElement(BaseParser):
     def _ele(self, locator, timeout=None, index=1, relative=False, raise_err=None, method=None):
         if hasattr(locator, '_type'):
             return locator
+        if timeout is None:
+            timeout = self.timeout
         r = self._find_elements(locator, timeout=timeout, index=index, relative=relative, raise_err=raise_err)
         if r or isinstance(r, list):
             return r
-        if Settings.raise_when_ele_not_found or raise_err is True:
-            raise ElementNotFoundError(None, method, {'locator': locator, 'index': index})
+        if raise_err is True or (Settings.raise_when_ele_not_found and raise_err is None):
+            raise ElementNotFoundError(None, method, {'locator': locator, 'index': index, 'timeout': timeout})
 
         r.method = method
-        r.args = {'locator': locator, 'index': index}
+        r.args = {'locator': locator, 'index': index, 'timeout': timeout}
         return r
+
+    @property
+    def timeout(self):
+        return self.owner.timeout if self.owner else 10
 
     # ----------------以下属性或方法由后代实现----------------
     @property
@@ -98,11 +124,11 @@ class DrissionElement(BaseElement):
 
     @property
     def css_path(self):
-        return self._get_ele_path('css')
+        return self._get_ele_path(xpath=False)
 
     @property
     def xpath(self):
-        return self._get_ele_path('xpath')
+        return self._get_ele_path()
 
     @property
     def comments(self):
@@ -229,10 +255,10 @@ class DrissionElement(BaseElement):
     def attr(self, name: str):
         return ''
 
-    def _get_ele_path(self, mode):
+    def _get_ele_path(self, xpath=True):
         return ''
 
-    def _find_elements(self, locator, timeout=None, index=1, relative=False, raise_err=None):
+    def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         pass
 
 
@@ -247,6 +273,9 @@ class BasePage(BaseParser):
         self._download_path = None
         self._none_ele_return_value = False
         self._none_ele_value = None
+        self._session = None
+        self._headers = None
+        self._session_options = None
         self._type = 'BasePage'
 
     @property
@@ -265,7 +294,9 @@ class BasePage(BaseParser):
     @property
     def download(self):
         if self._DownloadKit is None:
-            self._DownloadKit = DownloadKit(driver=self, goal_path=self.download_path)
+            if not self._session:
+                self._create_session()
+            self._DownloadKit = DownloadKit(driver=self, save_path=self.download_path)
         return self._DownloadKit
 
     def _before_connect(self, url, retry, interval):
@@ -280,6 +311,24 @@ class BasePage(BaseParser):
         retry = retry if retry is not None else self.retry_times
         interval = interval if interval is not None else self.retry_interval
         return retry, interval, is_file
+
+    def _set_session_options(self, session_or_options=None):
+        if not session_or_options:
+            self._session_options = SessionOptions(session_or_options)
+
+        elif isinstance(session_or_options, SessionOptions):
+            self._session_options = session_or_options
+
+        elif isinstance(session_or_options, Session):
+            self._session_options = SessionOptions()
+            self._session = copy(session_or_options)
+            self._headers = self._session.headers
+            self._session.headers = None
+
+    def _create_session(self):
+        if not self._session_options:
+            self._set_session_options()
+        self._session, self._headers = self._session_options.make_session()
 
     # ----------------以下属性或方法由后代实现----------------
     @property
@@ -301,14 +350,15 @@ class BasePage(BaseParser):
     def _ele(self, locator, timeout=None, index=1, raise_err=None, method=None):
         if not locator:
             raise ElementNotFoundError(None, method, {'locator': locator})
+        if timeout is None:
+            timeout = self.timeout
 
         r = self._find_elements(locator, timeout=timeout, index=index, raise_err=raise_err)
-
         if r or isinstance(r, list):
             return r
-        if Settings.raise_when_ele_not_found or raise_err is True:
-            raise ElementNotFoundError(None, method, {'locator': locator, 'index': index})
+        if raise_err is True or (Settings.raise_when_ele_not_found and raise_err is None):
+            raise ElementNotFoundError(None, method, {'locator': locator, 'index': index, 'timeout': timeout})
 
         r.method = method
-        r.args = {'locator': locator, 'index': index}
+        r.args = {'locator': locator, 'index': index, 'timeout': timeout}
         return r
