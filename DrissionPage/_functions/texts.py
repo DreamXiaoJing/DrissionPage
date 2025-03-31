@@ -5,16 +5,28 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from locale import getlocale
+
 from ..version import __version__
 
 
-def get_txt_class(lang):
+def get_txt_class(lang=None):
     languages = {
         'zh_cn': Texts,
         'cn': Texts,
         'en': English,
     }
-    lang = languages.get(lang.lower(), None)
+    if lang is None:
+        locale = str(getlocale()[0]).lower()
+        if locale.startswith('zh') or 'chinese' in locale:
+            lang = 'zh_cn'
+        elif locale.startswith('en') or 'english' in locale:
+            lang = 'en'
+        else:
+            lang = 'zh_cn'
+    else:
+        lang = lang.lower()
+    lang = languages.get(lang, None)
     if lang is None:
         raise ValueError(f'lang must be one of {languages.keys()}')
     return lang
