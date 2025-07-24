@@ -22,7 +22,9 @@ from ..errors import BrowserConnectError
 
 
 def connect_browser(option):
-    address = option.address.replace('localhost', '127.0.0.1').lstrip('htps:/')
+    address = option.address.replace('localhost', '127.0.0.1')
+    if address.startswith('http'):
+        address = address.lstrip('htps:/')
     browser_path = option.browser_path
 
     ip, port = address.split(':')
@@ -46,8 +48,7 @@ def connect_browser(option):
     try:
         _run_browser(port, browser_path, args)
 
-    # 传入的路径找不到，主动在ini文件、注册表、系统变量中找
-    except FileNotFoundError:
+    except FileNotFoundError:  # 传入的路径找不到，主动在ini文件、注册表、系统变量中找
         browser_path = get_chrome_path(option.ini_path)
         if not browser_path:
             raise FileNotFoundError(_S._lang.join(_S._lang.BROWSER_EXE_NOT_FOUND))
