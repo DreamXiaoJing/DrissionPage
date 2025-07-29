@@ -226,18 +226,18 @@ class Actions:
             data = {'items': items, 'files': paths, 'dragOperationsMask': 16}
 
         elif text:
-            item = {'mimeType': 'text/html', 'data': text}
+            item = {'mimeType': 'text/plain', 'data': text}
             if title is not None:
                 item['title'] = title
             elif baseURL is not None:
                 item['baseURL'] = baseURL
-            data = {'items': [item], 'dragOperationsMask': 2}
+            data = {'items': [item], 'dragOperationsMask': 1}
 
         else:
             raise ValueError('files参数和text参数必须输入一个。')
 
-        self._dr.run('Input.dispatchDragEvent', type='dragEnter', x=x, y=y,
-                     data=data, modifiers=self.modifier)
+        self._dr.run('Input.dispatchDragEvent', type='dragEnter', x=x, y=y, data=data, modifiers=self.modifier)
+        self._dr.run('Input.dispatchDragEvent', type='drop', x=x, y=y, data=data, modifiers=self.modifier)
         return self
 
     def wait(self, second, scope=None):
