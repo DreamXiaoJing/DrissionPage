@@ -651,6 +651,9 @@ class ChromiumBase(BasePage):
             self._init_jss.remove(script_id)
 
     def clear_cache(self, session_storage=True, local_storage=True, cache=True, cookies=True):
+        if session_storage and local_storage and cache and cookies:
+            self._run_cdp_loaded("Storage.clearDataForOrigin", origin="*", storageTypes="all")
+
         if session_storage or local_storage:
             self._run_cdp_loaded('DOMStorage.enable')
             i = self._run_cdp('Storage.getStorageKeyForFrame', frameId=self._frame_id)['storageKey']

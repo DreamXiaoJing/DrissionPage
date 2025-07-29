@@ -86,9 +86,14 @@ def get_launch_args(opt):
     result = list(result)
 
     # ----------处理插件extensions-------------
-    ext = [str(Path(e).absolute()) for e in opt.extensions]
+    ext = [Path(e) for e in opt.extensions]
+    exts = []
     if ext:
-        ext = ','.join(set(ext))
+        for e in ext:
+            if e.is_file():
+                raise ValueError('插件需解压为文件夹。')
+            exts.append(str(e.absolute()))
+        ext = ','.join(set(exts))
         ext = f'--load-extension={ext}'
         result.append(ext)
 
