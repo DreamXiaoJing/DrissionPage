@@ -489,7 +489,10 @@ def handle_options(addr_or_opts):
 def run_browser(chromium_options):
     if chromium_options.ws_address:
         d = Driver('', chromium_options.ws_address)
-        browser_id = d.run('Target.getTargets')['targetInfos'][0]['browserContextId']
+        browser_id = d.run('Target.getTargets')
+        if 'error' in browser_id:
+            raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
+        browser_id = browser_id['targetInfos'][0]['browserContextId']
         is_headless = 'headless' in d.run('Browser.getVersion')['userAgent'].lower()
         is_exists = True
         d.stop()
@@ -500,7 +503,7 @@ def run_browser(chromium_options):
         s = Session()
         s.trust_env = False
         s.keep_alive = False
-        ws = s.get(f'http://{chromium_options.address}/json/version', headers={'Connection': 'close'})
+        ws = s.get(f'http://{chromium_options.address}/json/version', headers={'Connection': 'close'}, timeout=2)
         if not ws and not chromium_options.ws_address:
             raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
         json = ws.json()

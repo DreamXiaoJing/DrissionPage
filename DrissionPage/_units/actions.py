@@ -226,15 +226,19 @@ class Actions:
             data = {'items': items, 'files': paths, 'dragOperationsMask': 16}
 
         elif text:
-            item = {'mimeType': 'text/plain', 'data': text}
+            item = {'data': text}
             if title is not None:
                 item['title'] = title
+                item['mimeType'] = 'text/uri-list'
             elif baseURL is not None:
                 item['baseURL'] = baseURL
+                item['text/html'] = 'text/uri-list'
+            else:
+                item['text/html'] = 'text/plain'
             data = {'items': [item], 'dragOperationsMask': 1}
 
         else:
-            raise ValueError('files参数和text参数必须输入一个。')
+            raise ValueError(_S._lang.NEED_FILES_OR_TEXT_ARG)
 
         self._dr.run('Input.dispatchDragEvent', type='dragEnter', x=x, y=y, data=data, modifiers=self.modifier)
         self._dr.run('Input.dispatchDragEvent', type='drop', x=x, y=y, data=data, modifiers=self.modifier)

@@ -64,7 +64,7 @@ def get_launch_args(opt):
     result = set()
     user_path = False
     for i in opt.arguments:
-        if i.startswith(('--load-extension=', '--remote-debugging-port=')):
+        if i.startswith(('--disable-extensions-except=', '--remote-debugging-port=')):
             continue
         elif i.startswith('--user-data-dir') and not opt.system_user_path:
             user_path = f'--user-data-dir={Path(i[16:]).absolute()}'
@@ -91,10 +91,13 @@ def get_launch_args(opt):
     if ext:
         for e in ext:
             if e.is_file():
-                raise ValueError('插件需解压为文件夹。')
-            exts.append(str(e.absolute()))
+                raise ValueError(_S._lang.join(_S._lang.PLUGIN_NEED_FOLDER, str(e.absolute())))
+            elif not e.exists():
+                raise FileNotFoundError(_S._lang.join(_S._lang.EXT_NOT_FOUND, PATH=e))
+            else:
+                exts.append(str(e.absolute()))
         ext = ','.join(set(exts))
-        ext = f'--load-extension={ext}'
+        ext = f'--disable-extensions-except={ext}'
         result.append(ext)
 
     return result, user_path

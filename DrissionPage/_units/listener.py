@@ -121,7 +121,7 @@ class Listener(object):
         if fail:
             if fit_count or not self._caught.qsize():
                 if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-                    raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.DATA_PACKET, timeout)
+                    raise WaitTimeoutError(_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.DATA_PACKET, timeout))
                 else:
                     return False
             else:

@@ -449,7 +449,7 @@ class ChromiumBase(BasePage):
         elif locator._type in ('ChromiumElement', 'ChromiumFrame'):
             return locator
         else:
-            raise LocatorError(ALLOW_TYPE=_S._lang.ELE_OR_LOC, CURR_VAL=locator)
+            raise LocatorError(_S._lang.join(ALLOW_TYPE=_S._lang.ELE_OR_LOC, CURR_VAL=locator))
 
         self.wait.doc_loaded()
         end_time = perf_counter() + timeout

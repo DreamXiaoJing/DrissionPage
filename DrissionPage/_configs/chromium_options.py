@@ -196,10 +196,7 @@ class ChromiumOptions(object):
         return self
 
     def add_extension(self, path):
-        path = Path(path)
-        if not path.exists():
-            raise FileNotFoundError(_S._lang.join(_S._lang.EXT_NOT_FOUND, PATH=path))
-        self._extensions.append(str(path))
+        self._extensions.append(path)
         return self
 
     def remove_extensions(self):
