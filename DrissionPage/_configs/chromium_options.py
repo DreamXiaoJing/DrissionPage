@@ -342,7 +342,7 @@ class ChromiumOptions(object):
         self.ws_address = ''
         if address.startswith('http'):
             address = address.lstrip('htps:/')
-        elif address.startswith('ws:'):
+        elif address.startswith(('ws:', 'wss:')):
             self.ws_address = address
             address = urlparse(address).netloc
         self._address = address

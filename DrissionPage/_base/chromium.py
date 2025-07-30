@@ -496,6 +496,8 @@ def run_browser(chromium_options):
         is_headless = 'headless' in d.run('Browser.getVersion')['userAgent'].lower()
         is_exists = True
         d.stop()
+        if 'devtools/browser' not in chromium_options.ws_address:
+            return is_headless, browser_id, is_exists, True
     else:
         is_exists = connect_browser(chromium_options)
 

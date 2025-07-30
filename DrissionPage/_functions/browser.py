@@ -64,7 +64,7 @@ def get_launch_args(opt):
     result = set()
     user_path = False
     for i in opt.arguments:
-        if i.startswith(('--disable-extensions-except=', '--remote-debugging-port=')):
+        if i.startswith(('--disable-extensions-except=', '--load-extension=', '--remote-debugging-port=')):
             continue
         elif i.startswith('--user-data-dir') and not opt.system_user_path:
             user_path = f'--user-data-dir={Path(i[16:]).absolute()}'
@@ -97,8 +97,8 @@ def get_launch_args(opt):
             else:
                 exts.append(str(e.absolute()))
         ext = ','.join(set(exts))
-        ext = f'--disable-extensions-except={ext}'
-        result.append(ext)
+        result.append(f'--disable-extensions-except={ext}')
+        result.append(f'--load-extension={ext}')
 
     return result, user_path
 
