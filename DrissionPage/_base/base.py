@@ -81,7 +81,7 @@ class BaseElement(BaseParser):
         if timeout is None:
             timeout = self.timeout
         r = self._find_elements(locator, timeout=timeout, index=index, relative=relative, raise_err=raise_err)
-        if r or isinstance(r, list):
+        if r or isinstance(r, (list, float, int)):
             return r
         if raise_err is True or (_S.raise_when_ele_not_found and raise_err is None):
             raise ElementNotFoundError(METHOD=method, ARGS={'locator': locator, 'index': index, 'timeout': timeout})
