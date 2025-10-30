@@ -23,7 +23,7 @@ setup(
         'lxml',
         'requests',
         'cssselect',
-        'DownloadKit>=2.0.7',
+        'DrissionGet',
         'websocket-client',
         'click',
         'tldextract>=3.4.4',
