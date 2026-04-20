@@ -6,15 +6,16 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
+from queue import Empty, Queue
 from re import match
 from shutil import rmtree
-from threading import Lock
+from threading import Lock, Thread
 from time import sleep, perf_counter
 
 from requests import Session
 from websocket import WebSocketBadStatusException
 
-from .driver import BrowserDriver, Driver
+from .driver import BrowserDriver
 from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
@@ -61,9 +62,8 @@ class Chromium(object):
 
         self._type = 'Chromium'
         self._frames = {}
-        self._drivers = {}
-        self._all_drivers = {}
-        self._relation = {}
+        self._members = Members()
+        self._relation = {}  # todo: 是否有必要保留？
         self._newest_tab_id = None
 
         self._set = None
@@ -78,13 +78,13 @@ class Chromium(object):
         self.retry_times = self._chromium_options.retry_times
         self.retry_interval = self._chromium_options.retry_interval
         self.address = self._chromium_options.address
-        self._ws_address = (self._chromium_options.ws_address if self._chromium_options.ws_address
-                            else f'ws://{self.address}/devtools/browser/{self.id}')
+        self._ws_address = self._driver.address
         self._disconnect_flag = False
 
         if (not self._ws_only
                 and (not self._chromium_options._ua_set and self._is_headless != self._chromium_options.is_headless)
                 or (self._is_exists and self._chromium_options._new_env)):
+            # todo: 是否需要修改
             self.quit(3, True)
             connect_browser(self._chromium_options)
             s = Session()
@@ -97,8 +97,17 @@ class Chromium(object):
             s.close()
             self._is_exists = False
             self._frames = {}
-            self._drivers = {}
-            self._all_drivers = {}
+
+        self._event_handlers = {
+            'Target.targetDestroyed': self._onTargetDestroyed,
+            'Target.targetCreated': self._onTargetCreated
+        }
+        self._imm_events = set()
+        self._event_queue = Queue()
+        self._is_running = True
+        self._recv_th = Thread(target=self._handle_event_loop)
+        self._recv_th.daemon = True
+        self._recv_th.start()
 
         self.version = self._run_cdp('Browser.getVersion')['product']
 
@@ -113,9 +122,7 @@ class Chromium(object):
             pass
 
         self._run_cdp('Target.setDiscoverTargets', discover=True)
-        self._driver.set_callback('Target.targetDestroyed', self._onTargetDestroyed)
-        self._driver.set_callback('Target.targetCreated', self._onTargetCreated)
-        self._dl_mgr = DownloadManager(self)
+        # self._dl_mgr = DownloadManager(self) todo
 
         self._session_options = session_options
 
@@ -221,7 +228,7 @@ class Chromium(object):
         if isinstance(tab, str):
             tab = self.get_tab(tab)
         tab._run_cdp('Target.closeTarget', targetId=tab.tab_id)
-        while tab.driver.is_running and tab.tab_id in self._all_drivers:
+        while tab.driver.is_running and tab.tab_id in self._members.target_ids:
             sleep(.01)
 
     def activate_tab(self, id_ind_tab):
@@ -238,13 +245,11 @@ class Chromium(object):
         BrowserDriver.BROWSERS.pop(self.id)
         self._driver = BrowserDriver(self.id, self._ws_address, self)
         self._run_cdp('Target.setDiscoverTargets', discover=True)
-        self._driver.set_callback('Target.targetDestroyed', self._onTargetDestroyed)
-        self._driver.set_callback('Target.targetCreated', self._onTargetCreated)
         self._disconnect_flag = False
 
     def clear_cache(self, cache=True, cookies=True):
         if cache:
-            self.latest_tab.run_cdp('Network.clearBrowserCache')
+            self.latest_tab._run_cdp('Network.clearBrowserCache')
 
         if cookies:
             self._run_cdp('Storage.clearCookies')
@@ -256,10 +261,8 @@ class Chromium(object):
             pass
         self._driver.stop()
 
-        drivers = list(self._all_drivers.values())
-        for tab in drivers:
-            for driver in tab:
-                driver.stop()
+        for tab in self._members.objects:
+            tab._stop()
         if not self.address.startswith('127.0.0.1'):
             return
 
@@ -301,6 +304,29 @@ class Chromium(object):
             path = Path(self._chromium_options.user_data_path)
             rmtree(path, True)
 
+    def _recv_event(self, msg):
+        self._members.get_object(session_id=msg.get('sessionId', None), default=self)._recv_msg(msg)
+
+    def _recv_msg(self, msg):
+        if self._imm_events and msg.get('method', None) in self._imm_events:
+            func = self._event_handlers.get(msg['method'], None)
+            if func:
+                func(**msg['params'])
+            return
+        self._event_queue.put(msg)
+
+    def _handle_event_loop(self):
+        while self._is_running:
+            try:
+                event = self._event_queue.get(timeout=1)
+            except Empty:
+                continue
+            function = self._event_handlers.get(event['method'], None)
+            if function:
+                function(**event['params'])
+
+            self._event_queue.task_done()
+
     def _new_tab(self, mix=True, url=None, new_window=False, background=False, new_context=False):
         tab_type = MixTab if mix else ChromiumTab
         tab = None
@@ -324,7 +350,7 @@ class Chromium(object):
                 return _new_tab_by_js(self, url, tab_type, new_window)
 
         while self.states.is_alive:
-            if tab in self._drivers:
+            if tab in self._members.target_ids:
                 break
             sleep(.01)
         else:
@@ -389,52 +415,32 @@ class Chromium(object):
             else:
                 return [ChromiumTab(self, tab[_id]) for tab in tabs]
 
-    def _run_cdp(self, cmd, **cmd_args):
-        ignore = cmd_args.pop('_ignore', None)
-        r = self._driver.run(cmd, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, self, ignore)
-
-    def _get_driver(self, tab_id, owner=None):
-        d = self._drivers.pop(tab_id, None)
-        if not d:
-            if self._ws_only:
-                d = Driver(tab_id, self._ws_address)
-                d.session_id = d.run('Target.attachToTarget', targetId=tab_id, flatten=True)['sessionId']
-            else:
-                d = Driver(tab_id, f'ws://{self.address}/devtools/page/{tab_id}')
-        d.owner = owner
-        self._all_drivers.setdefault(tab_id, set()).add(d)
-        return d
+    def _run_cdp(self, cmd, _ignore=None, _timeout=None, **cmd_args):
+        r = self._driver.run(cmd, _timeout=_timeout, **cmd_args)
+        return r if __ERROR__ not in r else raise_error(r, self, _ignore)
 
     def _onTargetCreated(self, **kwargs):
         if (kwargs['targetInfo']['type'] in ('page', 'webview')
-                and kwargs['targetInfo']['targetId'] not in self._all_drivers
+                and kwargs['targetInfo']['targetId'] not in self._members.target_ids
                 and not kwargs['targetInfo']['url'].startswith('devtools://')):
             try:
                 tab_id = kwargs['targetInfo']['targetId']
                 self._frames[tab_id] = tab_id
-                if self._ws_only:
-                    d = Driver(tab_id, self._ws_address)
-                    d.session_id = d.run('Target.attachToTarget', targetId=tab_id, flatten=True)['sessionId']
-                else:
-                    d = Driver(tab_id, f'ws://{self.address}/devtools/page/{tab_id}')
+                self._members.add(self._run_cdp('Target.attachToTarget', targetId=tab_id,
+                                                       flatten=True)['sessionId'], tab_id)
                 self._relation[tab_id] = kwargs['targetInfo'].get('openerId', None)
-                self._drivers[tab_id] = d
-                self._all_drivers.setdefault(tab_id, set()).add(d)
                 self._newest_tab_id = tab_id
             except WebSocketBadStatusException:
                 pass
 
     def _onTargetDestroyed(self, **kwargs):
         tab_id = kwargs['targetId']
-        self._dl_mgr.clear_tab_info(tab_id)
+        # self._dl_mgr.clear_tab_info(tab_id)
         for key in [k for k, i in self._frames.items() if i == tab_id]:
             self._frames.pop(key, None)
-        for d in self._all_drivers.get(tab_id, tuple()):
-            d.stop()
-        self._drivers.pop(tab_id, None)
-        self._all_drivers.pop(tab_id, None)
+        self._run_cdp('Target.detachFromTarget', sessionId=self._members.get_session_id(tab_id), _ignore=True)
         self._relation.pop(tab_id, None)
+        self._members.remove(target_id=tab_id)
 
     def _on_disconnect(self):
         if not self._disconnect_flag:
@@ -455,7 +461,7 @@ class Chromium(object):
 
 def handle_options(addr_or_opts):
     if not addr_or_opts:
-        _chromium_options = ChromiumOptions(addr_or_opts)
+        _chromium_options = ChromiumOptions(False)
         if _chromium_options.is_auto_port:
             port, path = PortFinder(_chromium_options.tmp_path).get_port(_chromium_options.is_auto_port)
             _chromium_options._address = f'127.0.0.1:{port}'
@@ -552,3 +558,61 @@ def _new_tab_by_js(browser: Chromium, url, tab_type, new_window):
     tab.run_js(f'window.open({url}, {new})')
     tid = browser.wait.new_tab(curr_tab=tid)
     return browser._get_tab(tid, mix=mix)
+
+
+class Members(object):
+    def __init__(self, ):
+        self._sessions = {}  # {session_id: target_id}
+        self._targets = {}  # {target_id: session_id}
+        self._members = {}  # {session_id: ChromiumBase}
+
+    @property
+    def session_ids(self):
+        return self._sessions.keys()
+
+    @property
+    def target_ids(self):
+        return self._targets.keys()
+
+    @property
+    def objects(self):
+        return self._members.values()
+
+    def add(self, session_id, target_id):
+        self._sessions[session_id] = target_id
+        self._targets[target_id] = session_id
+
+    def add_member(self, member, session_id=None, target_id=None):
+        if session_id and session_id in self._sessions:
+            self._members[session_id] = member
+        elif target_id and target_id in self._targets:
+            self._members[self._targets[target_id]] = member
+
+    def remove(self, session_id=None, target_id=None):
+        if session_id:
+            self._targets.pop(self._sessions[session_id], None)
+        elif target_id:
+            session_id = self._targets[target_id]
+            self._targets.pop(target_id, None)
+        else:
+            raise ValueError('session_id或target_id必有其一。')
+        self._members.pop(session_id, None)
+        self._sessions.pop(session_id, None)
+
+    def get_session_id(self, target_id):
+        return self._targets.get(target_id, None)
+
+    def get_target_id(self, session_id):
+        return self._sessions.get(session_id, None)
+
+    def get_object(self, session_id=None, target_id=None, default=None):
+        if session_id:
+            return self._members.get(session_id, default)
+        elif target_id:
+            return self._members.get(self._sessions.get(target_id, None), default)
+        return default
+
+    def clear(self):
+        self._sessions.clear()
+        self._targets.clear()
+        self._members.clear()

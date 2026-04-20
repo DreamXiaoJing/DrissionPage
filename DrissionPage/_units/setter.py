@@ -197,7 +197,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
 
     def upload_files(self, files):
         if not self._owner._upload_list:
-            self._owner.driver.set_callback('Page.fileChooserOpened', self._owner._onFileChooserOpened)
+            self._owner._set_callback('Page.fileChooserOpened', self._owner._onFileChooserOpened)
             self._owner._run_cdp('Page.setInterceptFileChooserDialog', enabled=True)
 
         if isinstance(files, str):

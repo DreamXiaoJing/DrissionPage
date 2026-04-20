@@ -37,7 +37,7 @@ class ChromiumOptions(object):
     ws_address: Optional[str] = ...
 
     def __init__(self,
-                 read_file: [bool, None] = True,
+                 read_file: Union[bool, None] = True,
                  ini_path: Union[str, Path] = None):
         """
         :param read_file: 是否从默认ini文件中读取配置信息

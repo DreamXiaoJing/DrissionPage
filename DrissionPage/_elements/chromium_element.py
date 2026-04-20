@@ -1112,7 +1112,7 @@ def _get_node_info(page, id_type, _id):
     if not _id:
         return False
     arg = {id_type: _id}
-    node = page.driver.run('DOM.describeNode', **arg)
+    node = page._run_cdp('DOM.describeNode', **arg)
     if 'error' in node:
         return False
     return node
@@ -1137,7 +1137,7 @@ def _get_node_by_node_id(page, node_id, ele_only):
     if node['node']['nodeName'] in ('#text', '#comment'):
         return None if ele_only else node['node']['nodeValue']
     else:
-        obj_id = page.driver.run('DOM.resolveNode', nodeId=node_id)
+        obj_id = page._run_cdp('DOM.resolveNode', nodeId=node_id)
         if 'error' in obj_id:
             return False
         obj_id = obj_id['object']['objectId']

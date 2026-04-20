@@ -23,15 +23,15 @@ class Driver(object):
     _cur_id: int
     _ws: Optional[WebSocket]
     _recv_th: Thread
-    _handle_event_th: Thread
+    # _handle_event_th: Thread
     _handle_immediate_event_th: Optional[Thread]
-    session_id: Optional[str] = ...
+    # session_id: Optional[str] = ...
     is_running: bool
-    event_handlers: dict
-    immediate_event_handlers: dict
+    # event_handlers: dict
+    # immediate_event_handlers: dict
     method_results: dict
-    event_queue: Queue
-    immediate_event_queue: Queue
+    # event_queue: Queue
+    # immediate_event_queue: Queue
 
     def __init__(self, _id: str, address: str, owner=None):
         """
@@ -85,15 +85,6 @@ class Driver(object):
 
     def _stop(self) -> None:
         """中断连接"""
-        ...
-
-    def set_callback(self, event: str, callback: Union[Callable, None], immediate: bool = False) -> None:
-        """绑定cdp event和回调方法
-        :param event: cdp event
-        :param callback: 绑定到cdp event的回调方法
-        :param immediate: 是否要立即处理的动作
-        :return: None
-        """
         ...
 
 

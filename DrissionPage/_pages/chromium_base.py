@@ -8,6 +8,7 @@
 from json import loads, JSONDecodeError
 from os.path import sep
 from pathlib import Path
+from queue import Queue, Empty
 from re import findall
 from threading import Thread
 from time import perf_counter, sleep
@@ -43,8 +44,10 @@ class ChromiumBase(BasePage):
     def __init__(self, browser, target_id=None):
         super().__init__()
         self._browser = browser
+        self._session_id = browser._members.get_session_id(target_id)
         self._is_loading = None
         self._root_id = None  # object id
+        self._target_id = target_id
         self._set = None
         self._screencast = None
         self._actions = None
@@ -65,8 +68,27 @@ class ChromiumBase(BasePage):
         if not hasattr(self, '_listener'):
             self._listener = None
 
+        self._event_handlers = {
+            'Page.javascriptDialogOpening': self._on_alert_open,
+            'Page.javascriptDialogClosed': self._on_alert_close,
+            'Page.frameStartedLoading': self._onFrameStartedLoading,
+            'Page.frameNavigated': self._onFrameNavigated,
+            'Page.domContentEventFired': self._onDomContentEventFired,
+            'Page.loadEventFired': self._onLoadEventFired,
+            'Page.frameStoppedLoading': self._onFrameStoppedLoading,
+            'Page.frameAttached': self._onFrameAttached,
+            'Page.frameDetached': self._onFrameDetached,
+        }
+        self._imm_events = {'Page.javascriptDialogOpening'}
+        self._event_queue = Queue()
+        self._is_running = True
+        self._recv_th = Thread(target=self._handle_event_loop)
+        self._recv_th.daemon = True
+        self._recv_th.start()
+
         self._d_set_runtime_settings()
         self._connect_browser(target_id)
+        self.browser._members.add_member(self, target_id=self._target_id)
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index, timeout)
@@ -77,7 +99,7 @@ class ChromiumBase(BasePage):
     def _connect_browser(self, target_id=None):
         self._is_reading = False
 
-        if not target_id:
+        if not target_id:  # 找第一个
             if self.browser._ws_only:
                 tabs = self._run_cdp('Target.getTargets')['targetInfos']
                 _id = 'targetId'
@@ -110,33 +132,22 @@ class ChromiumBase(BasePage):
 
     def _driver_init(self, target_id):
         self._is_loading = True
-        self._driver = self.browser._get_driver(target_id, self)
+        self._driver = self.browser._driver
 
         self._alert = Alert(self._auto_handle_alert)
-        self._driver.set_callback('Page.javascriptDialogOpening', self._on_alert_open, immediate=True)
-        self._driver.set_callback('Page.javascriptDialogClosed', self._on_alert_close)
+        self._run_cdp('DOM.enable', target_id=target_id)
+        self._run_cdp('Page.enable', target_id=target_id)
+        self._run_cdp('Emulation.setFocusEmulationEnabled', enabled=True, target_id=target_id)
 
-        self._driver.run('DOM.enable')
-        self._driver.run('Page.enable')
-        self._driver.run('Emulation.setFocusEmulationEnabled', enabled=True)
-
-        r = self._run_cdp('Page.getFrameTree')
+        r = self._run_cdp('Page.getFrameTree', target_id=target_id)
         for i in findall(r"'id': '(.*?)'", str(r)):
             self.browser._frames[i] = self.tab_id
         if not hasattr(self, '_frame_id'):
             self._frame_id = r['frameTree']['frame']['id']
 
-        self._driver.set_callback('Page.frameStartedLoading', self._onFrameStartedLoading)
-        self._driver.set_callback('Page.frameNavigated', self._onFrameNavigated)
-        self._driver.set_callback('Page.domContentEventFired', self._onDomContentEventFired)
-        self._driver.set_callback('Page.loadEventFired', self._onLoadEventFired)
-        self._driver.set_callback('Page.frameStoppedLoading', self._onFrameStoppedLoading)
-        self._driver.set_callback('Page.frameAttached', self._onFrameAttached)
-        self._driver.set_callback('Page.frameDetached', self._onFrameDetached)
-
     def _get_document(self, timeout=10):
         if self._is_reading:
-            return
+            return None
         self._is_reading = True
         timeout = max(timeout, 2)
         end_time = perf_counter() + timeout
@@ -222,7 +233,7 @@ class ChromiumBase(BasePage):
             files = self._upload_list if kwargs['mode'] == 'selectMultiple' else self._upload_list[:1]
             self._run_cdp('DOM.setFileInputFiles', files=files, backendNodeId=kwargs['backendNodeId'])
 
-            self.driver.set_callback('Page.fileChooserOpened', None)
+            self._set_callback('Page.fileChooserOpened', None)
             self._run_cdp('Page.setInterceptFileChooserDialog', enabled=False)
             self._upload_list = None
 
@@ -232,6 +243,38 @@ class ChromiumBase(BasePage):
             sleep(.02)
         if self._ready_state in ('interactive', 'complete') and self._is_loading:
             self.stop_loading()
+
+    def _set_callback(self, event, callback, immediate=False):
+        if callback:
+            self._event_handlers[event] = callback
+            if immediate:
+                self._imm_events.add(event)
+        else:
+            self._event_handlers.pop(event, None)
+            self._imm_events.discard(event)
+
+    def _recv_msg(self, msg):
+        if self._imm_events and msg.get('method', None) in self._imm_events:
+            func = self._event_handlers.get(msg['method'], None)
+            if func:
+                func(**msg['params'])
+            return
+        self._event_queue.put(msg)
+
+    def _handle_event_loop(self):
+        while self._is_running:
+            try:
+                event = self._event_queue.get(timeout=1)
+            except Empty:
+                continue
+            function = self._event_handlers.get(event['method'], None)
+            if function:
+                function(**event['params'])
+
+            self._event_queue.task_done()
+
+    def _stop(self):
+        self._is_running = False
 
     # ----------挂件----------
     @property
@@ -337,11 +380,11 @@ class ChromiumBase(BasePage):
 
     @property
     def tab_id(self):
-        return self.driver.id
+        return self._target_id
 
-    @property
-    def _target_id(self):
-        return self.driver.id
+    # @property
+    # def _target_id(self):
+    #     return self._tab_id
 
     @property
     def active_ele(self):
@@ -375,22 +418,18 @@ class ChromiumBase(BasePage):
             return 'timeout'
 
     def run_cdp(self, cmd, **cmd_args):
-        r = self.driver.run(cmd, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, self.browser, user=True)
+        return self._run_cdp(cmd, _user=True, **cmd_args)
 
     def run_cdp_loaded(self, cmd, **cmd_args):
-        self.wait.doc_loaded()
-        r = self.driver.run(cmd, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, self.browser, user=True)
+        return self._run_cdp_loaded(cmd, _user=True, **cmd_args)
 
-    def _run_cdp(self, cmd, **cmd_args):
-        ignore = cmd_args.pop('_ignore', None)
-        r = self.driver.run(cmd, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, self.browser, ignore)
+    def _run_cdp(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
+        r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, **cmd_args)
+        return r if __ERROR__ not in r else raise_error(r, self.browser, ignore=_ignore, user=_user)
 
-    def _run_cdp_loaded(self, cmd, **cmd_args):
+    def _run_cdp_loaded(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
         self.wait.doc_loaded()
-        return self._run_cdp(cmd, **cmd_args)
+        return self._run_cdp(cmd, _ignore=_ignore, _user=_user, _timeout=_timeout, **cmd_args)
 
     def run_js(self, script, *args, as_expr=False, timeout=None):
         return self._run_js(script, *args, as_expr=as_expr, timeout=timeout)
@@ -456,7 +495,7 @@ class ChromiumBase(BasePage):
 
         search_ids = []
         timeout = .5 if timeout <= 0 else timeout
-        result = self.driver.run('DOM.performSearch', query=loc, _timeout=timeout, includeUserAgentShadowDOM=True)
+        result = self._run_cdp('DOM.performSearch', query=loc, _timeout=timeout, includeUserAgentShadowDOM=True)
         if not result or __ERROR__ in result:
             num = 0
         else:
@@ -477,8 +516,8 @@ class ChromiumBase(BasePage):
                     end_index = from_index + 1
 
                 if from_index <= num - 1:
-                    nIds = self._driver.run('DOM.getSearchResults', searchId=result['searchId'],
-                                            fromIndex=from_index, toIndex=end_index)
+                    nIds = self._run_cdp('DOM.getSearchResults', searchId=result['searchId'],
+                                         fromIndex=from_index, toIndex=end_index)
                     if __ERROR__ not in nIds:
                         if nIds['nodeIds'][0] != 0:
                             r = make_chromium_eles(self, _ids=nIds['nodeIds'], index=index_arg,
@@ -495,7 +534,7 @@ class ChromiumBase(BasePage):
             sleep(.01)
             timeout = end_time - perf_counter()
             timeout = .5 if timeout <= 0 else timeout
-            result = self.driver.run('DOM.performSearch', query=loc, _timeout=timeout, includeUserAgentShadowDOM=True)
+            result = self._run_cdp('DOM.performSearch', query=loc, _timeout=timeout, includeUserAgentShadowDOM=True)
             if result and __ERROR__ not in result:
                 num = result['resultCount']
                 search_ids.append(result['searchId'])
@@ -503,7 +542,7 @@ class ChromiumBase(BasePage):
                 raise PageDisconnectedError
 
         for _id in search_ids:
-            self._driver.run('DOM.discardSearchResults', searchId=_id)
+            self._run_cdp('DOM.discardSearchResults', searchId=_id)
 
         return r
 
@@ -670,20 +709,22 @@ class ChromiumBase(BasePage):
             self._run_cdp_loaded('Network.clearBrowserCookies')
 
     def disconnect(self):
-        if self._driver:
-            self._disconnect_flag = True
-            self._driver.stop()
-            self.browser._all_drivers.get(self._driver.id, set()).discard(self._driver)
-            self._disconnect_flag = False
+        pass
+        # if self._driver:
+        #     self._disconnect_flag = True
+        #     self._driver.stop()
+        #     self.browser._all_drivers.get(self._driver.id, set()).discard(self._driver)
+        #     self._disconnect_flag = False
 
     def reconnect(self, wait=0):
-        t_id = self._target_id
-        self.disconnect()
-        sleep(wait)
-        self.browser.reconnect()
-        self._driver = self.browser._get_driver(t_id, self)
-        self._driver_init(t_id)
-        self._get_document()
+        pass
+        # t_id = self._target_id
+        # self.disconnect()
+        # sleep(wait)
+        # self.browser.reconnect()
+        # self._driver = self.browser._get_driver(t_id, self)
+        # self._driver_init(t_id)
+        # self._get_document()
 
     def handle_alert(self, accept=True, send=None, timeout=None, next_one=False):
         if not isinstance(accept, bool):
@@ -713,7 +754,7 @@ class ChromiumBase(BasePage):
         d = {'accept': accept, '_timeout': 0}
         if self._alert.type == 'prompt' and send is not None:
             d['promptText'] = send
-        self.driver.run('Page.handleJavaScriptDialog', **d)
+        self._run_cdp('Page.handleJavaScriptDialog', **d)
         return res_text
 
     def _on_alert_open(self, **kwargs):
@@ -924,27 +965,23 @@ def close_privacy_dialog(page, tid):
     :return: None
     """
     try:
-        driver = page.browser._get_driver(tid)
-        driver.run('Runtime.enable')
-        driver.run('DOM.enable')
-        driver.run('DOM.getDocument')
-        sid = driver.run('DOM.performSearch', query='//*[name()="privacy-sandbox-notice-dialog-app"]',
-                         includeUserAgentShadowDOM=True)['searchId']
-        r = driver.run('DOM.getSearchResults', searchId=sid, fromIndex=0, toIndex=1)['nodeIds'][0]
+        sid = page._run_cdp('DOM.performSearch', query='//*[name()="privacy-sandbox-notice-dialog-app"]',
+                            includeUserAgentShadowDOM=True)['searchId']
+        r = page._run_cdp('DOM.getSearchResults', searchId=sid, fromIndex=0, toIndex=1)['nodeIds'][0]
         end_time = perf_counter() + 3
         while perf_counter() < end_time:
             try:
-                r = driver.run('DOM.describeNode', nodeId=r)['node']['shadowRoots'][0]['backendNodeId']
+                r = page._run_cdp('DOM.describeNode', nodeId=r)['node']['shadowRoots'][0]['backendNodeId']
                 break
             except KeyError:
                 pass
             sleep(.05)
-        driver.run('DOM.discardSearchResults', searchId=sid)
-        r = driver.run('DOM.resolveNode', backendNodeId=r)['object']['objectId']
-        r = driver.run('Runtime.callFunctionOn', objectId=r,
-                       functionDeclaration='function(){return this.getElementById("ackButton");}')['result']['objectId']
-        driver.run('Runtime.callFunctionOn', objectId=r, functionDeclaration='function(){return this.click();}')
-        driver.close()
+        page._run_cdp('DOM.discardSearchResults', searchId=sid)
+        r = page._run_cdp('DOM.resolveNode', backendNodeId=r)['object']['objectId']
+        r = page._run_cdp('Runtime.callFunctionOn', objectId=r,
+                          functionDeclaration='function(){return this.getElementById("ackButton");}')['result'][
+            'objectId']
+        page._run_cdp('Runtime.callFunctionOn', objectId=r, functionDeclaration='function(){return this.click();}')
 
     except:
         pass

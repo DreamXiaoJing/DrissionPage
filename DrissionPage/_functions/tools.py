@@ -195,5 +195,5 @@ def raise_error(result, browser, ignore=None, user=False):
     else:
         r = RuntimeError(_S._lang.join(_S._lang.UNKNOWN_ERR, INFO=result, TIP=_S._lang.FEEDBACK))
 
-    if not ignore or not isinstance(r, ignore):
+    if ignore is not True and not isinstance(r, type(ignore)):
         raise r
