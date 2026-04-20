@@ -416,10 +416,10 @@ class ChromiumFrame(ChromiumBase):
         ...
 
     def _get_screenshot(self,
-                        path: [str, Path] = None,
+                        path: Union[str, Path] = None,
                         name: str = None,
-                        as_bytes: [bool, str] = None,
-                        as_base64: [bool, str] = None,
+                        as_bytes: Union[bool, str] = None,
+                        as_base64: Union[bool, str] = None,
                         full_page: bool = False,
                         left_top: Tuple[int, int] = None,
                         right_bottom: Tuple[int, int] = None,

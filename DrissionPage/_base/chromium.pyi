@@ -317,6 +317,15 @@ class Chromium(object):
 
     def _on_disconnect(self): ...
 
+    def _set_callback(self, event, callback, immediate=False) -> None:
+        """
+        :param event:
+        :param callback:
+        :param immediate:
+        :return: None
+        """
+        ...
+
 
 def handle_options(addr_or_opts: Union[str, ChromiumOptions, Driver]):
     """设置浏览器启动属性

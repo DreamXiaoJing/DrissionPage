@@ -33,6 +33,8 @@ class ChromiumTab(ChromiumBase):
             return
         self._created = True
 
+        while tab_id not in browser._members.target_ids:
+            sleep(.01)
         super().__init__(browser, tab_id)
         self._tab = self
         self._type = 'ChromiumTab'

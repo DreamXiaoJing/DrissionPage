@@ -93,9 +93,9 @@ class ChromiumFrame(ChromiumBase):
             if not self.browser._ws_only:
                 self.browser._driver.get(f'http://{self._browser.address}/json')
             super()._driver_init(target_id)
-        self._driver.set_callback('Inspector.detached', self._onInspectorDetached, immediate=True)
-        self._driver.set_callback('Page.frameDetached', None)
-        self._driver.set_callback('Page.frameDetached', self._onFrameDetached, immediate=True)
+        self.owner._set_callback('Inspector.detached', self._onInspectorDetached, immediate=True)
+        self.owner._set_callback('Page.frameDetached', None)
+        self.owner._set_callback('Page.frameDetached', self._onFrameDetached, immediate=True)
 
     def _reload(self):
         self._is_loading = True
@@ -378,7 +378,7 @@ class ChromiumFrame(ChromiumBase):
     def get_screenshot(self, path=None, name=None, as_bytes=None, as_base64=None):
         return self.frame_ele.get_screenshot(path=path, name=name, as_bytes=as_bytes, as_base64=as_base64)
 
-    def _get_screenshot(self, path=None, name=None, as_bytes: [bool, str] = None, as_base64: [bool, str] = None,
+    def _get_screenshot(self, path=None, name=None, as_bytes=None, as_base64=None,
                         full_page=False, left_top=None, right_bottom=None, ele=None):
         if not self._is_diff_domain:
             return super().get_screenshot(path=path, name=name, as_bytes=as_bytes, as_base64=as_base64,
@@ -390,7 +390,7 @@ class ChromiumFrame(ChromiumBase):
             else:
                 if as_bytes not in ('jpg', 'jpeg', 'png', 'webp'):
                     raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'as_bytes',
-                                     ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_bytes))
+                                                   ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_bytes))
                 pic_type = 'jpeg' if as_bytes == 'jpg' else as_bytes
 
         elif as_base64:
@@ -399,7 +399,7 @@ class ChromiumFrame(ChromiumBase):
             else:
                 if as_base64 not in ('jpg', 'jpeg', 'png', 'webp'):
                     raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'as_base64',
-                                     ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_base64))
+                                                   ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_base64))
                 pic_type = 'jpeg' if as_base64 == 'jpg' else as_base64
 
         else:

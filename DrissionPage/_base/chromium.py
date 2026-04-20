@@ -458,6 +458,15 @@ class Chromium(object):
                         pass
                     sleep(.03)
 
+    def _set_callback(self, event, callback, immediate=False):
+        if callback:
+            self._event_handlers[event] = callback
+            if immediate:
+                self._imm_events.add(event)
+        else:
+            self._event_handlers.pop(event, None)
+            self._imm_events.discard(event)
+
 
 def handle_options(addr_or_opts):
     if not addr_or_opts:

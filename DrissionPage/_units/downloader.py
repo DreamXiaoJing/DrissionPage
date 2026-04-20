@@ -43,8 +43,8 @@ class DownloadManager(object):
         tid = tab if isinstance(tab, str) else tab.tab_id
         TabDownloadSettings(tid).path = path
         if not self._running or tid == 'browser':
-            self._browser._driver.set_callback('Browser.downloadProgress', self._onDownloadProgress)
-            self._browser._driver.set_callback('Browser.downloadWillBegin', self._onDownloadWillBegin)
+            self._browser._set_callback('Browser.downloadProgress', self._onDownloadProgress)
+            self._browser._set_callback('Browser.downloadWillBegin', self._onDownloadWillBegin)
             r = self._browser._run_cdp('Browser.setDownloadBehavior', downloadPath=self._browser._download_path,
                                        behavior='allowAndName', eventsEnabled=True)
             self._tmp_path = self._browser._download_path

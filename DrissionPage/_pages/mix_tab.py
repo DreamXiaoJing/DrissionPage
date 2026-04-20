@@ -5,6 +5,8 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from time import sleep
+
 from .chromium_tab import ChromiumTab
 from .._base.base import BasePage
 from .._configs.session_options import SessionOptions
@@ -18,6 +20,8 @@ class MixTab(SessionPage, ChromiumTab, BasePage):
     def __init__(self, browser, tab_id):
         if _S.singleton_tab_obj and hasattr(self, '_created'):
             return
+        while tab_id not in browser._members.target_ids:
+            sleep(.01)
         self._d_mode = True
         self._session_options = None
         self._headers = None
