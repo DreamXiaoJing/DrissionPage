@@ -12,7 +12,6 @@ from requests import Session, Response
 
 from .chromium_frame import ChromiumFrame
 from .chromium_page import ChromiumPage
-from .mix_tab import MixTab
 from .session_page import SessionPage
 from .._base.base import BasePage
 from .._configs.chromium_options import ChromiumOptions
@@ -21,6 +20,7 @@ from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList
 from .._functions.elements import SessionElementsList, ChromiumElementsList
+from .._pages.chromium_tab import ChromiumTab
 from .._units.setter import WebPageSetter
 from .._units.waiter import WebPageWaiter
 
@@ -58,7 +58,7 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
         ...
 
     @property
-    def latest_tab(self) -> Union[MixTab, WebPage, str]:
+    def latest_tab(self) -> Union[ChromiumTab, WebPage, str]:
         """返回最新的标签页，最新标签页指最后创建或最后被激活的
         当Settings.singleton_tab_obj==True时返回Tab对象，否则返回tab id"""
         ...
@@ -151,7 +151,7 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
             hooks: Optional[Any] = None,
             stream: bool = None,
             verify: Union[bool, str] = None,
-            cert: [str, Tuple[str, str]] = None) -> Union[bool, None]:
+            cert: Union[str, Tuple[str, str]] = None) -> Union[bool, None]:
         """跳转到一个url
         :param url: 目标url
         :param show_errmsg: 是否显示和抛出异常
@@ -193,7 +193,7 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
              hooks: Optional[Any] = None,
              stream: bool = None,
              verify: Union[bool, str] = None,
-             cert: [str, Tuple[str, str]] = None) -> Response:
+             cert: Union[str, Tuple[str, str]] = None) -> Response:
         """用post方式跳转到url
         :param url: 目标url
         :param show_errmsg: 是否显示和抛出异常
@@ -295,18 +295,18 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
         ...
 
     def get_tab(self,
-                id_or_num: Union[str, MixTab, int] = None,
+                id_or_num: Union[str, ChromiumTab, int] = None,
                 title: str = None,
                 url: str = None,
                 tab_type: Union[str, list, tuple] = 'page',
-                as_id: bool = False) -> Union[MixTab, str, None]:
+                as_id: bool = False) -> Union[ChromiumTab, str, None]:
         """获取一个标签页对象，id_or_num不为None时，后面几个参数无效
         :param id_or_num: 要获取的标签页id或序号，序号从1开始，可传入负数获取倒数第几个，不是视觉排列顺序，而是激活顺序
         :param title: 要匹配title的文本，模糊匹配，为None则匹配所有
         :param url: 要匹配url的文本，模糊匹配，为None则匹配所有
         :param tab_type: tab类型，可用列表输入多个，如 'page', 'iframe' 等，为None则匹配所有
         :param as_id: 是否返回标签页id而不是标签页对象
-        :return: MixTab对象
+        :return: ChromiumTab对象
         """
         ...
 
@@ -314,7 +314,7 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
                  title: str = None,
                  url: str = None,
                  tab_type: Union[str, list, tuple] = 'page',
-                 as_id: bool = False) -> Union[List[MixTab], List[str]]:
+                 as_id: bool = False) -> Union[List[ChromiumTab], List[str]]:
         """查找符合条件的tab，返回它们组成的列表
         :param title: 要匹配title的文本，模糊匹配，为None则匹配所有
         :param url: 要匹配url的文本，模糊匹配，为None则匹配所有
@@ -328,7 +328,7 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
                 url: str = None,
                 new_window: bool = False,
                 background: bool = False,
-                new_context: bool = False) -> MixTab:
+                new_context: bool = False) -> ChromiumTab:
         """新建一个标签页
         :param url: 新标签页跳转到的网址
         :param new_window: 是否在新窗口打开标签页
@@ -361,7 +361,7 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
         :param locator: 元素的定位信息，可以是元素对象，loc元组，或查询字符串
         :param timeout: 查找元素超时时间（秒），d模式专用
         :param index: 第几个结果，从1开始，可传入负数获取倒数第几个，为None返回所有
-        :param relative: MixTab用的表示是否相对定位的参数
+        :param relative: ChromiumTab用的表示是否相对定位的参数
         :param raise_err: 找不到元素是是否抛出异常，为None时根据全局设置
         :return: 元素对象或属性、文本节点文本
         """

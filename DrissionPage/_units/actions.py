@@ -219,7 +219,7 @@ class Actions:
             if isinstance(files, str):
                 files = [files]
             for file in files:
-                path = str(Path(file).absolute())
+                path = str(Path(file).resolve())
                 item = {'mimeType': 'text/plain', 'data': path}
                 items.append(item)
                 paths.append(path)

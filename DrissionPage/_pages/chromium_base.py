@@ -42,8 +42,8 @@ __ERROR__ = 'error'
 
 class ChromiumBase(BasePage):
     def __init__(self, browser, target_id=None):
-        super().__init__()
         self._browser = browser
+        super().__init__()
         self._session_id = browser._members.get_session_id(target_id)
         self._is_loading = None
         self._root_id = None  # object id
@@ -99,31 +99,31 @@ class ChromiumBase(BasePage):
     def _connect_browser(self, target_id=None):
         self._is_reading = False
 
-        if not target_id:  # 找第一个
-            if self.browser._ws_only:
-                tabs = self._run_cdp('Target.getTargets')['targetInfos']
-                _id = 'targetId'
-            else:
-                tabs = self.browser._driver.get(f'http://{self.browser.address}/json').json()
-                _id = 'id'
-            tabs = [(i[_id], i['url']) for i in tabs
-                    if i['type'] in ('page', 'webview') and not i['url'].startswith('devtools://')]
-            dialog = None
-            if len(tabs) > 1:
-                for k, t in enumerate(tabs):
-                    if t[1] == 'chrome://privacy-sandbox-dialog/notice':
-                        dialog = k
-                    elif not target_id:
-                        target_id = t[0]
-
-                    if target_id and dialog is not None:
-                        break
-
-                if dialog is not None:
-                    close_privacy_dialog(self, tabs[dialog][0])
-
-            else:
-                target_id = tabs[0][0]
+        # if not target_id:  # 找第一个
+        #     if self.browser._ws_only:
+        #         tabs = self._run_cdp('Target.getTargets')['targetInfos']
+        #         _id = 'targetId'
+        #     else:
+        #         tabs = self.browser._driver.get(f'http://{self.browser.address}/json').json()
+        #         _id = 'id'
+        #     tabs = [(i[_id], i['url']) for i in tabs
+        #             if i['type'] in ('page', 'webview') and not i['url'].startswith('devtools://')]
+        #     dialog = None
+        #     if len(tabs) > 1:
+        #         for k, t in enumerate(tabs):
+        #             if t[1] == 'chrome://privacy-sandbox-dialog/notice':
+        #                 dialog = k
+        #             elif not target_id:
+        #                 target_id = t[0]
+        #
+        #             if target_id and dialog is not None:
+        #                 break
+        #
+        #         if dialog is not None:
+        #             close_privacy_dialog(self, tabs[dialog][0])
+        #
+        #     else:
+        #         target_id = tabs[0][0]
 
         self._driver_init(target_id)
         if self._js_ready_state == 'complete' and self._ready_state is None:
@@ -928,7 +928,7 @@ class ChromiumBase(BasePage):
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, 'wb') as f:
             f.write(png)
-        return str(path.absolute())
+        return str(path.resolve())
 
 
 class Timeout(object):

@@ -50,7 +50,7 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
 
     @property
     def latest_tab(self):
-        return self.browser._get_tab(id_or_num=self.tab_ids[0], mix=True, as_id=not _S.singleton_tab_obj)
+        return self.browser._get_tab(id_or_num=self.tab_ids[0], as_id=not _S.singleton_tab_obj)
 
     @property
     def set(self):
@@ -200,10 +200,10 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
         return self.browser._get_tab(id_or_num=id_or_num, title=title, url=url,
-                                     tab_type=tab_type, mix=True, as_id=as_id)
+                                     tab_type=tab_type, as_id=as_id)
 
     def get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
-        return self.browser._get_tabs(title=title, url=url, tab_type=tab_type, mix=True, as_id=as_id)
+        return self.browser._get_tabs(title=title, url=url, tab_type=tab_type, as_id=as_id)
 
     def new_tab(self, url=None, new_window=False, background=False, new_context=False):
         return self.browser._new_tab(url=url, new_window=new_window, background=background, new_context=new_context)

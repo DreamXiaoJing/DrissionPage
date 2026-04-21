@@ -20,7 +20,6 @@ from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_frame import ChromiumFrame
 from .._pages.chromium_page import ChromiumPage
 from .._pages.chromium_tab import ChromiumTab
-from .._pages.mix_tab import MixTab
 from .._pages.session_page import SessionPage
 from .._pages.web_page import WebPage
 
@@ -244,7 +243,7 @@ class BrowserSetter(BrowserBaseSetter):
         ...
 
     @property
-    def window(self)->WindowSetter:...
+    def window(self) -> WindowSetter: ...
 
     def auto_handle_alert(self,
                           on_off: bool = True,
@@ -353,8 +352,10 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         ...
 
 
-class TabSetter(ChromiumBaseSetter):
+class ChromiumTabSetter(ChromiumBaseSetter):
     _owner: ChromiumTab = ...
+    _session_setter: SessionPageSetter = ...
+    _chromium_setter: ChromiumBaseSetter = ...
 
     def __init__(self, owner: ChromiumTab):
         """
@@ -365,6 +366,19 @@ class TabSetter(ChromiumBaseSetter):
     @property
     def window(self) -> WindowSetter:
         """返回用于设置浏览器窗口的对象"""
+        ...
+
+    @property
+    def cookies(self):
+        ...
+
+    def headers(self, headers):
+        ...
+
+    def user_agent(self, ua, platform=None):
+        ...
+
+    def timeouts(self, base=None, page_load=None, script=None):
         ...
 
     def download_path(self, path: Union[str, Path, None]) -> None:
@@ -396,7 +410,7 @@ class TabSetter(ChromiumBaseSetter):
         ...
 
 
-class ChromiumPageSetter(TabSetter):
+class ChromiumPageSetter(ChromiumTabSetter):
     _owner: ChromiumPage = ...
 
     def __init__(self, owner: ChromiumPage):
@@ -420,35 +434,6 @@ class WebPageSetter(ChromiumPageSetter):
     @property
     def cookies(self) -> WebPageCookiesSetter:
         """返回用于设置cookies的对象"""
-        ...
-
-
-class MixTabSetter(TabSetter):
-    _owner: MixTab = ...
-    _session_setter: SessionPageSetter = ...
-    _chromium_setter: ChromiumBaseSetter = ...
-
-    def __init__(self, owner: MixTab):
-        """
-        :param owner: MixTab对象
-        """
-        ...
-
-    @property
-    def cookies(self) -> WebPageCookiesSetter:
-        """返回用于设置cookies的对象"""
-        ...
-
-    def timeouts(self,
-                 base: float = None,
-                 page_load: float = None,
-                 script: float = None) -> None:
-        """设置超时时间，单位为秒
-        :param base: 基本等待时间，除页面加载和脚本超时，其它等待默认使用
-        :param page_load: 页面加载超时时间
-        :param script: 脚本运行超时时间
-        :return: None
-        """
         ...
 
 

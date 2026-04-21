@@ -11,7 +11,7 @@ from time import sleep
 from requests.structures import CaseInsensitiveDict
 
 from .cookies_setter import (SessionCookiesSetter, CookiesSetter, WebPageCookiesSetter, BrowserCookiesSetter,
-                             MixTabCookiesSetter)
+                             ChromiumTabCookiesSetter)
 from .._functions.settings import Settings as _S
 from .._functions.tools import show_or_hide_browser
 from .._functions.web import format_headers
@@ -35,7 +35,7 @@ class BaseSetter(object):
     def download_path(self, path):
         if path is None:
             path = '.'
-        self._owner._download_path = str(Path(path).absolute())
+        self._owner._download_path = str(Path(path).resolve())
 
 
 class SessionPageSetter(BaseSetter):
@@ -204,7 +204,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
             files = files.split('\n')
         elif isinstance(files, Path):
             files = (files,)
-        self._owner._upload_list = [str(Path(i).absolute()) for i in files]
+        self._owner._upload_list = [str(Path(i).resolve()) for i in files]
 
     def auto_handle_alert(self, on_off=True, accept=True):
         self._owner._alert.auto = None if on_off is None else accept if on_off else 'close'
@@ -221,13 +221,38 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         self._owner._run_cdp('Network.setBlockedURLs', urls=urls)
 
 
-class TabSetter(ChromiumBaseSetter):
+class ChromiumTabSetter(ChromiumBaseSetter):
     def __init__(self, owner):
         super().__init__(owner)
+        self._session_setter = SessionPageSetter(self._owner)
+        self._chromium_setter = ChromiumBaseSetter(self._owner)
 
     @property
     def window(self):
         return WindowSetter(self._owner)
+
+    @property
+    def cookies(self):
+        if self._cookies_setter is None:
+            self._cookies_setter = ChromiumTabCookiesSetter(self._owner)
+        return self._cookies_setter
+
+    def headers(self, headers):
+        if self._owner._session:
+            self._session_setter.headers(headers)
+        if self._owner._driver and self._owner._driver.is_running:
+            self._chromium_setter.headers(headers)
+
+    def user_agent(self, ua, platform=None):
+        if self._owner._session:
+            self._session_setter.user_agent(ua)
+        if self._owner._driver and self._owner._driver.is_running:
+            self._chromium_setter.user_agent(ua, platform)
+
+    def timeouts(self, base=None, page_load=None, script=None):
+        super().timeouts(base=base, page_load=page_load, script=script)
+        if base is not None:
+            self._owner._timeout = base
 
     def download_path(self, path):
         super().download_path(path)
@@ -251,7 +276,7 @@ class TabSetter(ChromiumBaseSetter):
         self._owner.browser.activate_tab(self._owner.tab_id)
 
 
-class ChromiumPageSetter(TabSetter):
+class ChromiumPageSetter(ChromiumTabSetter):
 
     def NoneElement_value(self, value=None, on_off=True):
         super().NoneElement_value(value, on_off)
@@ -269,7 +294,7 @@ class ChromiumPageSetter(TabSetter):
     def download_path(self, path):
         if path is None:
             path = '.'
-        self._owner._download_path = str(Path(path).absolute())
+        self._owner._download_path = str(Path(path).resolve())
         self._owner.browser.set.download_path(path)
         if self._owner._downloader:
             self._owner._downloader.set.save_path(path)
@@ -304,36 +329,6 @@ class WebPageSetter(ChromiumPageSetter):
             self._session_setter.user_agent(ua)
         else:
             self._chromium_setter.user_agent(ua, platform)
-
-
-class MixTabSetter(TabSetter):
-    def __init__(self, owner):
-        super().__init__(owner)
-        self._session_setter = SessionPageSetter(self._owner)
-        self._chromium_setter = ChromiumBaseSetter(self._owner)
-
-    @property
-    def cookies(self):
-        if self._cookies_setter is None:
-            self._cookies_setter = MixTabCookiesSetter(self._owner)
-        return self._cookies_setter
-
-    def headers(self, headers):
-        if self._owner._session:
-            self._session_setter.headers(headers)
-        if self._owner._driver and self._owner._driver.is_running:
-            self._chromium_setter.headers(headers)
-
-    def user_agent(self, ua, platform=None):
-        if self._owner._session:
-            self._session_setter.user_agent(ua)
-        if self._owner._driver and self._owner._driver.is_running:
-            self._chromium_setter.user_agent(ua, platform)
-
-    def timeouts(self, base=None, page_load=None, script=None):
-        super().timeouts(base=base, page_load=page_load, script=script)
-        if base is not None:
-            self._owner._timeout = base
 
 
 class ChromiumElementSetter(object):

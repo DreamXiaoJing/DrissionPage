@@ -10,7 +10,6 @@ from typing import Union, Tuple, List, Any, Optional, Literal
 
 from .chromium_base import ChromiumBase
 from .chromium_tab import ChromiumTab
-from .mix_tab import MixTab
 from .._elements.chromium_element import ChromiumElement, ShadowRoot
 from .._functions.elements import ChromiumElementsList
 from .._units.listener import FrameListener
@@ -24,7 +23,7 @@ from .._units.waiter import FrameWaiter
 class ChromiumFrame(ChromiumBase):
     _Frames: dict = ...
     _target_page: Union[ChromiumTab, ChromiumFrame] = ...
-    _tab: Union[MixTab, ChromiumTab] = ...
+    _tab: ChromiumTab = ...
     _set: ChromiumFrameSetter = ...
     _frame_ele: ChromiumElement = ...
     _backend_id: int = ...
@@ -186,7 +185,7 @@ class ChromiumFrame(ChromiumBase):
         ...
 
     @property
-    def tab(self) -> Union[ChromiumTab, MixTab]:
+    def tab(self) -> ChromiumTab:
         """返回frame所在的tab对象"""
         ...
 
@@ -447,7 +446,7 @@ class ChromiumFrame(ChromiumBase):
         :param locator: 定位符或元素对象
         :param timeout: 查找超时时间（秒）
         :param index: 第几个结果，从1开始，可传入负数获取倒数第几个，为None返回所有
-        :param relative: MixTab用的表示是否相对定位的参数
+        :param relative: ChromiumTab用的表示是否相对定位的参数
         :param raise_err: 找不到元素是是否抛出异常，为None时根据全局设置
         :return: ChromiumElement对象
         """

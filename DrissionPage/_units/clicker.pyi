@@ -11,7 +11,6 @@ from typing import Union
 from .downloader import DownloadMission
 from .._elements.chromium_element import ChromiumElement
 from .._pages.chromium_tab import ChromiumTab
-from .._pages.mix_tab import MixTab
 
 
 class Clicker(object):
@@ -48,7 +47,7 @@ class Clicker(object):
         """右键单击"""
         ...
 
-    def middle(self, get_tab: bool = True) -> Union[ChromiumTab, MixTab, None]:
+    def middle(self, get_tab: bool = True) -> Union[ChromiumTab, None]:
         """中键单击，默认返回新出现的tab对象
         :param get_tab: 是否返回新tab对象，为False则返回None
         :return: Tab对象或None
@@ -102,7 +101,7 @@ class Clicker(object):
         """
         ...
 
-    def for_new_tab(self, by_js: bool = False, timeout: float = 3) -> Union[ChromiumTab, MixTab]:
+    def for_new_tab(self, by_js: bool = False, timeout: float = 3) -> ChromiumTab:
         """点击后等待新tab出现并返回其对象
         :param by_js: 是否使用js点击，逻辑与click()一致
         :param timeout: 等待超时时间

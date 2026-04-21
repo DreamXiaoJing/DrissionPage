@@ -108,7 +108,7 @@ class Screencast(object):
 
         if self._mode.endswith('imgs'):
             print(_S._lang.STOP_RECORDING)
-            return str(Path(self._path).absolute())
+            return str(Path(self._path).resolve())
 
         if not str(self._path).isascii():
             raise ValueError(_S._lang.join(_S._lang.ONLY_ENGLISH, CURR_VAL=self._path))

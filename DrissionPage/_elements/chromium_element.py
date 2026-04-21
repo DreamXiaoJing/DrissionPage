@@ -516,7 +516,7 @@ class ChromiumElement(DrissionElement):
         if rename:
             path = get_usable_path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path = path.absolute()
+        path = path.resolve()
         write_type = 'wb' if isinstance(data, bytes) else 'w'
 
         with open(path, write_type) as f:
@@ -678,7 +678,7 @@ class ChromiumElement(DrissionElement):
     def _set_file_input(self, files):
         if isinstance(files, str):
             files = files.split('\n')
-        files = [str(Path(i).absolute()) for i in files]
+        files = [str(Path(i).resolve()) for i in files]
         self.owner._run_cdp('DOM.setFileInputFiles', files=files, backendNodeId=self._backend_id)
         return self
 

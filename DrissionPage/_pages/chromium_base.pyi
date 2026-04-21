@@ -14,7 +14,6 @@ from requests import Session
 
 from .chromium_page import ChromiumPage
 from .chromium_tab import ChromiumTab
-from .mix_tab import MixTab
 from .web_page import WebPage
 from .._base.base import BasePage
 from .._base.chromium import Chromium
@@ -39,7 +38,7 @@ PIC_TYPE = Literal['jpg', 'jpeg', 'png', 'webp', True]
 
 class ChromiumBase(BasePage):
     """标签页、Frame、Page基类"""
-    _tab: Union[ChromiumTab, MixTab, ChromiumFrame, ChromiumPage, WebPage] = ...
+    _tab: Union[ChromiumTab, ChromiumFrame, ChromiumPage, WebPage] = ...
     _browser: Chromium = ...
     _driver: Optional[Driver] = ...
     _session_id: str = ...
@@ -248,7 +247,7 @@ class ChromiumBase(BasePage):
 
     @property
     def _browser_url(self) -> str:
-        """用于被MixTab覆盖"""
+        """用于被ChromiumTab覆盖"""
         ...
 
     @property
@@ -456,7 +455,7 @@ class ChromiumBase(BasePage):
         :param locator: 定位符或元素对象
         :param timeout: 查找超时时间（秒）
         :param index: 第几个结果，从1开始，可传入负数获取倒数第几个，为None返回所有
-        :param relative: MixTab用的表示是否相对定位的参数
+        :param relative: ChromiumTab用的表示是否相对定位的参数
         :param raise_err: 找不到元素是是否抛出异常，为None时根据全局设置
         :return: ChromiumElement对象或元素对象组成的列表
         """
@@ -548,7 +547,7 @@ class ChromiumBase(BasePage):
         """
         ...
 
-    def get_screenshot(self, path: [str, Path] = None, name: str = None, as_bytes: PIC_TYPE = None,
+    def get_screenshot(self, path: Union[str, Path] = None, name: str = None, as_bytes: PIC_TYPE = None,
                        as_base64: PIC_TYPE = None, full_page: bool = False, left_top: Tuple[int, int] = None,
                        right_bottom: Tuple[int, int] = None) -> Union[str, bytes]:
         """对页面进行截图，可对整个网页、可见网页、指定范围截图。对可视范围外截图需要90以上版本浏览器支持
@@ -654,7 +653,7 @@ class ChromiumBase(BasePage):
         """
         ...
 
-    def _get_screenshot(self, path: [str, Path] = None, name: str = None, as_bytes: PIC_TYPE = None,
+    def _get_screenshot(self, path: Union[str, Path] = None, name: str = None, as_bytes: PIC_TYPE = None,
                         as_base64: PIC_TYPE = None, full_page: bool = False, left_top: Tuple[float, float] = None,
                         right_bottom: Tuple[float, float] = None, ele: ChromiumElement = None) -> Union[str, bytes]:
         """对页面进行截图，可对整个网页、可见网页、指定范围截图。对可视范围外截图需要90以上版本浏览器支持

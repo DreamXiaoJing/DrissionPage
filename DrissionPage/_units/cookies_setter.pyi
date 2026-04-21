@@ -10,7 +10,7 @@ from typing import Union
 
 from .._base.chromium import Chromium
 from .._pages.chromium_base import ChromiumBase
-from .._pages.mix_tab import MixTab
+from .._pages.chromium_tab import ChromiumTab
 from .._pages.session_page import SessionPage
 from .._pages.web_page import WebPage
 
@@ -134,12 +134,12 @@ class WebPageCookiesSetter(CookiesSetter, SessionCookiesSetter):
         ...
 
 
-class MixTabCookiesSetter(CookiesSetter, SessionCookiesSetter):
-    _owner: MixTab = ...
+class ChromiumTabCookiesSetter(CookiesSetter, SessionCookiesSetter):
+    _owner: ChromiumTab = ...
 
-    def __init__(self, owner: MixTab):
+    def __init__(self, owner: ChromiumTab):
         """
-        :param owner: MixTab对象
+        :param owner: ChromiumTab对象
         """
         ...
 

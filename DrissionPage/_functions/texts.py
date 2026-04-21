@@ -124,7 +124,6 @@ class Texts(object):
     D_MODE_ONLY = 'url、domain、path参数只有d模式下有效。'
     S_MODE_ONLY = '以下参数在s模式下才会生效:'
     STATUS_CODE_ = '状态码: {}'
-    TAB_OBJ_EXISTS = '该标签页已有非MixTab版本，如需多对象共用标签页请设置Settings.set_singleton_tab_obj(False)。'
     ONLY_ENGLISH = '转换成视频仅支持英文路径和文件名。'
     SELECT_ONLY = 'select方法只能在<select>元素使用。'
     MULTI_SELECT_ONLY = '只能在多选菜单执行此操作。'
@@ -313,8 +312,6 @@ class English(Texts):
     D_MODE_ONLY = 'The url, domain, and path parameters are valid only in d mode.'
     S_MODE_ONLY = 'The following parameters take effect only in s mode:'
     STATUS_CODE_ = 'Status Code: {}'
-    TAB_OBJ_EXISTS = ('There is already a non-mixtab version of this tab. If multiple objects are common, '
-                      'use Settings.set_singleton_tab_obj(False).')
     ONLY_ENGLISH = 'Only English path and file name are supported when converting to video.'
     SELECT_ONLY = 'The select method can only be used on <select> elements.'
     MULTI_SELECT_ONLY = 'You can only do this from the multiple select element.'

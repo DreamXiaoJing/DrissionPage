@@ -28,11 +28,11 @@ class PortFinder(object):
         tmp = Path(path) if path else Path(gettempdir()) / 'DrissionPage'
         self.tmp_dir = tmp / 'autoPortData'
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
-        if str(self.tmp_dir.absolute()) not in PortFinder.checked_paths:
+        if str(self.tmp_dir.resolve()) not in PortFinder.checked_paths:
             for i in self.tmp_dir.iterdir():
                 if i.is_dir() and not port_is_using('127.0.0.1', i.name):
                     rmtree(i, ignore_errors=True)
-            PortFinder.checked_paths.add(str(self.tmp_dir.absolute()))
+            PortFinder.checked_paths.add(str(self.tmp_dir.resolve()))
 
     def get_port(self, scope=None):
         from random import randint

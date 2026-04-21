@@ -15,7 +15,6 @@ from .._configs.session_options import SessionOptions
 from .._functions.cookies import CookiesList
 from .._pages.chromium_base import Timeout, ChromiumBase
 from .._pages.chromium_tab import ChromiumTab
-from .._pages.mix_tab import MixTab
 from .._units.downloader import DownloadManager
 from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
@@ -135,7 +134,7 @@ class Chromium(object):
         ...
 
     @property
-    def latest_tab(self) -> Union[MixTab, str]:
+    def latest_tab(self) -> Union[ChromiumTab, str]:
         """返回最新的标签页，最新标签页指最后创建或最后被激活的
         当Settings.singleton_tab_obj==True时返回Tab对象，否则返回tab id"""
         ...
@@ -151,7 +150,7 @@ class Chromium(object):
                 url: str = None,
                 new_window: bool = False,
                 background: bool = False,
-                new_context: bool = False) -> MixTab:
+                new_context: bool = False) -> ChromiumTab:
         """新建一个标签页
         :param url: 新标签页跳转到的网址，为None时新建空标签页
         :param new_window: 是否在新窗口打开标签页，隐身模式下无效
@@ -166,7 +165,7 @@ class Chromium(object):
                 title: str = None,
                 url: str = None,
                 tab_type: Union[str, list, tuple] = 'page',
-                as_id: bool = False) -> Union[MixTab, str]:
+                as_id: bool = False) -> Union[ChromiumTab, str]:
         """获取一个标签页对象，id_or_num不为None时，后面几个参数无效
         :param id_or_num: 要获取的标签页id或序号，序号从1开始，可传入负数获取倒数第几个，不是视觉排列顺序，而是激活顺序
         :param title: 要匹配title的文本，模糊匹配，为None则匹配所有
@@ -181,7 +180,7 @@ class Chromium(object):
                  title: str = None,
                  url: str = None,
                  tab_type: Union[str, list, tuple] = 'page',
-                 as_id: bool = False) -> List[MixTab, str]:
+                 as_id: bool = False) -> List[ChromiumTab, str]:
         """查找符合条件的tab，返回它们组成的列表，title和url是与关系
         :param title: 要匹配title的文本
         :param url: 要匹配url的文本
@@ -202,11 +201,12 @@ class Chromium(object):
         """
         ...
 
-    def _close_tab(self, tab: Union[ChromiumBase, str]):
+    def _close_tab(self, tab: Union[ChromiumBase, str]) -> None:
         """关闭一个标签页
         :param tab: 标签页对象或id
         :return: None
         """
+        ...
 
     def activate_tab(self, id_ind_tab: Union[int, str, ChromiumTab]) -> None:
         """使一个标签页显示到前端
@@ -246,13 +246,11 @@ class Chromium(object):
         ...
 
     def _new_tab(self,
-                 mix: bool = True,
                  url: str = None,
                  new_window: bool = False,
                  background: bool = False,
-                 new_context: bool = False) -> Union[ChromiumTab, MixTab]:
+                 new_context: bool = False) -> ChromiumTab:
         """新建一个标签页
-        :param mix: 是否创建MixTab
         :param url: 新标签页跳转到的网址
         :param new_window: 是否在新窗口打开标签页
         :param background: 是否不激活新标签页，如new_window为True则无效
@@ -266,15 +264,13 @@ class Chromium(object):
                  title: str = None,
                  url: str = None,
                  tab_type: Union[str, list, tuple] = 'page',
-                 mix: bool = True,
                  as_id: bool = False) -> Union[ChromiumTab, str]:
         """获取一个标签页对象，id_or_num不为None时，后面几个参数无效
         :param id_or_num: 要获取的标签页id或序号，序号从1开始，可传入负数获取倒数第几个，不是视觉排列顺序，而是激活顺序
         :param title: 要匹配title的文本，模糊匹配，为None则匹配所有
         :param url: 要匹配url的文本，模糊匹配，为None则匹配所有
         :param tab_type: tab类型，可用列表输入多个，如 'page', 'iframe' 等，为None则匹配所有
-        :param mix: 是否返回可切换模式的Tab对象
-        :param as_id: 是否返回标签页id而不是标签页对象，mix=False时无效
+        :param as_id: 是否返回标签页id而不是标签页对象
         :return: Tab对象
         """
         ...
@@ -283,14 +279,12 @@ class Chromium(object):
                   title: str = None,
                   url: str = None,
                   tab_type: Union[str, list, tuple] = 'page',
-                  mix: bool = True,
                   as_id: bool = False) -> List[ChromiumTab, str]:
         """查找符合条件的tab，返回它们组成的列表，title和url是与关系
         :param title: 要匹配title的文本
         :param url: 要匹配url的文本
         :param tab_type: tab类型，可用列表输入多个
-        :param mix: 是否返回可切换模式的Tab对象
-        :param as_id: 是否返回标签页id而不是标签页对象，mix=False时无效
+        :param as_id: 是否返回标签页id而不是标签页对象
         :return: Tab对象列表
         """
         ...

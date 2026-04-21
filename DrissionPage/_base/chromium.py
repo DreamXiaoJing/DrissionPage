@@ -23,8 +23,7 @@ from .._functions.settings import Settings as _S
 from .._functions.tools import PortFinder, raise_error
 from .._pages.chromium_base import Timeout
 from .._pages.chromium_tab import ChromiumTab
-from .._pages.mix_tab import MixTab
-from .._units.downloader import DownloadManager
+# from .._units.downloader import DownloadManager
 from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
 from .._units.waiter import BrowserWaiter
@@ -71,7 +70,7 @@ class Chromium(object):
         self._states = None
         self._timeouts = Timeout(**self._chromium_options.timeouts)
         self._load_mode = self._chromium_options.load_mode
-        self._download_path = str(Path(self._chromium_options.download_path).absolute())
+        self._download_path = str(Path(self._chromium_options.download_path).resolve())
         self._auto_handle_alert = None
         self._none_ele_return_value = False
         self._none_ele_value = None
@@ -192,16 +191,13 @@ class Chromium(object):
         return CookiesList(r)
 
     def new_tab(self, url=None, new_window=False, background=False, new_context=False):
-        return self._new_tab(True, url=url, new_window=new_window, background=background, new_context=new_context)
+        return self._new_tab(url=url, new_window=new_window, background=background, new_context=new_context)
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page'):
-        t = self._get_tab(id_or_num=id_or_num, title=title, url=url, tab_type=tab_type, mix=True, as_id=False)
-        if t._type != 'MixTab':
-            raise RuntimeError(_S._lang.join(_S._lang.TAB_OBJ_EXISTS))
-        return t
+        return self._get_tab(id_or_num=id_or_num, title=title, url=url, tab_type=tab_type, as_id=False)
 
     def get_tabs(self, title=None, url=None, tab_type='page'):
-        return self._get_tabs(title=title, url=url, tab_type=tab_type, mix=True, as_id=False)
+        return self._get_tabs(title=title, url=url, tab_type=tab_type, as_id=False)
 
     def close_tabs(self, tabs_or_ids, others=False):
         if isinstance(tabs_or_ids, str):
@@ -327,8 +323,7 @@ class Chromium(object):
 
             self._event_queue.task_done()
 
-    def _new_tab(self, mix=True, url=None, new_window=False, background=False, new_context=False):
-        tab_type = MixTab if mix else ChromiumTab
+    def _new_tab(self, url=None, new_window=False, background=False, new_context=False):
         tab = None
         if new_context:
             tab = self._run_cdp('Target.createBrowserContext')['browserContextId']
@@ -342,12 +337,12 @@ class Chromium(object):
             kwargs['browserContextId'] = tab
 
         if self.states.is_incognito and not new_context:
-            return _new_tab_by_js(self, url, tab_type, new_window)
+            return _new_tab_by_js(self, url, new_window)
         else:
             try:
                 tab = self._run_cdp('Target.createTarget', **kwargs)['targetId']
             except CDPError:
-                return _new_tab_by_js(self, url, tab_type, new_window)
+                return _new_tab_by_js(self, url, new_window)
 
         while self.states.is_alive:
             if tab in self._members.target_ids:
@@ -355,12 +350,12 @@ class Chromium(object):
             sleep(.01)
         else:
             raise BrowserConnectError(_S._lang.BROWSER_DISCONNECTED)
-        tab = tab_type(self, tab)
+        tab = ChromiumTab(self, tab)
         if url:
             tab.get(url)
         return tab
 
-    def _get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', mix=True, as_id=False):
+    def _get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
         if id_or_num is not None:
             if isinstance(id_or_num, int):
                 id_or_num = self.tab_ids[id_or_num - 1 if id_or_num > 0 else id_or_num]
@@ -386,9 +381,9 @@ class Chromium(object):
         if as_id:
             return id_or_num
         with self._lock:
-            return MixTab(self, id_or_num) if mix else ChromiumTab(self, id_or_num)
+            return ChromiumTab(self, id_or_num)
 
-    def _get_tabs(self, title=None, url=None, tab_type='page', mix=True, as_id=False):
+    def _get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
         if self._ws_only:
             tabs = self._run_cdp('Target.getTargets')['targetInfos']
             _id = 'targetId'
@@ -410,10 +405,7 @@ class Chromium(object):
         if as_id:
             return [tab[_id] for tab in tabs]
         with self._lock:
-            if mix:
-                return [MixTab(self, tab[_id]) for tab in tabs]
-            else:
-                return [ChromiumTab(self, tab[_id]) for tab in tabs]
+            return [ChromiumTab(self, tab[_id]) for tab in tabs]
 
     def _run_cdp(self, cmd, _ignore=None, _timeout=None, **cmd_args):
         r = self._driver.run(cmd, _timeout=_timeout, **cmd_args)
@@ -427,7 +419,7 @@ class Chromium(object):
                 tab_id = kwargs['targetInfo']['targetId']
                 self._frames[tab_id] = tab_id
                 self._members.add(self._run_cdp('Target.attachToTarget', targetId=tab_id,
-                                                       flatten=True)['sessionId'], tab_id)
+                                                flatten=True)['sessionId'], tab_id)
                 self._relation[tab_id] = kwargs['targetInfo'].get('openerId', None)
                 self._newest_tab_id = tab_id
             except WebSocketBadStatusException:
@@ -556,9 +548,8 @@ def run_browser(chromium_options):
     return is_headless, browser_id, is_exists, ws_only, driver
 
 
-def _new_tab_by_js(browser: Chromium, url, tab_type, new_window):
-    mix = tab_type == MixTab
-    tab = browser._get_tab(mix=mix)
+def _new_tab_by_js(browser: Chromium, url, new_window):
+    tab = browser._get_tab()
     if url and not match(r'^.*?://.*', url):
         raise IncorrectURLError(_S._lang.INVALID_URL, url=url)
     url = f'"{url}"' if url else '""'
@@ -566,7 +557,7 @@ def _new_tab_by_js(browser: Chromium, url, tab_type, new_window):
     tid = browser._newest_tab_id
     tab.run_js(f'window.open({url}, {new})')
     tid = browser.wait.new_tab(curr_tab=tid)
-    return browser._get_tab(tid, mix=mix)
+    return browser._get_tab(tid)
 
 
 class Members(object):

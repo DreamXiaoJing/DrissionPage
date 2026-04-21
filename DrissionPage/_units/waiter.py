@@ -224,7 +224,7 @@ class BaseWaiter(OriginWaiter):
             return False
 
 
-class TabWaiter(BaseWaiter):
+class ChromiumTabWaiter(BaseWaiter):
     def downloads_done(self, timeout=None, cancel_if_timeout=True):
         if not self._owner.browser._dl_mgr._running:
             raise RuntimeError(_S._lang.join(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
@@ -265,7 +265,7 @@ class TabWaiter(BaseWaiter):
         return False if self._owner.states.has_alert else self._owner
 
 
-class ChromiumPageWaiter(TabWaiter):
+class ChromiumPageWaiter(ChromiumTabWaiter):
     def new_tab(self, timeout=None, raise_err=None):
         return self._owner.browser.wait.new_tab(timeout=timeout, raise_err=raise_err)
 

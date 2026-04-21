@@ -106,10 +106,10 @@ class ChromiumPage(ChromiumBase):
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
         return self.browser._get_tab(id_or_num=id_or_num, title=title, url=url,
-                                     tab_type=tab_type, mix=False, as_id=as_id)
+                                     tab_type=tab_type, as_id=as_id)
 
     def get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
-        return self.browser._get_tabs(title=title, url=url, tab_type=tab_type, mix=False, as_id=as_id)
+        return self.browser._get_tabs(title=title, url=url, tab_type=tab_type, as_id=as_id)
 
     def new_tab(self, url=None, new_window=False, background=False, new_context=False):
         return self.browser._new_tab(False, url=url, new_window=new_window,

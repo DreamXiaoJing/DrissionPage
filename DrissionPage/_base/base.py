@@ -261,7 +261,6 @@ class DrissionElement(BaseElement):
 
 
 class BasePage(BaseParser):
-
     def __init__(self):
         self._url = None
         self._url_available = None
@@ -302,7 +301,7 @@ class BasePage(BaseParser):
         if isinstance(url, Path) or ('://' not in url and ':\\\\' not in url):
             p = Path(url)
             if p.exists():
-                url = str(p.absolute())
+                url = str(p.resolve())
                 is_file = True
 
         self._url = url if is_file else quote(url, safe='-_.~!*\'"();:@&=+$,/\\?#[]%')

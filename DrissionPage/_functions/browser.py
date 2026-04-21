@@ -67,7 +67,7 @@ def get_launch_args(opt):
         if i.startswith(('--disable-extensions-except=', '--load-extension=', '--remote-debugging-port=')):
             continue
         elif i.startswith('--user-data-dir') and not opt.system_user_path:
-            user_path = f'--user-data-dir={Path(i[16:]).absolute()}'
+            user_path = f'--user-data-dir={Path(i[16:]).resolve()}'
             result.add(user_path)
             continue
         elif i.startswith('--user-agent='):
@@ -79,7 +79,7 @@ def get_launch_args(opt):
         p = Path(opt.tmp_path) if opt.tmp_path else Path(gettempdir()) / 'DrissionPage'
         path = p / 'userData' / port
         path.mkdir(parents=True, exist_ok=True)
-        user_path = path.absolute()
+        user_path = path.resolve()
         opt.set_user_data_path(user_path)
         result.add(f'--user-data-dir={user_path}')
 
@@ -91,11 +91,11 @@ def get_launch_args(opt):
     if ext:
         for e in ext:
             if e.is_file():
-                raise ValueError(_S._lang.join(_S._lang.PLUGIN_NEED_FOLDER, str(e.absolute())))
+                raise ValueError(_S._lang.join(_S._lang.PLUGIN_NEED_FOLDER, str(e.resolve())))
             elif not e.exists():
                 raise FileNotFoundError(_S._lang.join(_S._lang.EXT_NOT_FOUND, PATH=e))
             else:
-                exts.append(str(e.absolute()))
+                exts.append(str(e.resolve()))
         ext = ','.join(set(exts))
         result.append(f'--disable-extensions-except={ext}')
         result.append(f'--load-extension={ext}')

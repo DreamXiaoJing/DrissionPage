@@ -78,7 +78,7 @@ class WebPageCookiesSetter(CookiesSetter):
             self._owner.session.cookies.clear()
 
 
-class MixTabCookiesSetter(CookiesSetter):
+class ChromiumTabCookiesSetter(CookiesSetter):
     def __call__(self, cookies):
         if self._owner._d_mode and self._owner._driver.is_running:
             super().__call__(cookies)
