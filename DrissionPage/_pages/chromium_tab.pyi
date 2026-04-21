@@ -7,7 +7,7 @@
 """
 from http.cookiejar import CookieJar
 from pathlib import Path
-from typing import Union, Tuple, Any, Optional, Literal
+from typing import Union, Tuple, Any, Optional, Literal, Callable
 
 from requests import Session, Response
 
@@ -31,6 +31,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
     _rect: Optional[TabRect] = ...
     _d_mode: bool = ...
     _set: ChromiumTabSetter = ...
+    _mode_obj: Union[ChromiumBase, SessionPage] = ...
 
     def __new__(cls, browser: Chromium, tab_id: str):
         """
@@ -312,7 +313,6 @@ class ChromiumTab(ChromiumBase, SessionPage):
         :return: 元素对象或属性、文本节点文本
         """
         ...
-
 
     def save(self,
              path: Union[str, Path] = None,

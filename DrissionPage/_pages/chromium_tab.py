@@ -40,6 +40,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
             sleep(.01)
 
         self._d_mode = True
+        self._mode_obj = super()
         self._response = None
         self._encoding = None
         super().__init__(browser, tab_id)
@@ -47,8 +48,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         self._type = 'ChromiumTab'
 
     def __call__(self, locator, index=1, timeout=None):
-        return super().__call__(locator, index=index, timeout=timeout) if self._d_mode \
-            else super(ChromiumBase, self).__call__(locator, index=index)
+        return self._mode_obj.__call__(locator, index=index, timeout=timeout)
 
     def __repr__(self):
         return f'<ChromiumTab browser_id={self.browser.id} tab_id={self.tab_id}>'
@@ -81,23 +81,23 @@ class ChromiumTab(ChromiumBase, SessionPage):
 
     @property
     def _browser_url(self):
-        return super().url if self._driver else None
+        return super().url if self._driver else None  # todo
 
     @property
     def title(self):
-        return super().title if self._d_mode else super(ChromiumBase, self).title
+        return self._mode_obj.title
 
     @property
     def raw_data(self):
-        return super().html if self._d_mode else super(ChromiumBase, self).raw_data
+        return self._mode_obj.html if self._d_mode else self._mode_obj.raw_data
 
     @property
     def html(self):
-        return super().html if self._d_mode else super(ChromiumBase, self).html
+        return self._mode_obj.html
 
     @property
     def json(self):
-        return super().json if self._d_mode else super(ChromiumBase, self).json
+        return self._mode_obj.json
 
     @property
     def response(self):
@@ -109,7 +109,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
 
     @property
     def user_agent(self):
-        return super().user_agent if self._d_mode else super(ChromiumBase, self).user_agent
+        return self._mode_obj.user_agent
 
     @property
     def _session_url(self):
@@ -123,11 +123,11 @@ class ChromiumTab(ChromiumBase, SessionPage):
         if self._d_mode:
             if kwargs:
                 raise ValueError(_S._lang.join(_S._lang.S_MODE_ONLY, ARGS=", ".join(kwargs.keys())))
-            return super().get(url, show_errmsg, retry, interval, timeout)
+            return self._mode_obj.get(url, show_errmsg, retry, interval, timeout)
 
         if timeout is None:
             timeout = self.timeouts.page_load
-        return super(ChromiumBase, self).get(url, show_errmsg, retry, interval, timeout, **kwargs)
+        return self._mode_obj.get(url, show_errmsg, retry, interval, timeout, **kwargs)
 
     def post(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
         if self.mode == 'd':
@@ -136,22 +136,20 @@ class ChromiumTab(ChromiumBase, SessionPage):
             kwargs['timeout'] = self.timeouts.page_load
         if self._session is None:
             self._create_session()
-        super(ChromiumBase, self).post(url, show_errmsg, retry, interval, **kwargs)
+        self._mode_obj.post(url, show_errmsg, retry, interval, **kwargs)
         return self.response
 
     def ele(self, locator, index=1, timeout=None):
-        return (super().ele(locator, index=index, timeout=timeout)
-                if self._d_mode else super(ChromiumBase, self).ele(locator, index=index))
+        return self._mode_obj.ele(locator, index=index, timeout=timeout)
 
     def eles(self, locator, timeout=None):
-        return super().eles(locator, timeout=timeout) if self._d_mode else super(ChromiumBase, self).eles(locator)
+        return self._mode_obj.eles(locator, timeout=timeout)
 
     def s_ele(self, locator=None, index=1, timeout=None):
-        return (super().s_ele(locator, index=index, timeout=timeout)
-                if self._d_mode else super(ChromiumBase, self).s_ele(locator, index=index))
+        return self._mode_obj.s_ele(locator, index=index, timeout=timeout)
 
     def s_eles(self, locator, timeout=None):
-        return super().s_eles(locator, timeout=timeout) if self._d_mode else super(ChromiumBase, self).s_eles(locator)
+        return self._mode_obj.s_eles(locator, timeout=timeout)
 
     def change_mode(self, mode=None, go=True, copy_cookies=True):
         if mode:
@@ -160,9 +158,10 @@ class ChromiumTab(ChromiumBase, SessionPage):
             return
 
         self._d_mode = not self._d_mode
+        self._mode_obj = super() if self._d_mode else super(ChromiumBase, self)
 
         # s模式转d模式
-        if self._d_mode:
+        if self._d_mode:  # todo: driver用法是否要修改
             if self._driver is None or not self._driver.is_running:
                 self._driver_init(self.tab_id)
                 self._get_document()
@@ -183,10 +182,9 @@ class ChromiumTab(ChromiumBase, SessionPage):
             self._create_session()
 
         self._url = self._session_url
-        if self._driver:
+        if self._driver:  # todo
             if copy_cookies:
                 self.cookies_to_session()
-
             if go:
                 url = super().url
                 if url.startswith('http'):
@@ -203,13 +201,12 @@ class ChromiumTab(ChromiumBase, SessionPage):
         set_session_cookies(self.session, super().cookies())
 
     def cookies_to_browser(self):
-        if self._driver is None or not self._driver.is_running:
+        if self._driver is None or not self._driver.is_running:  # todo
             return
         set_tab_cookies(self, super(ChromiumBase, self).cookies())
 
     def cookies(self, all_domains=False, all_info=False):
-        return super().cookies(all_domains, all_info) if self._d_mode \
-            else super(ChromiumBase, self).cookies(all_domains, all_info)
+        return self._mode_obj.cookies(all_domains, all_info)
 
     def close(self, others=False, session=False):
         if others:
@@ -222,8 +219,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
                 self._response.close()
 
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
-        return super()._find_elements(locator, timeout=timeout, index=index, relative=relative) \
-            if self._d_mode else super(ChromiumBase, self)._find_elements(locator, index=index, timeout=timeout)
+        return self._mode_obj._find_elements(locator, timeout=timeout, index=index, relative=relative)
 
     def _set_session_options(self, session_or_options=None):
         if session_or_options is None:

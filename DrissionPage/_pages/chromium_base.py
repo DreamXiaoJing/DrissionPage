@@ -43,7 +43,7 @@ __ERROR__ = 'error'
 class ChromiumBase(BasePage):
     def __init__(self, browser, target_id=None):
         self._browser = browser
-        super().__init__()
+        BasePage.__init__(self)
         self._session_id = browser._members.get_session_id(target_id)
         self._is_loading = None
         self._root_id = None  # object id

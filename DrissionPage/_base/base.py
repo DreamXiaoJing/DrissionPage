@@ -311,7 +311,7 @@ class BasePage(BaseParser):
 
     def _set_session_options(self, session_or_options=None):
         if not session_or_options:
-            self._session_options = SessionOptions(session_or_options)
+            self._session_options = SessionOptions(None)
 
         elif isinstance(session_or_options, SessionOptions):
             self._session_options = session_or_options
@@ -321,6 +321,8 @@ class BasePage(BaseParser):
             self._session = copy(session_or_options)
             self._headers = self._session.headers
             self._session.headers = None
+
+        self._timeout = self._session_options.timeout
 
     def _create_session(self):
         if not self._session_options:
