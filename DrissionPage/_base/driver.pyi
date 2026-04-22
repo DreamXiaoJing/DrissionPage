@@ -5,14 +5,13 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
-from queue import Queue
 from threading import Thread
-from typing import Union, Callable, Dict, Optional
+from typing import Callable, Dict, Optional
 
 from requests import Response
 from websocket import WebSocket
 
-from .._base.chromium import Chromium
+from .._browsers.chromium import Chromium
 
 
 class Driver(object):

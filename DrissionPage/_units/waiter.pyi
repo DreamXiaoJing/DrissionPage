@@ -8,7 +8,7 @@
 from typing import Union, Tuple, Any
 
 from .downloader import DownloadMission
-from .._base.chromium import Chromium
+from .._browsers.chromium import Chromium
 from .._elements.chromium_element import ChromiumElement
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_frame import ChromiumFrame

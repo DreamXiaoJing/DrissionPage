@@ -50,7 +50,7 @@ class Driver(object):
         end_time = perf_counter() + timeout if timeout is not None else None
         self.method_results[ws_id] = Queue()
         try:
-            print(f'send {message}')
+            # print(f'send {message}')
             self._ws.send(message_json)
             if timeout == 0:
                 self.method_results.pop(ws_id, None)
@@ -83,7 +83,7 @@ class Driver(object):
         while self.is_running:
             try:
                 msg = loads(self._ws.recv())
-                print(f'get {msg}')
+                # print(f'get {msg}')
             except WebSocketTimeoutException:
                 continue
             except (WebSocketException, OSError, WebSocketConnectionClosedException, JSONDecodeError):

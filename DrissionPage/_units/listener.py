@@ -92,9 +92,9 @@ class Listener(object):
         if self.listening:
             return
 
-        self._driver = Driver(self._target_id, self._address)
-        self._driver.session_id = self._driver.run('Target.attachToTarget', targetId=self._target_id, flatten=True)['sessionId']
-        self._driver.run('Network.enable')
+        self._driver = self._owner.browser._driver
+        self._driver.attach_to_target(self._target_id)
+        self._driver.run('Network.enable', target_id=self._target_id)
 
         self._set_callback()
         self.listening = True
@@ -163,15 +163,16 @@ class Listener(object):
         if self.listening:
             self.pause()
             self.clear()
-        self._driver.stop()
+        self._driver.detach_from_target(self._target_id)
         self._driver = None
 
     def pause(self, clear=True):
         if self.listening:
-            self._driver.set_callback('Network.requestWillBeSent', None)
-            self._driver.set_callback('Network.responseReceived', None)
-            self._driver.set_callback('Network.loadingFinished', None)
-            self._driver.set_callback('Network.loadingFailed', None)
+            session_id = self._driver.get_session_id_by_target(self._target_id)
+            self._driver.set_callback('Network.requestWillBeSent', None, session_id=session_id)
+            self._driver.set_callback('Network.responseReceived', None, session_id=session_id)
+            self._driver.set_callback('Network.loadingFinished', None, session_id=session_id)
+            self._driver.set_callback('Network.loadingFailed', None, session_id=session_id)
             self.listening = False
         if clear:
             self.clear()
@@ -212,21 +213,21 @@ class Listener(object):
         self._address = address
         self._owner = owner
         if self._driver:
-            self._driver.stop()
+            self._driver.detach_from_target(self._target_id)
         if self.listening:
-            self._driver = Driver(self._target_id, self._address)
-            self._driver.session_id = self._driver.run('Target.attachToTarget',
-                                                       targetId=target_id, flatten=True)['sessionId']
-            self._driver.run('Network.enable')
+            self._driver = self._owner.browser._driver
+            self._driver.attach_to_target(self._target_id)
+            self._driver.run('Network.enable', target_id=self._target_id)
             self._set_callback()
 
     def _set_callback(self):
-        self._driver.set_callback('Network.requestWillBeSent', self._requestWillBeSent)
-        self._driver.set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
-        self._driver.set_callback('Network.responseReceived', self._response_received)
-        self._driver.set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
-        self._driver.set_callback('Network.loadingFinished', self._loading_finished)
-        self._driver.set_callback('Network.loadingFailed', self._loading_failed)
+        session_id = self._driver.get_session_id_by_target(self._target_id)
+        self._driver.set_callback('Network.requestWillBeSent', self._requestWillBeSent, session_id=session_id)
+        self._driver.set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo, session_id=session_id)
+        self._driver.set_callback('Network.responseReceived', self._response_received, session_id=session_id)
+        self._driver.set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo, session_id=session_id)
+        self._driver.set_callback('Network.loadingFinished', self._loading_finished, session_id=session_id)
+        self._driver.set_callback('Network.loadingFailed', self._loading_failed, session_id=session_id)
 
     def _requestWillBeSent(self, **kwargs):
         self._running_requests += 1
@@ -240,7 +241,7 @@ class Listener(object):
                 p._raw_request = kwargs
                 if kwargs['request'].get('hasPostData', None) and not kwargs['request'].get('postData', None):
                     p._raw_post_data = self._driver.run('Network.getRequestPostData',
-                                                        requestId=rid).get('postData', None)
+                                                        requestId=rid, target_id=self._target_id).get('postData', None)
 
         else:
             rid = kwargs['requestId']
@@ -285,7 +286,7 @@ class Listener(object):
         rid = kwargs['requestId']
         packet = self._request_ids.get(rid)
         if packet:
-            r = self._driver.run('Network.getResponseBody', requestId=rid)
+            r = self._driver.run('Network.getResponseBody', requestId=rid, target_id=self._target_id)
             if 'body' in r:
                 packet._raw_body = r['body']
                 packet._base64_body = r['base64Encoded']
@@ -295,7 +296,7 @@ class Listener(object):
 
             if (packet._raw_request['request'].get('hasPostData', None)
                     and not packet._raw_request['request'].get('postData', None)):
-                r = self._driver.run('Network.getRequestPostData', requestId=rid, _timeout=1)
+                r = self._driver.run('Network.getRequestPostData', requestId=rid, _timeout=1, target_id=self._target_id)
                 packet._raw_post_data = r.get('postData', None)
 
         r = self._extra_info_ids.get(kwargs['requestId'], None)

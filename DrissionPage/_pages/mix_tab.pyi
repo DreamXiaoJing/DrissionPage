@@ -13,7 +13,7 @@ from requests import Session, Response
 from .chromium_frame import ChromiumFrame
 from .chromium_tab import ChromiumTab
 from .session_page import SessionPage
-from .._base.chromium import Chromium
+from .._browsers.chromium import Chromium
 from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList

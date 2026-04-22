@@ -8,7 +8,7 @@
 from http.cookiejar import Cookie, CookieJar
 from typing import Union
 
-from .._base.chromium import Chromium
+from .._browsers.chromium import Chromium
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_tab import ChromiumTab
 from .._pages.session_page import SessionPage

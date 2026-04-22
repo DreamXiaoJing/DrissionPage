@@ -8,7 +8,7 @@
 from pathlib import Path
 from typing import Union, Tuple, List, Optional
 
-from .._base.chromium import Chromium
+from .._browsers.chromium import Chromium
 from .._configs.chromium_options import ChromiumOptions
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_tab import ChromiumTab

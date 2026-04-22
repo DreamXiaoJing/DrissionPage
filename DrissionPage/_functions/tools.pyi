@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Union, Tuple
 
-from .._base.chromium import Chromium
+from .._browsers.chromium import Chromium
 from .._pages.chromium_base import ChromiumBase
 
 

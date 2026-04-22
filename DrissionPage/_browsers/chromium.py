@@ -15,7 +15,7 @@ from time import sleep, perf_counter
 from requests import Session
 from websocket import WebSocketBadStatusException
 
-from .driver import BrowserDriver
+from .._base.driver import BrowserDriver
 from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
@@ -23,7 +23,7 @@ from .._functions.settings import Settings as _S
 from .._functions.tools import PortFinder, raise_error
 from .._pages.chromium_base import Timeout
 from .._pages.chromium_tab import ChromiumTab
-# from .._units.downloader import DownloadManager
+from .._units.downloader import DownloadManager
 from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
 from .._units.waiter import BrowserWaiter
@@ -121,7 +121,7 @@ class Chromium(object):
             pass
 
         self._run_cdp('Target.setDiscoverTargets', discover=True)
-        # self._dl_mgr = DownloadManager(self) todo
+        self._dl_mgr = DownloadManager(self)
 
         self._session_options = session_options
 

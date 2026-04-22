@@ -24,6 +24,7 @@ setup(
         'requests',
         'cssselect',
         'DrissionGet',
+        'DrissionRecord',
         'websocket-client',
         'click',
         'tldextract>=3.4.4',

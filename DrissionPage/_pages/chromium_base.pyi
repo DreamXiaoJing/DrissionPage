@@ -16,7 +16,7 @@ from .chromium_page import ChromiumPage
 from .chromium_tab import ChromiumTab
 from .web_page import WebPage
 from .._base.base import BasePage
-from .._base.chromium import Chromium
+from .._browsers.chromium import Chromium
 from .._base.driver import Driver
 from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
