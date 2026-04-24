@@ -290,9 +290,10 @@ class ChromiumTab(ChromiumBase, SessionPage):
         """
         ...
 
-    def close(self, others: bool = False) -> None:
+    def close(self, others: bool = False, session: bool = False) -> None:
         """关闭标签页
         :param others: 是否关闭其它，保留自己
+        :param session: 关闭自己时是否同时关闭使用的Session对象
         :return: None
         """
         ...

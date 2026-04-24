@@ -6,31 +6,27 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from threading import Thread
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, Optional, Set, Union
 
 from requests import Response
 from websocket import WebSocket
 
 from .._browsers.chromium import Chromium
+from .._pages.chromium_base import ChromiumBase
 
 
 class Driver(object):
+    _cur_id: int = ...
+    _ws: Optional[WebSocket] = ...
+    _recv_th: Thread = ...
+    _handle_immediate_event_th: Optional[Thread] = ...
+    _session_owner: dict = ...
     id: str
     address: str
     owner = ...
-    alert_flag: bool
-    _cur_id: int
-    _ws: Optional[WebSocket]
-    _recv_th: Thread
-    # _handle_event_th: Thread
-    _handle_immediate_event_th: Optional[Thread]
-    # session_id: Optional[str] = ...
-    is_running: bool
-    # event_handlers: dict
-    # immediate_event_handlers: dict
-    method_results: dict
-    # event_queue: Queue
-    # immediate_event_queue: Queue
+    alert_flag: Set = ...
+    is_running: bool = ...
+    method_results: dict = ...
 
     def __init__(self, _id: str, address: str, owner=None):
         """
@@ -73,6 +69,12 @@ class Driver(object):
         :return: 执行结果
         """
         ...
+
+    def attach(self, target_id: Optional[str]) -> str: ...
+
+    def add_session_owner(self, session_id: Optional[str], obj: Union[Chromium, ChromiumBase]) -> None: ...
+
+    def detach(self, session_id: str) -> None: ...
 
     def start(self) -> bool:
         """启动连接"""

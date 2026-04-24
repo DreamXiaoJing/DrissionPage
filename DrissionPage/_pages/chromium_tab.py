@@ -36,7 +36,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         if Settings.singleton_tab_obj and hasattr(self, '_created'):
             return
         self._created = True
-        while tab_id not in browser._members.target_ids:
+        while tab_id not in browser._tabs.target_ids:
             sleep(.01)
 
         self._d_mode = True
@@ -213,7 +213,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
             self.browser.close_tabs(self.tab_id, others=True)
         else:
             self.browser._close_tab(self)
-        if session and self._session:
+        if session and self._session and not others:
             self._session.close()
             if self._response is not None:
                 self._response.close()

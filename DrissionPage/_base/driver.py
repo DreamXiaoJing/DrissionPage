@@ -26,16 +26,16 @@ class Driver(object):
         self.id = _id
         self.address = address
         self.owner = owner
-        self.alert_flag = False  # 标记alert出现，跳过一条请求后复原
+        self.alert_flag = set()  # 标记alert出现，跳过一条请求后复原
 
         self._cur_id = 0
         self._ws = None
 
         self._recv_th = Thread(target=self._recv_loop)
         self._recv_th.daemon = True
+        self._session_owner = {}
 
         self.is_running = False
-
         self.method_results = {}
         self.event_queue = Queue()
 
@@ -50,7 +50,7 @@ class Driver(object):
         end_time = perf_counter() + timeout if timeout is not None else None
         self.method_results[ws_id] = Queue()
         try:
-            # print(f'send {message}')
+            print(f'send {message}')
             self._ws.send(message_json)
             if timeout == 0:
                 self.method_results.pop(ws_id, None)
@@ -67,15 +67,13 @@ class Driver(object):
                 return result
 
             except Empty:
-                if self.alert_flag and message['method'].startswith(('Input.', 'Runtime.')):
+                if (self.alert_flag and message['params']['sessionId'] in self.alert_flag
+                        and message['method'].startswith(('Input.', 'Runtime.'))):
                     return {'error': {'message': 'alert exists.'}, 'type': 'alert_exists'}
 
                 if timeout is not None and perf_counter() > end_time:
                     self.method_results.pop(ws_id, None)
-                    return {'error': {'message': 'alert exists.'}, 'type': 'alert_exists'} \
-                        if self.alert_flag else {'error': {'message': 'timeout'}, 'type': 'timeout'}
-
-                continue
+                    return {'error': {'message': 'timeout'}, 'type': 'timeout'}
 
         return {'error': {'message': 'connection disconnected'}, 'type': 'connection_error'}
 
@@ -83,7 +81,7 @@ class Driver(object):
         while self.is_running:
             try:
                 msg = loads(self._ws.recv())
-                # print(f'get {msg}')
+                print(f'get {msg}')
             except WebSocketTimeoutException:
                 continue
             except (WebSocketException, OSError, WebSocketConnectionClosedException, JSONDecodeError):
@@ -92,11 +90,23 @@ class Driver(object):
 
             if 'method' in msg:
                 if msg['method'].startswith('Page.javascriptDialog'):
-                    self.alert_flag = msg['method'].endswith('Opening')
-                self.owner._recv_event(msg)
+                    sid = msg.get('params', []).get('sessionId', None)
+                    if sid:
+                        (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
+                self._session_owner.get(msg.get('params', []).get('sessionId', None), NoSession())._recv_event(msg)
 
             elif msg.get('id') in self.method_results:
                 self.method_results[msg['id']].put(msg)
+
+    def attach(self, target_id):
+        return self.run('Target.attachToTarget', targetId=target_id, flatten=True)['sessionId']
+
+    def add_session_owner(self, session_id, obj):
+        self._session_owner[session_id] = obj
+
+    def detach(self, session_id):
+        self.run('Target.detachFromTarget', sessionId=session_id)
+        self._session_owner.pop(session_id, None)
 
     def run(self, _method, _timeout=None, _session_id=None, **kwargs):
         if not self.is_running:
@@ -143,6 +153,8 @@ class Driver(object):
             self._ws = None
 
         self.method_results.clear()
+        self._session_owner.clear()
+        self.alert_flag.clear()
 
         if hasattr(self.owner, '_on_disconnect'):
             self.owner._on_disconnect()
@@ -162,6 +174,8 @@ class BrowserDriver(Driver):
         self._created = True
         BrowserDriver.BROWSERS[address] = self
         super().__init__(_id, address, owner)
+        if owner:
+            self.add_session_owner(None, owner)
 
     def __repr__(self):
         return f'<BrowserDriver {self.id}>'
@@ -175,3 +189,15 @@ class BrowserDriver(Driver):
         r.close()
         s.close()
         return r
+
+
+class NoSession(object):
+    obj = None
+
+    def __new__(cls):
+        if cls.obj is None:
+            cls.obj = object.__new__(cls)
+        return cls.obj
+
+    def _recv_event(self, msg):
+        pass

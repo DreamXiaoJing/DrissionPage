@@ -44,7 +44,7 @@ class ChromiumBase(BasePage):
     def __init__(self, browser, target_id=None):
         self._browser = browser
         BasePage.__init__(self)
-        self._session_id = browser._members.get_session_id(target_id)
+        self._session_id = browser._get_session_id(target_id)
         self._is_loading = None
         self._root_id = None  # object id
         self._target_id = target_id
@@ -88,7 +88,7 @@ class ChromiumBase(BasePage):
 
         self._d_set_runtime_settings()
         self._connect_browser(target_id)
-        self.browser._members.add_member(self, target_id=self._target_id)
+        self.browser._add_obj(self._session_id, self._target_id, self)
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index, timeout)
@@ -141,7 +141,7 @@ class ChromiumBase(BasePage):
 
         r = self._run_cdp('Page.getFrameTree', target_id=target_id)
         for i in findall(r"'id': '(.*?)'", str(r)):
-            self.browser._frames[i] = self.tab_id
+            self.browser._tabs.add_frame(i, self.tab_id)
         if not hasattr(self, '_frame_id'):
             self._frame_id = r['frameTree']['frame']['id']
 
@@ -175,20 +175,20 @@ class ChromiumBase(BasePage):
         if result:
             r = self._run_cdp('Page.getFrameTree', _ignore=PageDisconnectedError)
             for i in findall(r"'id': '(.*?)'", str(r)):
-                self.browser._frames[i] = self.tab_id
+                self.browser._tabs.add_frame(i, self.tab_id)
 
         self._is_loading = False
         self._is_reading = False
         return result
 
     def _onFrameDetached(self, **kwargs):
-        self.browser._frames.pop(kwargs['frameId'], None)
+        self.browser._tabs.remove_frame(kwargs['frameId'])
 
     def _onFrameAttached(self, **kwargs):
-        self.browser._frames[kwargs['frameId']] = self.tab_id
+        self.browser._tabs.add_frame(kwargs['frameId'], self.tab_id)
 
     def _onFrameStartedLoading(self, **kwargs):
-        self.browser._frames[kwargs['frameId']] = self.tab_id
+        self.browser._tabs.add_frame(kwargs['frameId'], self.tab_id)
         if kwargs['frameId'] == self._frame_id:
             self._doc_got = False
             self._ready_state = 'connecting'
@@ -220,7 +220,7 @@ class ChromiumBase(BasePage):
         self._ready_state = 'complete'
 
     def _onFrameStoppedLoading(self, **kwargs):
-        self.browser._frames[kwargs['frameId']] = self.tab_id
+        self.browser._tabs.add_frame(kwargs['frameId'], self.tab_id)
         if kwargs['frameId'] == self._frame_id:
             if self._doc_got is False:
                 self._get_document(self._load_end_time - perf_counter() - .1)
@@ -253,7 +253,7 @@ class ChromiumBase(BasePage):
             self._event_handlers.pop(event, None)
             self._imm_events.discard(event)
 
-    def _recv_msg(self, msg):
+    def _recv_event(self, msg):
         if self._imm_events and msg.get('method', None) in self._imm_events:
             func = self._event_handlers.get(msg['method'], None)
             if func:

@@ -164,7 +164,7 @@ class ChromiumBase(BasePage):
         """
         ...
 
-    def _recv_msg(self, msg):
+    def _recv_event(self, msg):
         ...
 
     def _handle_event_loop(self):
