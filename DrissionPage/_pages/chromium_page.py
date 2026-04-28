@@ -23,7 +23,7 @@ class ChromiumPage(ChromiumBase):
         browser = Chromium(addr_or_opts=addr_or_opts)
         if browser.id in cls._PAGES:
             r = cls._PAGES[browser.id]
-            while not hasattr(r, '_frame_id'):
+            while not hasattr(r, '_inited'):
                 sleep(.05)
             return r
 

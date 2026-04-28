@@ -73,6 +73,10 @@ class ChromiumFrame(ChromiumBase):
         """
         ...
 
+    def _do_reload(self) -> None:
+        """实际执行reload操作"""
+        ...
+
     def _reload(self) -> None:
         """重新获取document"""
         ...
@@ -83,10 +87,6 @@ class ChromiumFrame(ChromiumBase):
         :return: 是否获取成功
         """
         ...
-
-    def _onFrameStoppedLoading(self, **kwargs): ...
-
-    def _onInspectorDetached(self, **kwargs): ...
 
     @property
     def scroll(self) -> FrameScroller:

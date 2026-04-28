@@ -7,6 +7,7 @@
 """
 from copy import copy
 from re import search, findall, DOTALL
+from threading import Thread
 from time import sleep, perf_counter
 
 from .._elements.chromium_element import ChromiumElement
@@ -53,13 +54,14 @@ class ChromiumFrame(ChromiumBase):
             if self._is_inner_frame():
                 self._is_diff_domain = False
                 self.doc_ele = ChromiumElement(self._target_page, backend_id=node['contentDocument']['backendNodeId'])
-                super().__init__(owner.browser, owner.driver.id)
+                super().__init__(owner.browser, owner._target_id)
             else:
                 self._is_diff_domain = True
                 delattr(self, '_frame_id')
                 super().__init__(owner.browser, node['frameId'])
                 obj_id = super()._run_js('document;', as_expr=True)['objectId']
                 self.doc_ele = ChromiumElement(self, obj_id=obj_id)
+            self._frame_id = node['frameId']
 
         except Exception as e:
             ChromiumFrame._Frames.pop(self._frame_id, None)
@@ -93,16 +95,16 @@ class ChromiumFrame(ChromiumBase):
             if not self.browser._ws_only:
                 self.browser._driver.get(f'http://{self._browser.address}/json')
             super()._driver_init(target_id)
-        self.owner._set_callback('Inspector.detached', self._onInspectorDetached, immediate=True)
-        self.owner._set_callback('Page.frameDetached', None)
-        self.owner._set_callback('Page.frameDetached', self._onFrameDetached, immediate=True)
+        # self._set_callback('Inspector.detached', self._onInspectorDetached, immediate=True)
+        self._set_callback('Page.frameDetached', self._onFrameDetached, immediate=True)
 
-    def _reload(self):
+    def _do_reload(self):
+        self._is_running = True
         self._is_loading = True
         self._reloading = True
         self._doc_got = False
-
-        self._driver.stop()
+        self._driver.detach(session_id=self._session_id)
+        self._browser._tabs.remove_session(self._session_id)
         try:
             self._frame_ele = ChromiumElement(self._target_page, backend_id=self._backend_id)
             end_time = perf_counter() + 2
@@ -111,20 +113,19 @@ class ChromiumFrame(ChromiumBase):
                 if 'frameId' in node:
                     break
                 sleep(.05)
-
             else:
                 return
-
         except (ElementLostError, PageDisconnectedError):
             return
 
         if self._is_inner_frame():
             self._is_diff_domain = False
             self.doc_ele = ChromiumElement(self._target_page, backend_id=node['contentDocument']['backendNodeId'])
-            self._frame_id = node['frameId']
             if self._listener:
                 self._listener._to_target(self._target_page.tab_id, self._browser._ws_address, self)
             super().__init__(self._browser, self._target_page.tab_id)
+            self._frame_id = node['frameId']
+            self._browser._tabs.add_frame(self._frame_id, self._target_page.tab_id)
 
         else:
             self._is_diff_domain = True
@@ -132,13 +133,18 @@ class ChromiumFrame(ChromiumBase):
                 self._listener._to_target(node['frameId'], self._browser.address, self)
             end_time = perf_counter() + self.timeouts.page_load
             super().__init__(self._browser, node['frameId'])
+            self._browser._tabs.add_frame(self._frame_id, self._target_id)
             timeout = end_time - perf_counter()
             if timeout <= 0:
                 timeout = .5
             self._wait_loaded(timeout)
 
+        self._type = 'ChromiumFrame'
         self._is_loading = False
         self._reloading = False
+
+    def _reload(self):
+        Thread(target=self._do_reload).start()
 
     def _get_document(self, timeout=10):
         if self._is_reading:
@@ -170,16 +176,25 @@ class ChromiumFrame(ChromiumBase):
                 self._is_loading = False
             self._is_reading = False
 
-    def _onInspectorDetached(self, **kwargs):
-        # 异域转同域或退出
-        self._reload()
+    def _onFrameNavigated(self, **kwargs):
+        if kwargs['frame']['id'] == self._target_id and not self._is_diff_domain:
+            self._stop()
+            return
+        super()._onFrameNavigated(**kwargs)
+
+    # def _onInspectorDetached(self, **kwargs):
+    #     # 异域转同域或退出
+    #     return
+    #     self._reload()
 
     def _onFrameDetached(self, **kwargs):
-        # 同域变异域
-        self.browser._frames.pop(kwargs['frameId'], None)
-        ChromiumFrame._Frames.pop(kwargs['frameId'], None)
         if kwargs['frameId'] == self._frame_id:
-            self._reload()
+            if kwargs['reason'] == 'remove':  # iframe被删除
+                self.browser._tabs.remove_frame(kwargs['frameId'])
+                ChromiumFrame._Frames.pop(kwargs['frameId'], None)
+                self._stop()
+            elif kwargs['reason'] == 'swap':  # 同域变异域
+                self._reload()
 
     # ----------挂件----------
     @property

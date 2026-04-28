@@ -106,7 +106,7 @@ class DownloadManager(object):
 
     def _onDownloadWillBegin(self, **kwargs):
         guid = kwargs['guid']
-        tab_id = self._browser._tabs.frames.get(kwargs['frameId'], 'browser')
+        tab_id = self._browser._tabs.frame_ids.get(kwargs['frameId'], 'browser')
         tab = 'browser' if tab_id in ('browser', self._page_id) or self.get_flag('browser') is not None else tab_id
         opener = self._browser._tabs.openers.get(tab_id, None)
         from_tab = None

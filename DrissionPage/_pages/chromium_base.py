@@ -48,6 +48,7 @@ class ChromiumBase(BasePage):
         self._is_loading = None
         self._root_id = None  # object id
         self._target_id = target_id
+        self._frame_id = None
         self._set = None
         self._screencast = None
         self._actions = None
@@ -87,8 +88,8 @@ class ChromiumBase(BasePage):
         self._recv_th.start()
 
         self._d_set_runtime_settings()
-        self._connect_browser(target_id)
         self.browser._add_obj(self._session_id, self._target_id, self)
+        self._connect_browser(target_id)
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index, timeout)
@@ -98,33 +99,6 @@ class ChromiumBase(BasePage):
 
     def _connect_browser(self, target_id=None):
         self._is_reading = False
-
-        # if not target_id:  # 找第一个
-        #     if self.browser._ws_only:
-        #         tabs = self._run_cdp('Target.getTargets')['targetInfos']
-        #         _id = 'targetId'
-        #     else:
-        #         tabs = self.browser._driver.get(f'http://{self.browser.address}/json').json()
-        #         _id = 'id'
-        #     tabs = [(i[_id], i['url']) for i in tabs
-        #             if i['type'] in ('page', 'webview') and not i['url'].startswith('devtools://')]
-        #     dialog = None
-        #     if len(tabs) > 1:
-        #         for k, t in enumerate(tabs):
-        #             if t[1] == 'chrome://privacy-sandbox-dialog/notice':
-        #                 dialog = k
-        #             elif not target_id:
-        #                 target_id = t[0]
-        #
-        #             if target_id and dialog is not None:
-        #                 break
-        #
-        #         if dialog is not None:
-        #             close_privacy_dialog(self, tabs[dialog][0])
-        #
-        #     else:
-        #         target_id = tabs[0][0]
-
         self._driver_init(target_id)
         if self._js_ready_state == 'complete' and self._ready_state is None:
             self._get_document()
@@ -139,11 +113,12 @@ class ChromiumBase(BasePage):
         self._run_cdp('Page.enable', target_id=target_id)
         self._run_cdp('Emulation.setFocusEmulationEnabled', enabled=True, target_id=target_id)
 
-        r = self._run_cdp('Page.getFrameTree', target_id=target_id)
+        r = self._run_cdp('Page.getFrameTree')
         for i in findall(r"'id': '(.*?)'", str(r)):
             self.browser._tabs.add_frame(i, self.tab_id)
-        if not hasattr(self, '_frame_id'):
+        if not self._frame_id:
             self._frame_id = r['frameTree']['frame']['id']
+        self._inited = True
 
     def _get_document(self, timeout=10):
         if self._is_reading:
@@ -709,22 +684,8 @@ class ChromiumBase(BasePage):
             self._run_cdp_loaded('Network.clearBrowserCookies')
 
     def disconnect(self):
-        pass
-        # if self._driver:
-        #     self._disconnect_flag = True
-        #     self._driver.stop()
-        #     self.browser._all_drivers.get(self._driver.id, set()).discard(self._driver)
-        #     self._disconnect_flag = False
-
-    def reconnect(self, wait=0):
-        pass
-        # t_id = self._target_id
-        # self.disconnect()
-        # sleep(wait)
-        # self.browser.reconnect()
-        # self._driver = self.browser._get_driver(t_id, self)
-        # self._driver_init(t_id)
-        # self._get_document()
+        self._stop()
+        self._browser._tabs.remove_session(session_id=self._session_id)
 
     def handle_alert(self, accept=True, send=None, timeout=None, next_one=False):
         if not isinstance(accept, bool):
@@ -789,10 +750,9 @@ class ChromiumBase(BasePage):
             timeout = self.timeouts.page_load
         end_time = perf_counter() + timeout
         while perf_counter() < end_time:
-            if self._ready_state == 'complete':
-                return True
-            elif self._load_mode == 'eager' and self._ready_state in ('interactive',
-                                                                      'complete') and not self._is_loading:
+            if (self._ready_state == 'complete'
+                    or (self._load_mode == 'eager'
+                        and self._ready_state in ('interactive', 'complete') and not self._is_loading)):
                 return True
 
             sleep(.01)
@@ -956,32 +916,3 @@ class Alert(object):
         self.handle_next = None
         self.next_text = None
         self.auto = auto
-
-
-def close_privacy_dialog(page, tid):
-    """关闭隐私声明弹窗
-    :param page: ChromiumBase对象
-    :param tid: tab id
-    :return: None
-    """
-    try:
-        sid = page._run_cdp('DOM.performSearch', query='//*[name()="privacy-sandbox-notice-dialog-app"]',
-                            includeUserAgentShadowDOM=True)['searchId']
-        r = page._run_cdp('DOM.getSearchResults', searchId=sid, fromIndex=0, toIndex=1)['nodeIds'][0]
-        end_time = perf_counter() + 3
-        while perf_counter() < end_time:
-            try:
-                r = page._run_cdp('DOM.describeNode', nodeId=r)['node']['shadowRoots'][0]['backendNodeId']
-                break
-            except KeyError:
-                pass
-            sleep(.05)
-        page._run_cdp('DOM.discardSearchResults', searchId=sid)
-        r = page._run_cdp('DOM.resolveNode', backendNodeId=r)['object']['objectId']
-        r = page._run_cdp('Runtime.callFunctionOn', objectId=r,
-                          functionDeclaration='function(){return this.getElementById("ackButton");}')['result'][
-            'objectId']
-        page._run_cdp('Runtime.callFunctionOn', objectId=r, functionDeclaration='function(){return this.click();}')
-
-    except:
-        pass

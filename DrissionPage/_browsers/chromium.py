@@ -39,16 +39,16 @@ class Chromium(object):
     def __new__(cls, addr_or_opts=None, session_options=None):
         opt = handle_options(addr_or_opts)
         with cls._lock:
-            is_headless, browser_id, is_exists, ws_only, driver = run_browser(opt)
+            is_headless, browser_id, command_lines, ws_only, driver = run_browser(opt)
             if browser_id in cls._BROWSERS:
                 return cls._BROWSERS[browser_id]
         o = object.__new__(cls)
         o._driver = driver
         o._chromium_options = opt
         o._is_headless = is_headless
-        o._is_exists = is_exists
         o._ws_only = ws_only
         o.id = browser_id
+        o._is_exists, o._command_lines = (False, command_lines) if command_lines else (True, '')
         cls._BROWSERS[browser_id] = o
         return o
 
@@ -76,7 +76,8 @@ class Chromium(object):
         self._disconnect_flag = False
         self._event_handlers = {
             'Target.targetDestroyed': self._onTargetDestroyed,
-            'Target.targetCreated': self._onTargetCreated
+            'Target.targetCreated': self._onTargetCreated,
+            'Target.detachedFromTarget': self._onDetachedFromTarget
         }
 
         if (not self._ws_only
@@ -118,7 +119,15 @@ class Chromium(object):
 
         self._run_cdp('Target.setDiscoverTargets', discover=True)
         self._dl_mgr = DownloadManager(self)
+        if not self._command_lines:
+            self._command_lines = get_command_line(self)
+        self._can_access_form = '--disable-site-isolation-trials' in self._command_lines
         self._session_options = session_options
+
+        if 'chrome://privacy-sandbox-dialog/notice' in str(self._run_cdp('Target.getTargets')):
+            tab = self.get_tab(url='chrome://privacy-sandbox-dialog/notice')
+            if tab:
+                close_privacy_dialog(tab)
 
     @property
     def user_data_path(self):
@@ -311,7 +320,7 @@ class Chromium(object):
             self._event_queue.task_done()
 
     def _get_session_id(self, target_id):
-        sid = self._tabs._tab_first_session.get(target_id, None)
+        sid = self._tabs._tab_first_session.pop(target_id, None)
         if not sid:
             sid = self._driver.attach(target_id)
             self._tabs.add(sid, target_id)
@@ -430,7 +439,7 @@ class Chromium(object):
     def _onTargetDestroyed(self, **kwargs):  # todo
         tab_id = kwargs['targetId']
         self._dl_mgr.clear_tab_info(tab_id)
-        for key in [k for k, i in self._tabs.frames.items() if i == tab_id]:
+        for key in [k for k, i in self._tabs.frame_ids.items() if i == tab_id]:
             self._tabs.remove_frame(key)
         for sid in self._tabs.get_session_ids(tab_id):
             self._driver.detach(sid)
@@ -438,6 +447,11 @@ class Chromium(object):
             if obj:
                 obj._stop()
         self._tabs.remove(target_id=tab_id)
+
+    def _onDetachedFromTarget(self, **kwargs):
+        o = self._tabs.get_object(kwargs['sessionId'], None)
+        if o and o._type == 'ChromiumFrame':
+            o._do_reload()
 
     def _on_disconnect(self):
         if not self._disconnect_flag:
@@ -524,7 +538,7 @@ def run_browser(chromium_options):
         s.close()
         return is_headless, browser_id, True, ws_only, driver
 
-    is_exists = connect_browser(chromium_options)
+    command_lines = connect_browser(chromium_options)
     try:
         s = Session()
         s.trust_env = False
@@ -547,7 +561,7 @@ def run_browser(chromium_options):
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
     browser_id = browser_id['targetInfos'][0]['browserContextId']
 
-    return is_headless, browser_id, is_exists, ws_only, driver
+    return is_headless, browser_id, command_lines, ws_only, driver
 
 
 def _new_tab_by_js(browser: Chromium, url, new_window):
@@ -569,7 +583,7 @@ class Tabs(object):
         self._objects = {}  # {session_id: ChromiumBase}
         self._openers = {}  # {target_id: target_id}
         self._frames = {}  # {frame_id: target_id} 记录某个frame在哪个tab中
-        self._tab_first_session = {}
+        self._tab_first_session = {}  # {target_id: session:id}
 
     @property
     def session_ids(self):
@@ -584,7 +598,7 @@ class Tabs(object):
         return self._objects.values()
 
     @property
-    def frames(self):
+    def frame_ids(self):
         return self._frames
 
     @property
@@ -609,16 +623,18 @@ class Tabs(object):
     def remove_frame(self, frame_id):
         self._frames.pop(frame_id, None)
 
+    def remove_session(self, session_id):
+        self._objects.pop(session_id, None)
+        self._sessions.pop(session_id, None)
+
     def remove(self, session_id=None, target_id=None):
         if session_id:
             self._targets.pop(self._sessions[session_id], None)
             self._openers.pop(self._sessions[session_id], None)
-            self._objects.pop(session_id, None)
-            self._sessions.pop(session_id, None)
+            self.remove_session(session_id)
         elif target_id:
             for session_id in self._targets.get(target_id, set()):
-                self._objects.pop(session_id, None)
-                self._sessions.pop(session_id, None)
+                self.remove_session(session_id)
             self._targets.pop(target_id, None)
             self._openers.pop(target_id, None)
             self._tab_first_session.pop(target_id, None)
@@ -626,17 +642,13 @@ class Tabs(object):
             raise ValueError('session_id或target_id必有其一。')
 
     def get_session_ids(self, target_id):
-        return self._targets.get(target_id, [])
+        return self._targets.get(target_id, set())
 
     def get_target_id(self, session_id):
         return self._sessions.get(session_id, None)
 
-    def get_object(self, session_id=None, target_id=None, default=None):
-        if session_id:
-            return self._objects.get(session_id, default)
-        elif target_id:
-            return self._objects.get(self._sessions.get(target_id, None), default)
-        return default
+    def get_object(self, session_id, default=None):
+        return self._objects.get(session_id, default)
 
     def clear(self):
         self._sessions.clear()
@@ -644,3 +656,38 @@ class Tabs(object):
         self._objects.clear()
         self._openers.clear()
         self._tab_first_session.clear()
+
+
+def get_command_line(browser: Chromium):
+    try:
+        t = browser.get_tab(browser._run_cdp('Target.createTarget', url='chrome://version/', hidden=True)['targetId']
+                            , tab_type=None)
+        lines = t.ele('#command_line').text
+        t.close()
+    except:
+        lines = ''
+    return lines
+
+
+def close_privacy_dialog(tab):
+    try:
+        sid = tab._run_cdp('DOM.performSearch', query='//*[name()="privacy-sandbox-notice-dialog-app"]',
+                           includeUserAgentShadowDOM=True)['searchId']
+        r = tab._run_cdp('DOM.getSearchResults', searchId=sid, fromIndex=0, toIndex=1)['nodeIds'][0]
+        end_time = perf_counter() + 3
+        while perf_counter() < end_time:
+            try:
+                r = tab._run_cdp('DOM.describeNode', nodeId=r)['node']['shadowRoots'][0]['backendNodeId']
+                break
+            except KeyError:
+                pass
+            sleep(.05)
+        tab._run_cdp('DOM.discardSearchResults', searchId=sid)
+        r = tab._run_cdp('DOM.resolveNode', backendNodeId=r)['object']['objectId']
+        r = tab._run_cdp('Runtime.callFunctionOn', objectId=r,
+                         functionDeclaration='function(){return this.getElementById("ackButton");}')['result'][
+            'objectId']
+        tab._run_cdp('Runtime.callFunctionOn', objectId=r, functionDeclaration='function(){return this.click();}')
+
+    except:
+        pass

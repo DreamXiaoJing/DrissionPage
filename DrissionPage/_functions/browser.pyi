@@ -5,15 +5,15 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
-from typing import Union
+from typing import Union, Optional
 
 from .._configs.chromium_options import ChromiumOptions
 
 
-def connect_browser(option: ChromiumOptions) -> bool:
+def connect_browser(option: ChromiumOptions) -> Optional[str]:
     """连接或启动浏览器
     :param option: ChromiumOptions对象
-    :return: 返回是否接管的浏览器
+    :return: 新创建的浏览器返回命令行参数，接管的浏览器返回None
     """
     ...
 

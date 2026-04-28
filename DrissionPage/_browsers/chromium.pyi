@@ -7,13 +7,14 @@
 """
 from queue import Queue
 from threading import Lock, Thread
-from typing import List, Optional, Set, Dict, Union, Tuple, Literal, Any, Callable
+from typing import List, Optional, Set, Dict, Union, Tuple, Literal, Any, Callable, Iterable
 
 from .._base.driver import BrowserDriver, Driver
 from .._configs.chromium_options import ChromiumOptions
 from .._configs.session_options import SessionOptions
 from .._functions.cookies import CookiesList
 from .._pages.chromium_base import Timeout, ChromiumBase
+from .._pages.chromium_frame import ChromiumFrame
 from .._pages.chromium_tab import ChromiumTab
 from .._units.downloader import DownloadManager
 from .._units.setter import BrowserSetter
@@ -49,6 +50,8 @@ class Chromium(object):
     _is_exists: bool = ...
     _is_headless: bool = ...
     _ws_only: bool = ...
+    _command_lines: str = ...
+    _can_access_form: bool = ...
     _disconnect_flag: bool = ...
     _none_ele_return_value: bool = ...
     _none_ele_value: Any = ...
@@ -162,7 +165,7 @@ class Chromium(object):
                 id_or_num: Union[str, int] = None,
                 title: str = None,
                 url: str = None,
-                tab_type: Union[str, list, tuple] = 'page',
+                tab_type: Union[str, list, tuple, None] = 'page',
                 as_id: bool = False) -> Union[ChromiumTab, str]:
         """获取一个标签页对象，id_or_num不为None时，后面几个参数无效
         :param id_or_num: 要获取的标签页id或序号，序号从1开始，可传入负数获取倒数第几个，不是视觉排列顺序，而是激活顺序
@@ -302,17 +305,11 @@ class Chromium(object):
         """
         ...
 
-    def _get_driver(self, tab_id: str, owner=None) -> Driver:
-        """新建并返回指定tab id的Driver
-        :param tab_id: 标签页id
-        :param owner: 使用该驱动的对象
-        :return: Driver对象
-        """
-        ...
-
     def _onTargetCreated(self, **kwargs): ...
 
     def _onTargetDestroyed(self, **kwargs): ...
+
+    def _onDetachedFromTarget(self, **kwargs): ...
 
     def _on_disconnect(self): ...
 
@@ -334,10 +331,10 @@ def handle_options(addr_or_opts: Union[str, ChromiumOptions, Driver]):
     ...
 
 
-def run_browser(chromium_options: ChromiumOptions) -> Tuple[bool, str, bool, bool, BrowserDriver]:
+def run_browser(chromium_options: ChromiumOptions) -> Tuple[bool, str, Optional[str], bool, BrowserDriver]:
     """连接浏览器
     :param chromium_options: ChromiumOptions对象
-    :return: 返回(是否无头, 浏览器id, 是否接管已存在, 是否只能用ws连接, 浏览器连接驱动)
+    :return: 返回(是否无头, 浏览器id, 命令行参数（接管的返回None）, 是否只能用ws连接, 浏览器连接驱动)
     """
     ...
 
@@ -350,51 +347,121 @@ class Tabs(object):
     _frames: Dict[str, str] = ...
     _tab_first_session: Dict[str, str] = ...
 
-    def __init__(self, ):
+    def __init__(self):
+        """保存tab id、session id、frame与tab关系"""
         ...
 
     @property
-    def session_ids(self):
+    def session_ids(self) -> Iterable[str]:
+        """返回所有保存的session id"""
         ...
 
     @property
-    def target_ids(self):
+    def target_ids(self) -> Iterable[str]:
+        """返回所有保存的target id"""
         ...
 
     @property
-    def objects(self):
+    def objects(self) -> Iterable[ChromiumBase]:
+        """返回所有保存的页面对象"""
         ...
 
     @property
-    def frames(self):
+    def frame_ids(self) -> Dict[str, str]:
+        """返回所有保存的iframe id"""
         ...
 
     @property
-    def openers(self):
+    def openers(self) -> Dict[str, str]:
+        """返回所有保存的被打开页面和父页面的target id"""
         ...
 
-    def add(self, session_id, target_id, opener=None, obj=None):
+    def add(self, session_id: str, target_id: str, opener: str = None, obj: ChromiumBase = None) -> None:
+        """添加一个target的记录
+        :param session_id: 这个target的session id
+        :param target_id: 这个target的target id
+        :param opener: 打开这个target的页面的target id
+        :param obj: 这个target的ChromiumBase对象
+        :return: None
+        """
         ...
 
-    def add_obj(self, member, session_id=None):
+    def add_obj(self, session_id: str, obj: ChromiumBase) -> None:
+        """登记一个session id对应的ChromiumBase对象
+        :param session_id: session id
+        :param obj: ChromiumBase对象
+        :return: None
+        """
         ...
 
-    def remove(self, session_id=None, target_id=None):
+    def remove(self, session_id: str = None, target_id: str = None) -> None:
+        """移除指定标签页及所有相关关系，传入session_id时移除一个，传入target_id时移除该target id下所有session id
+        :param session_id: session id
+        :param target_id: target id
+        :return: None
+        """
         ...
 
-    def add_frame(self, frame_id, target_id):...
-
-    def remove_frame(self, frame_id):...
-
-    def get_session_ids(self, target_id):
+    def add_frame(self, frame_id: str, target_id: str) -> None:
+        """记录一个iframe与target的关系
+        :param frame_id: frame id
+        :param target_id: 该frame所属target的id
+        :return: None
+        """
         ...
 
-    def get_target_id(self, session_id):
+    def remove_frame(self, frame_id: str) -> None:
+        """移除一个frame id与target id的关系
+        :param frame_id: frame id
+        :return: None
+        """
         ...
 
-    def get_object(self, session_id=None, target_id=None, default=None):
-        """"""
+    def remove_session(self, session_id: str) -> None:
+        """移除指定session id
+        :param session_id: session id
+        :return: None
+        """
         ...
 
-    def clear(self):
+    def get_session_ids(self, target_id: str) -> Set[str]:
+        """获取指定target下的所有session id
+        :param target_id: 指定target id
+        :return: session id组成的set
+        """
         ...
+
+    def get_target_id(self, session_id: str) -> Optional[str]:
+        """获取session_id对应的target id
+        :param session_id: 要查找的session id
+        :return: target id
+        """
+        ...
+
+    def get_object(self, session_id: str, default: Optional[ChromiumBase] = None) -> Union[ChromiumBase, ChromiumFrame]:
+        """获取session_id对应的ChromiumBase对象
+        :param session_id: 要查找的session id
+        :param default: 没有找到记录时默认返回的结果
+        :return: ChromiumBase对象
+        """
+        ...
+
+    def clear(self) -> None:
+        """清空所有记录"""
+        ...
+
+
+def get_command_line(browser: Chromium) -> str:
+    """获取浏览器命令行参数
+    :param browser: Chromium对象
+    :return: 命令行参数，获取失败时返回''
+    """
+    ...
+
+
+def close_privacy_dialog(tab: ChromiumBase) -> None:
+    """关闭隐私声明弹窗
+    :param tab: ChromiumBase对象
+    :return: None
+    """
+    ...

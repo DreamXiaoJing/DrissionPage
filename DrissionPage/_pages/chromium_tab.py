@@ -10,7 +10,6 @@ from time import sleep
 
 from .._configs.session_options import SessionOptions
 from .._functions.cookies import set_session_cookies, set_tab_cookies
-from .._functions.settings import Settings
 from .._functions.settings import Settings as _S
 from .._functions.web import save_page
 from .._pages.chromium_base import ChromiumBase
@@ -23,9 +22,9 @@ class ChromiumTab(ChromiumBase, SessionPage):
     _TABS = {}
 
     def __new__(cls, browser, tab_id):
-        if Settings.singleton_tab_obj and tab_id in cls._TABS:
+        if _S.singleton_tab_obj and tab_id in cls._TABS:
             r = cls._TABS[tab_id]
-            while not hasattr(r, '_frame_id'):
+            while not hasattr(r, '_inited'):
                 sleep(.05)
             return r
         r = object.__new__(cls)
@@ -33,12 +32,9 @@ class ChromiumTab(ChromiumBase, SessionPage):
         return r
 
     def __init__(self, browser, tab_id):
-        if Settings.singleton_tab_obj and hasattr(self, '_created'):
+        if _S.singleton_tab_obj and hasattr(self, '_created'):
             return
         self._created = True
-        while tab_id not in browser._tabs.target_ids:
-            sleep(.01)
-
         self._d_mode = True
         self._mode_obj = super()
         self._response = None
