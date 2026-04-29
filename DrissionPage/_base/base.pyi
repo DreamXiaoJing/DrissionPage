@@ -6,7 +6,9 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from abc import abstractmethod
-from typing import Union, Tuple, List, Any, Optional, Dict
+from queue import Queue
+from threading import Thread
+from typing import Union, Tuple, List, Any, Optional, Dict, Callable
 
 from DrissionGet import DrissionGet
 from requests import Session
@@ -444,5 +446,49 @@ class BasePage(BaseParser):
         :param raise_err: 找不到时是否抛出异常
         :param method: 调用的方法名
         :return: 元素对象或它们组成的列表
+        """
+        ...
+
+
+class Messenger(object):
+    _is_running: bool = ...
+    _event_queue: Queue = ...
+    _imm_events: set = ...
+    _event_handlers: Dict[str, Callable] = ...
+    _recv_th: Thread = ...
+
+    def __init__(self) -> None:
+        """与Driver通讯的方法"""
+        ...
+
+    def _start(self) -> None:
+        """启动接收Driver信息"""
+        ...
+
+    def _stop(self) -> None:
+        """停止接收Driver信息"""
+        ...
+
+    def _recv_event(self, msg: dict) -> None:
+        """接收从Driver发送过来的信息
+        :param msg: 接收到的信息
+        :return: None
+        """
+        ...
+
+    def _handle_event_loop(self) -> None:
+        """接收到动作时执行相应方法"""
+        ...
+
+    def _on_disconnect(self) -> None:
+        """在断开连接时触发"""
+        ...
+
+    def _set_callback(self, event: str, callback: Optional[Callable], immediate: bool = False) -> None:
+        """设置动作对应触发方法
+        :param event: 动作名称
+        :param callback: 触发的方法，为None时移除该动作的设置
+        :param immediate: 是否不加入队列立即触发
+        :return: None
         """
         ...

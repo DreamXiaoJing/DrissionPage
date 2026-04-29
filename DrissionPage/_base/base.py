@@ -8,7 +8,10 @@
 from abc import abstractmethod
 from copy import copy
 from pathlib import Path
+from queue import Queue, Empty
 from re import sub
+from threading import Thread
+from typing import Callable
 from urllib.parse import quote
 
 from DrissionGet import DrissionGet
@@ -361,3 +364,52 @@ class BasePage(BaseParser):
         r.method = method
         r.args = {'locator': locator, 'index': index, 'timeout': timeout}
         return r
+
+
+class Messenger(object):
+    def __init__(self):
+        self._imm_events = set()
+        self._event_queue = Queue()
+        self._is_running = False
+        self._recv_th = Thread(target=self._handle_event_loop)
+        self._recv_th.daemon = True
+        self._event_handlers = {}
+
+    def _start(self):
+        self._is_running = True
+        self._recv_th.start()
+
+    def _stop(self):
+        self._is_running = False
+
+    def _recv_event(self, msg):
+        if self._imm_events and msg.get('method', None) in self._imm_events:
+            func = self._event_handlers.get(msg['method'], None)
+            if func:
+                func(**msg['params'])
+            return
+        self._event_queue.put(msg)
+
+    def _handle_event_loop(self):
+        while self._is_running:
+            try:
+                event = self._event_queue.get(timeout=1)
+            except Empty:
+                continue
+            function = self._event_handlers.get(event['method'], None)
+            if function:
+                function(**event['params'])
+
+            self._event_queue.task_done()
+
+    def _on_disconnect(self):
+        pass
+
+    def _set_callback(self, event, callback, immediate=False):
+        if callback:
+            self._event_handlers[event] = callback
+            if immediate:
+                self._imm_events.add(event)
+        else:
+            self._event_handlers.pop(event, None)
+            self._imm_events.discard(event)

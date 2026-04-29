@@ -8,14 +8,13 @@
 from json import loads, JSONDecodeError
 from os.path import sep
 from pathlib import Path
-from queue import Queue, Empty
 from re import findall
 from threading import Thread
 from time import perf_counter, sleep
 
 from DrissionRecord.tools import make_valid_name
 
-from .._base.base import BasePage
+from .._base.base import BasePage, Messenger
 from .._elements.chromium_element import run_js, make_chromium_eles
 from .._elements.none_element import NoneElement
 from .._elements.session_element import make_session_ele
@@ -40,10 +39,11 @@ from ..errors import (ContextLostError, CDPError, PageDisconnectedError, Element
 __ERROR__ = 'error'
 
 
-class ChromiumBase(BasePage):
+class ChromiumBase(BasePage, Messenger):
     def __init__(self, browser, target_id=None):
         self._browser = browser
         BasePage.__init__(self)
+        Messenger.__init__(self)
         self._session_id = browser._get_session_id(target_id)
         self._is_loading = None
         self._root_id = None  # object id
@@ -81,12 +81,7 @@ class ChromiumBase(BasePage):
             'Page.frameDetached': self._onFrameDetached,
         }
         self._imm_events = {'Page.javascriptDialogOpening'}
-        self._event_queue = Queue()
-        self._is_running = True
-        self._recv_th = Thread(target=self._handle_event_loop)
-        self._recv_th.daemon = True
-        self._recv_th.start()
-
+        self._start()
         self._d_set_runtime_settings()
         self.browser._add_obj(self._session_id, self._target_id, self)
         self._connect_browser(target_id)
@@ -218,38 +213,6 @@ class ChromiumBase(BasePage):
             sleep(.02)
         if self._ready_state in ('interactive', 'complete') and self._is_loading:
             self.stop_loading()
-
-    def _set_callback(self, event, callback, immediate=False):
-        if callback:
-            self._event_handlers[event] = callback
-            if immediate:
-                self._imm_events.add(event)
-        else:
-            self._event_handlers.pop(event, None)
-            self._imm_events.discard(event)
-
-    def _recv_event(self, msg):
-        if self._imm_events and msg.get('method', None) in self._imm_events:
-            func = self._event_handlers.get(msg['method'], None)
-            if func:
-                func(**msg['params'])
-            return
-        self._event_queue.put(msg)
-
-    def _handle_event_loop(self):
-        while self._is_running:
-            try:
-                event = self._event_queue.get(timeout=1)
-            except Empty:
-                continue
-            function = self._event_handlers.get(event['method'], None)
-            if function:
-                function(**event['params'])
-
-            self._event_queue.task_done()
-
-    def _stop(self):
-        self._is_running = False
 
     # ----------挂件----------
     @property

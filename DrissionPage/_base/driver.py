@@ -19,13 +19,12 @@ from .._functions.settings import Settings as _S
 from ..errors import BrowserConnectError
 
 adapters.DEFAULT_RETRIES = 5
-debug = False
-# debug = True
+# debug = False
+debug = True
 
 
 class Driver(object):
-    def __init__(self, _id, address, owner=None):
-        self.id = _id
+    def __init__(self, address, owner=None):
         self.address = address
         self.owner = owner
         self.alert_flag = set()  # 标记alert出现，跳过一条请求后复原
@@ -156,7 +155,7 @@ class Driver(object):
         if debug:
             print('driver stop')
         if not self.is_running:
-            return False
+            return
 
         self.is_running = False
         if self._ws:
@@ -166,30 +165,28 @@ class Driver(object):
         self.method_results.clear()
         self._session_owner.clear()
         self.alert_flag.clear()
-
-        if hasattr(self.owner, '_on_disconnect'):
-            self.owner._on_disconnect()
+        self.owner._on_disconnect()
 
 
 class BrowserDriver(Driver):
     BROWSERS = {}
 
-    def __new__(cls, _id, address, owner):
+    def __new__(cls, address, owner):
         if address in cls.BROWSERS:
             return cls.BROWSERS[address]
         return object.__new__(cls)
 
-    def __init__(self, _id, address, owner):
+    def __init__(self, address, owner):
         if hasattr(self, '_created'):
             return
         self._created = True
         BrowserDriver.BROWSERS[address] = self
-        super().__init__(_id, address, owner)
+        super().__init__(address, owner)
         if owner:
             self.add_session_owner(None, owner)
 
     def __repr__(self):
-        return f'<BrowserDriver {self.id}>'
+        return f'<BrowserDriver {self.owner.id}>'
 
     @staticmethod
     def get(url):

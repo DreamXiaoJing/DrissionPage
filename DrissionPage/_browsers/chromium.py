@@ -6,15 +6,15 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
-from queue import Empty, Queue
 from re import match
 from shutil import rmtree
-from threading import Lock, Thread
+from threading import Lock
 from time import sleep, perf_counter
 
 from requests import Session
 from websocket import WebSocketBadStatusException
 
+from .._base.base import Messenger
 from .._base.driver import BrowserDriver
 from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
@@ -32,7 +32,7 @@ from ..errors import BrowserConnectError, CDPError, PageDisconnectedError, Incor
 __ERROR__ = 'error'
 
 
-class Chromium(object):
+class Chromium(Messenger):
     _BROWSERS = {}
     _lock = Lock()
 
@@ -57,6 +57,7 @@ class Chromium(object):
             return
         self._created = True
 
+        super().__init__()
         self._type = 'Chromium'
         self._newest_tab_id = None
 
@@ -90,18 +91,13 @@ class Chromium(object):
             s.keep_alive = False
             ws = s.get(f'http://{self.address}/json/version', headers={'Connection': 'close'})
             self.id = ws.json()['webSocketDebuggerUrl'].split('/')[-1]
-            self._driver = BrowserDriver(self.id, self._ws_address, self)
+            self._driver = BrowserDriver(self._ws_address, self)
             ws.close()
             s.close()
             self._is_exists = False
 
         self._tabs = Tabs()
-        self._imm_events = set()
-        self._event_queue = Queue()
-        self._is_running = True
-        self._recv_th = Thread(target=self._handle_event_loop)
-        self._recv_th.daemon = True
-        self._recv_th.start()
+        self._start()
         self._driver.add_session_owner(None, self)
         self._driver.owner = self
 
@@ -119,9 +115,9 @@ class Chromium(object):
 
         self._run_cdp('Target.setDiscoverTargets', discover=True)
         self._dl_mgr = DownloadManager(self)
-        if not self._command_lines:
-            self._command_lines = get_command_line(self)
-        self._can_access_form = '--disable-site-isolation-trials' in self._command_lines
+        # if not self._command_lines:
+        #     self._command_lines = get_command_line(self)
+        # self._can_access_form = '--disable-site-isolation-trials' in self._command_lines
         self._session_options = session_options
 
         if 'chrome://privacy-sandbox-dialog/notice' in str(self._run_cdp('Target.getTargets')):
@@ -243,7 +239,7 @@ class Chromium(object):
         self._disconnect_flag = True
         self._driver.stop()
         BrowserDriver.BROWSERS.pop(self.id)
-        self._driver = BrowserDriver(self.id, self._ws_address, self)
+        self._driver = BrowserDriver(self._ws_address, self)
         self._run_cdp('Target.setDiscoverTargets', discover=True)
         self._disconnect_flag = False
 
@@ -299,26 +295,6 @@ class Chromium(object):
             path = Path(self._chromium_options.user_data_path)
             rmtree(path, True)
 
-    def _recv_event(self, msg):
-        if self._imm_events and msg.get('method', None) in self._imm_events:
-            func = self._event_handlers.get(msg['method'], None)
-            if func:
-                func(**msg['params'])
-            return
-        self._event_queue.put(msg)
-
-    def _handle_event_loop(self):
-        while self._is_running:
-            try:
-                event = self._event_queue.get(timeout=1)
-            except Empty:
-                continue
-            function = self._event_handlers.get(event['method'], None)
-            if function:
-                function(**event['params'])
-
-            self._event_queue.task_done()
-
     def _get_session_id(self, target_id):
         sid = self._tabs._tab_first_session.pop(target_id, None)
         if not sid:
@@ -329,10 +305,6 @@ class Chromium(object):
     def _add_obj(self, session_id, target_id, obj):
         self._tabs.add(session_id, target_id=target_id, obj=obj)
         self._driver.add_session_owner(session_id, obj)
-
-    def _stop(self):
-        self._driver.stop()
-        self._is_running = False
 
     def _new_tab(self, url=None, new_window=False, background=False, new_context=False):
         tab = None
@@ -470,14 +442,9 @@ class Chromium(object):
                     sleep(.03)
         self._stop()
 
-    def _set_callback(self, event, callback, immediate=False):
-        if callback:
-            self._event_handlers[event] = callback
-            if immediate:
-                self._imm_events.add(event)
-        else:
-            self._event_handlers.pop(event, None)
-            self._imm_events.discard(event)
+    def _stop(self):
+        super()._stop()
+        self._driver.stop()
 
 
 def handle_options(addr_or_opts):
@@ -510,7 +477,7 @@ def run_browser(chromium_options):
     ws_only = False
     if chromium_options.ws_address:
         try:
-            driver = BrowserDriver('', chromium_options.ws_address, None)
+            driver = BrowserDriver(chromium_options.ws_address, None)
         except EnvironmentError:
             raise
         except Exception as e:
@@ -555,7 +522,7 @@ def run_browser(chromium_options):
         raise BrowserConnectError(_S._lang.BROWSER_NOT_FOR_CONTROL)
     except:
         raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
-    driver = BrowserDriver('', f'ws://{chromium_options.address}/devtools/browser/{browser_id}', None)
+    driver = BrowserDriver(f'ws://{chromium_options.address}/devtools/browser/{browser_id}', None)
     browser_id = driver.run('Target.getTargets')
     if 'error' in browser_id:
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
@@ -658,7 +625,7 @@ class Tabs(object):
         self._tab_first_session.clear()
 
 
-def get_command_line(browser: Chromium):
+def get_command_line(browser):
     try:
         t = browser.get_tab(browser._run_cdp('Target.createTarget', url='chrome://version/', hidden=True)['targetId']
                             , tab_type=None)

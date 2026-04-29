@@ -6,18 +6,16 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
-from queue import Queue
-from threading import Thread
-from typing import Union, Tuple, Any, Optional, Literal, Set
+from typing import Union, Tuple, Any, Optional, Literal
 
 from requests import Session
 
 from .chromium_page import ChromiumPage
 from .chromium_tab import ChromiumTab
 from .web_page import WebPage
-from .._base.base import BasePage
-from .._browsers.chromium import Chromium
+from .._base.base import BasePage, Messenger
 from .._base.driver import Driver
+from .._browsers.chromium import Chromium
 from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList
@@ -36,7 +34,7 @@ from .._units.waiter import BaseWaiter
 PIC_TYPE = Literal['jpg', 'jpeg', 'png', 'webp', True]
 
 
-class ChromiumBase(BasePage):
+class ChromiumBase(BasePage, Messenger):
     """标签页、Frame、Page基类"""
     _tab: Union[ChromiumTab, ChromiumFrame, ChromiumPage, WebPage] = ...
     _browser: Chromium = ...
@@ -71,12 +69,6 @@ class ChromiumBase(BasePage):
     _console: Optional[Console] = ...
     _disconnect_flag: bool = ...
     _type: str = ...
-
-    _event_handlers: dict = ...
-    _imm_events: Set = ...
-    _event_queue: Queue = ...
-    _is_running: bool = ...
-    _recv_th: Thread = ...
 
     def __init__(self,
                  browser: Chromium,
@@ -153,21 +145,6 @@ class ChromiumBase(BasePage):
 
     def _wait_to_stop(self):
         """eager策略超时时使页面停止加载"""
-        ...
-
-    def _set_callback(self, event, callback, immediate=False) -> None:
-        """
-        :param event:
-        :param callback:
-        :param immediate:
-        :return: None
-        """
-        ...
-
-    def _recv_event(self, msg):
-        ...
-
-    def _handle_event_loop(self):
         ...
 
     def _stop(self):

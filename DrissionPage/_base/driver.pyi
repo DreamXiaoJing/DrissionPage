@@ -6,13 +6,13 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from threading import Thread
-from typing import Callable, Dict, Optional, Set, Union
+from typing import Callable, Dict, Optional, Set
 
 from requests import Response
 from websocket import WebSocket
 
+from .base import Messenger
 from .._browsers.chromium import Chromium
-from .._pages.chromium_base import ChromiumBase
 
 
 class Driver(object):
@@ -21,16 +21,14 @@ class Driver(object):
     _recv_th: Thread = ...
     _handle_immediate_event_th: Optional[Thread] = ...
     _session_owner: dict = ...
-    id: str
     address: str
-    owner = ...
+    owner: Messenger = ...
     alert_flag: Set = ...
     is_running: bool = ...
     method_results: dict = ...
 
-    def __init__(self, _id: str, address: str, owner=None):
+    def __init__(self, address: str, owner: Messenger = None):
         """
-        :param _id: 标签页id
         :param address: 浏览器连接地址
         :param owner: 创建这个驱动的对象
         """
@@ -72,7 +70,7 @@ class Driver(object):
 
     def attach(self, target_id: Optional[str]) -> str: ...
 
-    def add_session_owner(self, session_id: Optional[str], obj: Union[Chromium, ChromiumBase]) -> None: ...
+    def add_session_owner(self, session_id: Optional[str], obj: Messenger) -> None: ...
 
     def detach(self, session_id: str) -> None: ...
 
@@ -93,17 +91,15 @@ class BrowserDriver(Driver):
     BROWSERS: Dict[str, Driver] = ...
     owner: Chromium = ...
 
-    def __new__(cls, _id: str, address: str, owner: Chromium):
+    def __new__(cls, address: str, owner: Optional[Messenger]):
         """
-        :param _id: 浏览器id
         :param address: 浏览器连接地址
         :param owner: 浏览器对象
         """
         ...
 
-    def __init__(self, _id: str, address: str, owner: Optional[Chromium]):
+    def __init__(self, address: str, owner: Optional[Messenger]):
         """
-        :param _id: 浏览器id
         :param address: 浏览器连接地址
         :param owner: 浏览器对象
         """
