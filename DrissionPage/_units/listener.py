@@ -9,23 +9,23 @@ from base64 import b64decode
 from json import JSONDecodeError, loads
 from queue import Queue
 from re import search
+from threading import Thread
 from time import perf_counter, sleep
 
 from requests.structures import CaseInsensitiveDict
 
-# from .._base.driver import Driver
+from .._base.base import Messenger
 from .._functions.settings import Settings as _S
 from ..errors import WaitTimeoutError
 
 
-class Listener(object):
-    """监听器基类"""
-
+class Listener(Messenger):
     def __init__(self, owner):
+        super().__init__()
         self._owner = owner
-        self._address = owner.browser._ws_address
         self._target_id = owner._target_id
-        self._driver = None
+        self._driver = owner._driver
+        self._browser = owner._browser
         self._running_requests = 0
         self._running_targets = 0
 
@@ -92,11 +92,15 @@ class Listener(object):
         if self.listening:
             return
 
-        self._driver = Driver(self._target_id, self._address)
-        self._driver.session_id = self._driver.run('Target.attachToTarget', targetId=self._target_id, flatten=True)['sessionId']
-        self._driver.run('Network.enable')
-
-        self._set_callback()
+        self._init_callback()
+        if self._is_running:
+            self.resume()
+        else:
+            self._session_id = self._browser._get_session_id(self._target_id)
+            self._driver.add_session_owner(self._session_id, self)
+            self._recv_th = Thread(target=self._handle_event_loop)
+            self._start()
+            self._run_cdp('Network.enable')
         self.listening = True
 
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
@@ -161,17 +165,13 @@ class Listener(object):
 
     def stop(self):
         if self.listening:
-            self.pause()
-            self.clear()
-        self._driver.stop()
-        self._driver = None
+            self.pause(clear=True)
+        self._stop()
 
     def pause(self, clear=True):
         if self.listening:
-            self._driver.set_callback('Network.requestWillBeSent', None)
-            self._driver.set_callback('Network.responseReceived', None)
-            self._driver.set_callback('Network.loadingFinished', None)
-            self._driver.set_callback('Network.loadingFailed', None)
+            self._event_handlers = {'Network.requestWillBeSentExtraInfo': self._requestWillBeSentExtraInfo,
+                                    'Network.responseReceivedExtraInfo': self._responseReceivedExtraInfo}
             self.listening = False
         if clear:
             self.clear()
@@ -179,7 +179,7 @@ class Listener(object):
     def resume(self):
         if self.listening:
             return
-        self._set_callback()
+        self._init_callback()
         self.listening = True
 
     def clear(self):
@@ -207,26 +207,20 @@ class Listener(object):
         else:
             return False
 
-    def _to_target(self, target_id, address, owner):
+    def _to_target(self, target_id, owner):
         self._target_id = target_id
-        self._address = address
         self._owner = owner
-        if self._driver:
-            self._driver.stop()
         if self.listening:
-            self._driver = Driver(self._target_id, self._address)
-            self._driver.session_id = self._driver.run('Target.attachToTarget',
-                                                       targetId=target_id, flatten=True)['sessionId']
-            self._driver.run('Network.enable')
-            self._set_callback()
+            self.stop()
+            self.start()
 
-    def _set_callback(self):
-        self._driver.set_callback('Network.requestWillBeSent', self._requestWillBeSent)
-        self._driver.set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
-        self._driver.set_callback('Network.responseReceived', self._response_received)
-        self._driver.set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
-        self._driver.set_callback('Network.loadingFinished', self._loading_finished)
-        self._driver.set_callback('Network.loadingFailed', self._loading_failed)
+    def _init_callback(self):
+        self._event_handlers = {'Network.requestWillBeSent': self._requestWillBeSent,
+                                'Network.requestWillBeSentExtraInfo': self._requestWillBeSentExtraInfo,
+                                'Network.responseReceived': self._response_received,
+                                'Network.responseReceivedExtraInfo': self._responseReceivedExtraInfo,
+                                'Network.loadingFinished': self._loading_finished,
+                                'Network.loadingFailed': self._loading_failed}
 
     def _requestWillBeSent(self, **kwargs):
         self._running_requests += 1

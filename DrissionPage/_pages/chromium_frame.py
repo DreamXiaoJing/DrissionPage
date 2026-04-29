@@ -122,7 +122,7 @@ class ChromiumFrame(ChromiumBase):
             self._is_diff_domain = False
             self.doc_ele = ChromiumElement(self._target_page, backend_id=node['contentDocument']['backendNodeId'])
             if self._listener:
-                self._listener._to_target(self._target_page.tab_id, self._browser._ws_address, self)
+                self._listener._to_target(self._target_page.tab_id, self)
             super().__init__(self._browser, self._target_page.tab_id)
             self._frame_id = node['frameId']
             self._browser._tabs.add_frame(self._frame_id, self._target_page.tab_id)
@@ -130,7 +130,7 @@ class ChromiumFrame(ChromiumBase):
         else:
             self._is_diff_domain = True
             if self._listener:
-                self._listener._to_target(node['frameId'], self._browser.address, self)
+                self._listener._to_target(node['frameId'], self)
             end_time = perf_counter() + self.timeouts.page_load
             super().__init__(self._browser, node['frameId'])
             self._browser._tabs.add_frame(self._frame_id, self._target_id)
@@ -165,7 +165,7 @@ class ChromiumFrame(ChromiumBase):
 
             r = self._run_cdp('Page.getFrameTree', _ignore=PageDisconnectedError)
             for i in findall(r"'id': '(.*?)'", str(r)):
-                self.browser._frames[i] = self.tab_id
+                self.browser._tabs.add_frame(i, self.tab_id)
                 return True
 
         except:

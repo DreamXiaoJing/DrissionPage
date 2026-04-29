@@ -50,7 +50,7 @@ class OptionsManager(object):
             self.set_item('chromium_options', 'arguments', "['--no-default-browser-check', '--disable-suggestions-ui', "
                                                            "'--no-first-run', '--disable-infobars', "
                                                            "'--disable-popup-blocking', '--hide-crash-restore-bubble', "
-                                                           "'--disable-site-isolation-trials',"
+                                                           "'--disable-site-isolation-trials', '--test-type'"
                                                            "'--disable-features=PrivacySandboxSettings4']")
             self.set_item('chromium_options', 'extensions', '[]')
             self.set_item('chromium_options', 'prefs', "{'profile.default_content_settings.popups': 0, "

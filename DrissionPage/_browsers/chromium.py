@@ -20,7 +20,7 @@ from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
 from .._functions.settings import Settings as _S
-from .._functions.tools import PortFinder, raise_error
+from .._functions.tools import PortFinder
 from .._pages.chromium_base import Timeout
 from .._pages.chromium_tab import ChromiumTab
 from .._units.downloader import DownloadManager
@@ -60,7 +60,7 @@ class Chromium(Messenger):
         super().__init__()
         self._type = 'Chromium'
         self._newest_tab_id = None
-
+        self._browser = self
         self._set = None
         self._wait = None
         self._states = None
@@ -75,11 +75,9 @@ class Chromium(Messenger):
         self.address = self._chromium_options.address
         self._ws_address = self._driver.address
         self._disconnect_flag = False
-        self._event_handlers = {
-            'Target.targetDestroyed': self._onTargetDestroyed,
-            'Target.targetCreated': self._onTargetCreated,
-            'Target.detachedFromTarget': self._onDetachedFromTarget
-        }
+        self._event_handlers = {'Target.targetDestroyed': self._onTargetDestroyed,
+                                'Target.targetCreated': self._onTargetCreated,
+                                'Target.detachedFromTarget': self._onDetachedFromTarget}
 
         if (not self._ws_only
                 and (not self._chromium_options._ua_set and self._is_headless != self._chromium_options.is_headless)
@@ -296,6 +294,8 @@ class Chromium(Messenger):
             rmtree(path, True)
 
     def _get_session_id(self, target_id):
+        if not target_id:
+            return None
         sid = self._tabs._tab_first_session.pop(target_id, None)
         if not sid:
             sid = self._driver.attach(target_id)
@@ -389,10 +389,6 @@ class Chromium(Messenger):
             return [tab[_id] for tab in tabs]
         with self._lock:
             return [ChromiumTab(self, tab[_id]) for tab in tabs]
-
-    def _run_cdp(self, cmd, _ignore=None, _timeout=None, **cmd_args):
-        r = self._driver.run(cmd, _timeout=_timeout, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, self, _ignore)
 
     def _onTargetCreated(self, **kwargs):
         if (kwargs['targetInfo']['type'] in ('page', 'webview')

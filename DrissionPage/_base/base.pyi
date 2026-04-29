@@ -14,6 +14,8 @@ from DrissionGet import DrissionGet
 from requests import Session
 from requests.structures import CaseInsensitiveDict
 
+from .driver import Driver
+from .._browsers.chromium import Chromium
 from .._configs.session_options import SessionOptions
 from .._elements.chromium_element import ChromiumElement
 from .._elements.none_element import NoneElement
@@ -451,6 +453,10 @@ class BasePage(BaseParser):
 
 
 class Messenger(object):
+    _driver: Optional[Driver] = ...
+    _browser: Optional[Chromium] = ...
+    _target_id: Optional[str] = ...
+    _session_id: Optional[str] = ...
     _is_running: bool = ...
     _event_queue: Queue = ...
     _imm_events: set = ...
@@ -467,6 +473,14 @@ class Messenger(object):
 
     def _stop(self) -> None:
         """停止接收Driver信息"""
+        ...
+
+    def _run_cdp(self, cmd: str, **cmd_args) -> dict:
+        """执行Chrome DevTools Protocol语句
+        :param cmd: 协议项目
+        :param cmd_args: 参数
+        :return: 执行的结果
+        """
         ...
 
     def _recv_event(self, msg: dict) -> None:

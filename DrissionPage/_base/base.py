@@ -11,7 +11,6 @@ from pathlib import Path
 from queue import Queue, Empty
 from re import sub
 from threading import Thread
-from typing import Callable
 from urllib.parse import quote
 
 from DrissionGet import DrissionGet
@@ -22,6 +21,7 @@ from .._elements.none_element import NoneElement
 from .._functions.elements import get_frame, get_eles
 from .._functions.locator import get_loc
 from .._functions.settings import Settings as _S
+from .._functions.tools import raise_error
 from .._functions.web import format_html
 from ..errors import ElementNotFoundError, LocatorError
 
@@ -368,6 +368,8 @@ class BasePage(BaseParser):
 
 class Messenger(object):
     def __init__(self):
+        self._target_id = None
+        self._session_id = None
         self._imm_events = set()
         self._event_queue = Queue()
         self._is_running = False
@@ -377,10 +379,18 @@ class Messenger(object):
 
     def _start(self):
         self._is_running = True
+        if not self._session_id:
+            self._session_id = self._browser._get_session_id(self._target_id)
         self._recv_th.start()
 
     def _stop(self):
         self._is_running = False
+        self._driver.detach(self._session_id)
+        self._session_id = None
+
+    def _run_cdp(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
+        r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, **cmd_args)
+        return r if 'error' not in r else raise_error(r, self._browser, ignore=_ignore, user=_user)
 
     def _recv_event(self, msg):
         if self._imm_events and msg.get('method', None) in self._imm_events:

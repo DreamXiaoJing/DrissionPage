@@ -22,7 +22,6 @@ from .._functions.cookies import CookiesList
 from .._functions.elements import SessionElementsList, get_frame, ChromiumElementsList
 from .._functions.locator import get_loc
 from .._functions.settings import Settings as _S
-from .._functions.tools import raise_error
 from .._functions.web import location_in_viewport
 from .._units.actions import Actions
 from .._units.console import Console
@@ -41,9 +40,9 @@ __ERROR__ = 'error'
 
 class ChromiumBase(BasePage, Messenger):
     def __init__(self, browser, target_id=None):
-        self._browser = browser
         BasePage.__init__(self)
         Messenger.__init__(self)
+        self._browser = browser
         self._session_id = browser._get_session_id(target_id)
         self._is_loading = None
         self._root_id = None  # object id
@@ -360,10 +359,6 @@ class ChromiumBase(BasePage, Messenger):
 
     def run_cdp_loaded(self, cmd, **cmd_args):
         return self._run_cdp_loaded(cmd, _user=True, **cmd_args)
-
-    def _run_cdp(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
-        r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, **cmd_args)
-        return r if __ERROR__ not in r else raise_error(r, self.browser, ignore=_ignore, user=_user)
 
     def _run_cdp_loaded(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
         self.wait.doc_loaded()

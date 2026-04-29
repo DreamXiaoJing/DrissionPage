@@ -10,6 +10,7 @@ from typing import Union, List, Iterable, Optional, Literal, Any
 
 from requests.structures import CaseInsensitiveDict
 
+from .._base.base import Messenger
 from .._base.driver import Driver
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_frame import ChromiumFrame
@@ -18,9 +19,8 @@ __RES_TYPE__ = Literal['Document', 'Stylesheet', 'Image', 'Media', 'Font', 'Scri
 'Prefetch', 'EventSource', 'WebSocket', 'Manifest', 'SignedExchange', 'Ping', 'CSPViolationReport', 'Preflight', 'Other']
 
 
-class Listener(object):
+class Listener(Messenger):
     _owner: ChromiumBase = ...
-    _address: str = ...
     _target_id: str = ...
     _targets: Union[str, dict, True, None] = ...
     _method: Union[set, True] = ...
@@ -132,16 +132,15 @@ class Listener(object):
         """
         ...
 
-    def _to_target(self, target_id: str, address: str, owner: ChromiumBase) -> None:
+    def _to_target(self, target_id: str, owner: ChromiumBase) -> None:
         """切换监听的页面对象
         :param target_id: 新页面对象_target_id
-        :param address: 新页面对象address
         :param owner: 新页面对象
         :return: None
         """
         ...
 
-    def _set_callback(self) -> None: ...
+    def _init_callback(self) -> None: ...
 
     def _requestWillBeSent(self, **kwargs) -> None: ...
 
@@ -186,7 +185,7 @@ class DataPacket(object):
     _requestExtraInfo: Optional[dict] = ...
     _responseExtraInfo: Optional[dict] = ...
 
-    def __init__(self, tab_id: str, target: [str, bool]):
+    def __init__(self, tab_id: str, target: Union[str, bool]):
         """
         :param tab_id: 产生这个数据包的tab的id
         :param target: 监听目标

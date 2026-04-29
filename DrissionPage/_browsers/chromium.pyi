@@ -281,14 +281,6 @@ class Chromium(Messenger):
         """
         ...
 
-    def _run_cdp(self, cmd, **cmd_args) -> dict:
-        """执行Chrome DevTools Protocol语句
-        :param cmd: 协议项目
-        :param cmd_args: 参数
-        :return: 执行的结果
-        """
-        ...
-
     def _onTargetCreated(self, **kwargs): ...
 
     def _onTargetDestroyed(self, **kwargs): ...
