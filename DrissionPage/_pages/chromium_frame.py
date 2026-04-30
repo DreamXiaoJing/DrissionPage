@@ -99,7 +99,7 @@ class ChromiumFrame(ChromiumBase):
         self._set_callback('Page.frameDetached', self._onFrameDetached, immediate=True)
 
     def _do_reload(self):
-        self._is_running = True
+        self._messenger_running = True
         self._is_loading = True
         self._reloading = True
         self._doc_got = False
@@ -178,7 +178,7 @@ class ChromiumFrame(ChromiumBase):
 
     def _onFrameNavigated(self, **kwargs):
         if kwargs['frame']['id'] == self._target_id and not self._is_diff_domain:
-            self._stop()
+            self._stop_messenger()
             return
         super()._onFrameNavigated(**kwargs)
 
@@ -192,7 +192,7 @@ class ChromiumFrame(ChromiumBase):
             if kwargs['reason'] == 'remove':  # iframe被删除
                 self.browser._tabs.remove_frame(kwargs['frameId'])
                 ChromiumFrame._Frames.pop(kwargs['frameId'], None)
-                self._stop()
+                self._stop_messenger()
             elif kwargs['reason'] == 'swap':  # 同域变异域
                 self._reload()
 

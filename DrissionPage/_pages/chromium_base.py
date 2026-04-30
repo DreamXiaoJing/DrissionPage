@@ -80,7 +80,7 @@ class ChromiumBase(BasePage, Messenger):
             'Page.frameDetached': self._onFrameDetached,
         }
         self._imm_events = {'Page.javascriptDialogOpening'}
-        self._start()
+        self._start_messenger()
         self._d_set_runtime_settings()
         self.browser._add_obj(self._session_id, self._target_id, self)
         self._connect_browser(target_id)
@@ -642,7 +642,7 @@ class ChromiumBase(BasePage, Messenger):
             self._run_cdp_loaded('Network.clearBrowserCookies')
 
     def disconnect(self):
-        self._stop()
+        self._stop_messenger()
         self._browser._tabs.remove_session(session_id=self._session_id)
 
     def handle_alert(self, accept=True, send=None, timeout=None, next_one=False):

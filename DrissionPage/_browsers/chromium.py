@@ -95,7 +95,7 @@ class Chromium(Messenger):
             self._is_exists = False
 
         self._tabs = Tabs()
-        self._start()
+        self._start_messenger()
         self._driver.add_session_owner(None, self)
         self._driver.owner = self
 
@@ -256,10 +256,10 @@ class Chromium(Messenger):
             self._run_cdp('Browser.close')
         except PageDisconnectedError:
             pass
-        self._stop()
+        self._stop_messenger()
 
         for tab in self._tabs.objects:
-            tab._stop()
+            tab._stop_messenger()
         if not self.address.startswith('127.0.0.1'):
             return
 
@@ -413,7 +413,7 @@ class Chromium(Messenger):
             self._driver.detach(sid)
             obj = self._tabs.get_object(session_id=sid)
             if obj:
-                obj._stop()
+                obj._stop_messenger()
         self._tabs.remove(target_id=tab_id)
 
     def _onDetachedFromTarget(self, **kwargs):
@@ -436,10 +436,10 @@ class Chromium(Messenger):
                     except (PermissionError, FileNotFoundError, OSError):
                         pass
                     sleep(.03)
-        self._stop()
+        self._stop_messenger()
 
     def _stop(self):
-        super()._stop()
+        super()._stop_messenger()
         self._driver.stop()
 
 

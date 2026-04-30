@@ -9,23 +9,18 @@ from base64 import b64decode
 from json import JSONDecodeError, loads
 from queue import Queue
 from re import search
-from threading import Thread
 from time import perf_counter, sleep
 
 from requests.structures import CaseInsensitiveDict
 
-from .._base.base import Messenger
 from .._functions.settings import Settings as _S
 from ..errors import WaitTimeoutError
 
 
-class Listener(Messenger):
+class Listener(object):
     def __init__(self, owner):
-        super().__init__()
         self._owner = owner
-        self._target_id = owner._target_id
         self._driver = owner._driver
-        self._browser = owner._browser
         self._running_requests = 0
         self._running_targets = 0
 
@@ -40,6 +35,7 @@ class Listener(Messenger):
         self._is_regex = False
         self._method = {'GET', 'POST'}
         self._res_type = True
+        self._init_callback()
 
     @property
     def targets(self):
@@ -92,15 +88,7 @@ class Listener(Messenger):
         if self.listening:
             return
 
-        self._init_callback()
-        if self._is_running:
-            self.resume()
-        else:
-            self._session_id = self._browser._get_session_id(self._target_id)
-            self._driver.add_session_owner(self._session_id, self)
-            self._recv_th = Thread(target=self._handle_event_loop)
-            self._start()
-            self._run_cdp('Network.enable')
+        self._owner._run_cdp('Network.enable')
         self.listening = True
 
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
@@ -166,12 +154,16 @@ class Listener(Messenger):
     def stop(self):
         if self.listening:
             self.pause(clear=True)
-        self._stop()
+        self._owner._run_cdp('Network.disable')
 
     def pause(self, clear=True):
         if self.listening:
-            self._event_handlers = {'Network.requestWillBeSentExtraInfo': self._requestWillBeSentExtraInfo,
-                                    'Network.responseReceivedExtraInfo': self._responseReceivedExtraInfo}
+            self._owner._set_callback('Network.requestWillBeSent', None)
+            self._owner._set_callback('Network.responseReceived', None)
+            self._owner._set_callback('Network.loadingFinished', None)
+            self._owner._set_callback('Network.loadingFailed', None)
+            self._owner._set_callback('Network.requestWillBeSentExtraInfo', None)
+            self._owner._set_callback('Network.responseReceivedExtraInfo', None)
             self.listening = False
         if clear:
             self.clear()
@@ -215,12 +207,12 @@ class Listener(Messenger):
             self.start()
 
     def _init_callback(self):
-        self._event_handlers = {'Network.requestWillBeSent': self._requestWillBeSent,
-                                'Network.requestWillBeSentExtraInfo': self._requestWillBeSentExtraInfo,
-                                'Network.responseReceived': self._response_received,
-                                'Network.responseReceivedExtraInfo': self._responseReceivedExtraInfo,
-                                'Network.loadingFinished': self._loading_finished,
-                                'Network.loadingFailed': self._loading_failed}
+        self._owner._set_callback('Network.requestWillBeSent', self._requestWillBeSent)
+        self._owner._set_callback('Network.responseReceived', self._response_received)
+        self._owner._set_callback('Network.loadingFinished', self._loading_finished)
+        self._owner._set_callback('Network.loadingFailed', self._loading_failed)
+        self._owner._set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
+        self._owner._set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
 
     def _requestWillBeSent(self, **kwargs):
         self._running_requests += 1
@@ -233,8 +225,8 @@ class Listener(Messenger):
                 p = self._request_ids.setdefault(rid, DataPacket(self._owner.tab_id, True))
                 p._raw_request = kwargs
                 if kwargs['request'].get('hasPostData', None) and not kwargs['request'].get('postData', None):
-                    p._raw_post_data = self._driver.run('Network.getRequestPostData',
-                                                        requestId=rid).get('postData', None)
+                    p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData',
+                                                            requestId=rid).get('postData', None)
 
         else:
             rid = kwargs['requestId']
@@ -279,7 +271,7 @@ class Listener(Messenger):
         rid = kwargs['requestId']
         packet = self._request_ids.get(rid)
         if packet:
-            r = self._driver.run('Network.getResponseBody', requestId=rid)
+            r = self._owner._run_cdp('Network.getResponseBody', requestId=rid)
             if 'body' in r:
                 packet._raw_body = r['body']
                 packet._base64_body = r['base64Encoded']
@@ -289,7 +281,7 @@ class Listener(Messenger):
 
             if (packet._raw_request['request'].get('hasPostData', None)
                     and not packet._raw_request['request'].get('postData', None)):
-                r = self._driver.run('Network.getRequestPostData', requestId=rid, _timeout=1)
+                r = self._owner._run_cdp('Network.getRequestPostData', requestId=rid, _timeout=1)
                 packet._raw_post_data = r.get('postData', None)
 
         r = self._extra_info_ids.get(kwargs['requestId'], None)

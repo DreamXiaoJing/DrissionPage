@@ -372,19 +372,19 @@ class Messenger(object):
         self._session_id = None
         self._imm_events = set()
         self._event_queue = Queue()
-        self._is_running = False
+        self._messenger_running = False
         self._recv_th = Thread(target=self._handle_event_loop)
         self._recv_th.daemon = True
         self._event_handlers = {}
 
-    def _start(self):
-        self._is_running = True
+    def _start_messenger(self):
+        self._messenger_running = True
         if not self._session_id:
             self._session_id = self._browser._get_session_id(self._target_id)
         self._recv_th.start()
 
-    def _stop(self):
-        self._is_running = False
+    def _stop_messenger(self):
+        self._messenger_running = False
         self._driver.detach(self._session_id)
         self._session_id = None
 
@@ -401,7 +401,7 @@ class Messenger(object):
         self._event_queue.put(msg)
 
     def _handle_event_loop(self):
-        while self._is_running:
+        while self._messenger_running:
             try:
                 event = self._event_queue.get(timeout=1)
             except Empty:
