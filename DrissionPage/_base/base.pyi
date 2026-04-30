@@ -22,9 +22,6 @@ from .._elements.none_element import NoneElement
 from .._elements.session_element import SessionElement
 from .._functions.elements import SessionElementsList
 from .._pages.chromium_frame import ChromiumFrame
-from .._pages.chromium_page import ChromiumPage
-from .._pages.session_page import SessionPage
-from .._pages.web_page import WebPage
 
 
 class BaseParser(object):
@@ -375,7 +372,6 @@ class BasePage(BaseParser):
     _downloader: Optional[DrissionGet] = ...
     _none_ele_return_value: bool = ...
     _none_ele_value: Any = ...
-    _page: Union[ChromiumPage, SessionPage, WebPage] = ...
     _session: Optional[Session] = ...
     _headers: Optional[CaseInsensitiveDict] = ...
     _session_options: Optional[SessionOptions] = ...
@@ -475,9 +471,13 @@ class Messenger(object):
         """停止接收Driver信息"""
         ...
 
-    def _run_cdp(self, cmd: str, **cmd_args) -> dict:
+    def _run_cdp(self, cmd: str, _ignore: Union[True, None, Exception] = None,
+                 _user: bool = False, _timeout: float = None, **cmd_args) -> dict:
         """执行Chrome DevTools Protocol语句
         :param cmd: 协议项目
+        :param _ignore: 忽略的报错，为True忽略所有
+        :param _user: 是否用户调用
+        :param _timeout: 超时时间
         :param cmd_args: 参数
         :return: 执行的结果
         """

@@ -20,7 +20,6 @@ from ..errors import WaitTimeoutError
 class Listener(object):
     def __init__(self, owner):
         self._owner = owner
-        self._driver = owner._driver
         self._running_requests = 0
         self._running_targets = 0
 
@@ -94,42 +93,39 @@ class Listener(object):
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self.listening:
             raise RuntimeError(_S._lang.join(_S._lang.NOT_LISTENING))
+        success = False
         if not timeout:
-            while self._driver.is_running and self.listening and self._caught.qsize() < count:
-                sleep(.03)
-            fail = False
+            while self._owner._messenger_running and self.listening and self._caught.qsize() < count:
+                sleep(.02)
+            success = self._owner._messenger_running
 
         else:
             end = perf_counter() + timeout
-            while self._driver.is_running and self.listening:
-                if perf_counter() > end:
-                    fail = True
-                    break
+            while self._owner._messenger_running and self.listening and perf_counter() < end:
                 if self._caught.qsize() >= count:
-                    fail = False
+                    success = True
                     break
-                sleep(.03)
+                sleep(.02)
 
-        if fail:
-            if fit_count or not self._caught.qsize():
-                if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-                    raise WaitTimeoutError(_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.DATA_PACKET, timeout))
-                else:
-                    return False
+        if success:
+            if count == 1:
+                return self._caught.get_nowait()
+            return [self._caught.get_nowait() for _ in range(count)]
+
+        if fit_count or not self._caught.qsize():
+            if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
+                raise WaitTimeoutError(_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.DATA_PACKET, timeout))
             else:
-                return [self._caught.get_nowait() for _ in range(self._caught.qsize())]
-
-        if count == 1:
-            return self._caught.get_nowait()
-
-        return [self._caught.get_nowait() for _ in range(count)]
+                return False
+        else:
+            return [self._caught.get_nowait() for _ in range(self._caught.qsize())]
 
     def steps(self, count=None, timeout=None, gap=1):
         if not self.listening:
             raise RuntimeError(_S._lang.join(_S._lang.NOT_LISTENING))
         caught = 0
         if timeout is None:
-            while self._driver.is_running and self.listening:
+            while self._owner._messenger_running and self.listening:
                 if self._caught.qsize() >= gap:
                     yield self._caught.get_nowait() if gap == 1 else [self._caught.get_nowait() for _ in range(gap)]
                     if count:
@@ -140,7 +136,7 @@ class Listener(object):
 
         else:
             end = perf_counter() + timeout
-            while self._driver.is_running and self.listening and perf_counter() < end:
+            while self._owner._messenger_running and self.listening and perf_counter() < end:
                 if self._caught.qsize() >= gap:
                     yield self._caught.get_nowait() if gap == 1 else [self._caught.get_nowait() for _ in range(gap)]
                     end = perf_counter() + timeout
@@ -271,8 +267,8 @@ class Listener(object):
         rid = kwargs['requestId']
         packet = self._request_ids.get(rid)
         if packet:
-            r = self._owner._run_cdp('Network.getResponseBody', requestId=rid)
-            if 'body' in r:
+            r = self._owner._run_cdp('Network.getResponseBody', requestId=rid, _ignore=True)
+            if r and 'body' in r:
                 packet._raw_body = r['body']
                 packet._base64_body = r['base64Encoded']
             else:

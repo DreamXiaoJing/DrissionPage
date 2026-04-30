@@ -328,9 +328,10 @@ class ChromiumOptions(object):
         """
         ...
 
-    def set_browser_path(self, path: Union[str, Path]) -> ChromiumOptions:
+    def set_browser_path(self, path: Union[str, Path] = None, edge: bool = False) -> ChromiumOptions:
         """设置浏览器可执行文件路径
         :param path: 浏览器路径
+        :param edge: 是否使用edge浏览器，path为None时才生效
         :return: 当前对象
         """
         ...

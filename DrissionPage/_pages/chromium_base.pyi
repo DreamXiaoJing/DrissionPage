@@ -10,9 +10,6 @@ from typing import Union, Tuple, Any, Optional, Literal
 
 from requests import Session
 
-from .chromium_page import ChromiumPage
-from .chromium_tab import ChromiumTab
-from .web_page import WebPage
 from .._base.base import BasePage, Messenger
 from .._base.driver import Driver
 from .._browsers.chromium import Chromium
@@ -36,7 +33,6 @@ PIC_TYPE = Literal['jpg', 'jpeg', 'png', 'webp', True]
 
 class ChromiumBase(BasePage, Messenger):
     """标签页、Frame、Page基类"""
-    _tab: Union[ChromiumTab, ChromiumFrame, ChromiumPage, WebPage] = ...
     _browser: Chromium = ...
     _driver: Optional[Driver] = ...
     _target_id: str = ...

@@ -7,7 +7,6 @@
 """
 from typing import Union, Tuple, Any, Literal
 
-from .._base.driver import Driver
 from .._elements.chromium_element import ChromiumElement
 from .._pages.chromium_base import ChromiumBase
 
@@ -44,9 +43,7 @@ KEYS = Literal['NULL', 'CANCEL', 'HELP', 'BACKSPACE', 'meta',
 
 class Actions:
     """用于实现动作链的类"""
-
     owner: ChromiumBase = ...
-    _dr: Driver = ...
     modifier: int = ...
     curr_x: float = ...
     curr_y: float = ...
@@ -234,14 +231,17 @@ class Actions:
         ...
 
     def drag_in(self, ele_or_loc: Union[str, ChromiumElement], files: Union[str, list, tuple] = None,
-                text: str = None, title: str = None, baseURL: str = None) -> Actions:
+                text: str = None, title: str = None, baseURL: str = None,
+                offset_x: float = None, offset_y: float = None) -> Actions:
         """触发从浏览器外拖入文件、文本等事件
         :param ele_or_loc: 接收拖动动作的元素
         :param files: 要拖入文件路径，可多个，不为None时下面参数无效
         :param text: 要拖入的文本，files参数为None时才生效
         :param title: 如果text是超链接，可在此设置title，与baseURL互斥
         :param baseURL: 如果text是html，可在此设置baseUrl，与title互斥
-        :return:
+        :param offset_x: 相对元素左上角的x轴偏移量
+        :param offset_y: 相对元素左上角的y轴偏移量，offset_x和offset_y都为None时拖拽到元素中点
+        :return: 动作链对象本身
         """
         ...
 
@@ -254,7 +254,7 @@ class Actions:
         ...
 
 
-def location_to_client(page: ChromiumBase, lx: int, ly: int) -> tuple:
+def location_to_client(page: ChromiumBase, lx: float, ly: float) -> tuple:
     """绝对坐标转换为视口坐标
     :param page: 页面对象
     :param lx: 绝对坐标x

@@ -18,8 +18,7 @@ from .._units.waiter import ChromiumPageWaiter
 class ChromiumPage(ChromiumBase):
     _PAGES = {}
 
-    def __new__(cls, addr_or_opts=None, tab_id=None, timeout=None):
-        # 即将废弃timeout
+    def __new__(cls, addr_or_opts=None, tab_id=None):
         browser = Chromium(addr_or_opts=addr_or_opts)
         if browser.id in cls._PAGES:
             r = cls._PAGES[browser.id]
@@ -32,16 +31,16 @@ class ChromiumPage(ChromiumBase):
         cls._PAGES[browser.id] = r
         return r
 
-    def __init__(self, addr_or_opts=None, tab_id=None, timeout=None):
-        # 即将废弃timeout
+    def __init__(self, addr_or_opts=None, tab_id=None):
         if hasattr(self, '_created'):
             return
         self._created = True
 
         self.tab = self
+        if not tab_id:
+            tab_id = self.browser._get_tab(as_id=True)
         super().__init__(self.browser, tab_id)
         self._type = 'ChromiumPage'
-        self.set.timeouts(base=timeout)  # 即将废弃
         self._tab = self
         self._browser._dl_mgr._page_id = self.tab_id
 

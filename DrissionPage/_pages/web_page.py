@@ -16,12 +16,10 @@ from .._units.setter import WebPageSetter
 
 
 class WebPage(SessionPage, ChromiumPage, BasePage):
-    def __new__(cls, mode='d', timeout=None, chromium_options=None, session_or_options=None):
-        # 即将废弃timeout
+    def __new__(cls, mode='d', chromium_options=None, session_or_options=None):
         return super().__new__(cls, chromium_options)
 
-    def __init__(self, mode='d', timeout=None, chromium_options=None, session_or_options=None):
-        # 即将废弃timeout
+    def __init__(self, mode='d', chromium_options=None, session_or_options=None):
         if hasattr(self, '_created'):
             return
 
@@ -35,8 +33,8 @@ class WebPage(SessionPage, ChromiumPage, BasePage):
         super().__init__(session_or_options=session_or_options)
         if not chromium_options:
             chromium_options = ChromiumOptions(read_file=chromium_options)
-            chromium_options.set_timeouts(base=self._timeout).set_paths(download_path=self.download_path)
-        super(SessionPage, self).__init__(addr_or_opts=chromium_options, timeout=timeout)  # 即将废弃timeout
+            chromium_options.set_timeouts(base=self._timeout).set_download_path(self.download_path)
+        super(SessionPage, self).__init__(addr_or_opts=chromium_options)
         self._type = 'WebPage'
         self.change_mode(mode, go=False, copy_cookies=False)
 

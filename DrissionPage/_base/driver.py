@@ -19,8 +19,8 @@ from .._functions.settings import Settings as _S
 from ..errors import BrowserConnectError
 
 adapters.DEFAULT_RETRIES = 5
-# debug = False
-debug = True
+debug = False
+# debug = True
 
 
 class Driver(object):

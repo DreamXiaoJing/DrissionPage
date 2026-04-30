@@ -349,8 +349,11 @@ class ChromiumOptions(object):
         self._auto_port = False
         return self
 
-    def set_browser_path(self, path):
-        self._browser_path = str(path)
+    def set_browser_path(self, path=None, edge=False):
+        if path:
+            self._browser_path = str(path)
+        else:
+            self._browser_path = 'msedge' if edge else 'chrome'
         return self
 
     def set_download_path(self, path):

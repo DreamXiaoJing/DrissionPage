@@ -8,7 +8,7 @@
 from os import popen
 from pathlib import Path
 from threading import Lock
-from typing import Union, Tuple
+from typing import Union, Tuple, Callable
 
 from .._browsers.chromium import Chromium
 from .._pages.chromium_base import ChromiumBase
@@ -81,7 +81,7 @@ def get_hwnds_from_pid(pid: Union[str, int], title: str) -> list:
     ...
 
 
-def wait_until(function: callable, kwargs: dict = None, timeout: float = 10):
+def wait_until(function: Callable, kwargs: dict = None, timeout: float = 10):
     """等待传入的方法返回值不为假
     :param function: 要执行的方法
     :param kwargs: 方法参数
@@ -99,7 +99,8 @@ def configs_to_here(save_name: Union[Path, str] = None) -> None:
     ...
 
 
-def raise_error(result: dict, browser: Chromium, ignore=None, user: bool = False) -> None:
+def raise_error(result: dict, browser: Chromium,
+                ignore: Union[True, None, Exception] = None, user: bool = False) -> None:
     """抛出error对应报错
     :param result: 包含error的dict
     :param browser: 浏览器对象
