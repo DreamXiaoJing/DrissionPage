@@ -175,7 +175,7 @@ class Chromium(Messenger):
                  title: str = None,
                  url: str = None,
                  tab_type: Union[str, list, tuple] = 'page',
-                 as_id: bool = False) -> List[ChromiumTab, str]:
+                 as_id: bool = False) -> List[Union[ChromiumTab, str]]:
         """查找符合条件的tab，返回它们组成的列表，title和url是与关系
         :param title: 要匹配title的文本
         :param url: 要匹配url的文本
@@ -271,7 +271,7 @@ class Chromium(Messenger):
                   title: str = None,
                   url: str = None,
                   tab_type: Union[str, list, tuple] = 'page',
-                  as_id: bool = False) -> List[ChromiumTab, str]:
+                  as_id: bool = False) -> List[Union[ChromiumTab, str]]:
         """查找符合条件的tab，返回它们组成的列表，title和url是与关系
         :param title: 要匹配title的文本
         :param url: 要匹配url的文本

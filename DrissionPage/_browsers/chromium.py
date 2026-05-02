@@ -168,16 +168,19 @@ class Chromium(Messenger):
     @property
     def tabs_count(self):
         j = self._run_cdp('Target.getTargets')['targetInfos']  # 不要改用get，避免卡死
-        return len([i for i in j if i['type'] in ('page', 'webview') and not i['url'].startswith('devtools://')])
+        return len([i for i in j if i['type'] in ('page', 'webview') and
+                    not i['url'].startswith(('devtools://', 'chrome://newtab-footer'))])
 
     @property
     def tab_ids(self):
         if self._ws_only:
             return [i['targetId'] for i in self._run_cdp('Target.getTargets')['targetInfos']
-                    if i['type'] in ('page', 'webview') and not i['url'].startswith('devtools://')]
+                    if i['type'] in ('page', 'webview') and not i['url'].startswith(('devtools://',
+                                                                                     'chrome://newtab-footer'))]
         else:
             return [i['id'] for i in self._driver.get(f'http://{self.address}/json').json()
-                    if i['type'] in ('page', 'webview') and not i['url'].startswith('devtools://')]
+                    if i['type'] in ('page', 'webview') and not i['url'].startswith(('devtools://',
+                                                                                     'chrome://newtab-footer'))]
 
     @property
     def latest_tab(self):

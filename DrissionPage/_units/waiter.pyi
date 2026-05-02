@@ -531,7 +531,7 @@ class ElementWaiter(OriginWaiter):
 
     def stop_moving(self,
                     timeout: float = None,
-                    gap: float = .1,
+                    gap: float = .05,
                     raise_err: bool = None) -> Union[ChromiumElement, False]:
         """等待当前元素停止运动
         :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性

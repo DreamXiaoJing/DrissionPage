@@ -14,13 +14,13 @@ from .._functions.web import location_in_viewport
 
 
 class Actions:
-
     def __init__(self, owner):
         self.owner = owner
         self.modifier = 0  # 修饰符，Alt=1, Ctrl=2, Meta/Command=4, Shift=8
         self.curr_x = 0  # 视口坐标
         self.curr_y = 0
         self._holding = 'left'
+        self._mouse_trail = False
 
     def move_to(self, ele_or_loc, offset_x=None, offset_y=None, duration=.5):
         is_loc = False
@@ -159,8 +159,11 @@ class Actions:
 
     def key_down(self, key):
         key = getattr(Keys, key.upper(), key)
-        if key in ('\ue009', '\ue008', '\ue00a', '\ue03d'):  # 如果上修饰符，添加到变量
+        if key in ('\ue009', '\ue008', '\ue00a', '\ue03d'):  # 如果是修饰符，添加到变量
             self.modifier |= modifierBit.get(key, 0)
+            data = make_input_data(self.modifier, key, False)
+            if data:
+                self.owner._run_cdp('Input.dispatchKeyEvent', **data)
             return self
 
         data = make_input_data(self.modifier, key, False)
@@ -171,8 +174,11 @@ class Actions:
 
     def key_up(self, key):
         key = getattr(Keys, key.upper(), key)
-        if key in ('\ue009', '\ue008', '\ue00a', '\ue03d'):  # 如果上修饰符，添加到变量
+        if key in ('\ue009', '\ue008', '\ue00a', '\ue03d'):  # 如果是修饰符，添加到变量
             self.modifier ^= modifierBit.get(key, 0)
+            data = make_input_data(self.modifier, key, True)
+            if data:
+                self.owner._run_cdp('Input.dispatchKeyEvent', **data)
             return self
 
         data = make_input_data(self.modifier, key, True)
@@ -250,6 +256,130 @@ class Actions:
 
     def wait(self, second, scope=None):
         self.owner.wait(second=second, scope=scope)
+        return self
+
+    def show_trail(self, on_off=True):
+        if not self._mouse_trail:
+            js = '''
+             // 鼠标轨迹跟踪器 - 使用IIFE避免全局变量污染
+            (function () {
+              // 状态变量
+              let enabled = false;
+              let isDragging = false;
+
+              // 配置参数
+              const config = {
+                size: 8,                           // 轨迹点大小
+                color: 'rgba(255, 0, 0, 0.5)',    // 轨迹点颜色
+                duration: 1000,                    // 轨迹点存在时间
+                clickScale: 6,                     // 点击时放大倍数
+                clickDuration: 500                 // 点击效果持续时间
+              };
+
+              const styleId = 'mouse-trail-style';
+
+              // 添加CSS样式
+              function addStyle() {
+                if (document.getElementById(styleId)) return;
+                const style = document.createElement('style');
+                style.id = styleId;
+                style.textContent = `
+                  .mouse-trail-dot {
+                    position: absolute;
+                    width: ${config.size}px;
+                    height: ${config.size}px;
+                    background-color: ${config.color};
+                    border-radius: 50%;
+                    pointer-events: none;
+                    z-index: 9999;
+                    transition: transform 0.3s ease, opacity 0.3s ease;
+                    opacity: 1;
+                  }
+                `;
+                document.head.appendChild(style);
+              }
+
+              // 创建轨迹点
+              function createDot(x, y, scale = 1) {
+                const dot = document.createElement('div');
+                dot.className = 'mouse-trail-dot';
+                dot.style.left = `${x}px`;
+                dot.style.top = `${y}px`;
+                dot.style.transform = `translate(-50%, -50%) scale(${scale})`;
+                document.body.appendChild(dot);
+
+                // 淡出动画
+                setTimeout(() => {
+                  dot.style.opacity = '0';
+                }, config.duration - 300);
+
+                // 移除元素
+                setTimeout(() => {
+                  dot.remove();
+                }, config.duration);
+
+                return dot;
+              }
+
+              // 鼠标移动事件 - 创建普通轨迹点
+              function onMove(e) {
+                createDot(e.pageX, e.pageY);
+              }
+
+              // 鼠标按下事件 - 标记拖拽开始
+              function onMouseDown(e) {
+                isDragging = true;
+                createDot(e.pageX, e.pageY, 1.5); // 拖拽开始点稍大
+              }
+
+              // 鼠标释放事件 - 标记拖拽结束
+              function onMouseUp(e) {
+                if (isDragging) {
+                  createDot(e.pageX, e.pageY, 1.5); // 拖拽结束点稍大
+                  isDragging = false;
+                }
+              }
+
+              // 鼠标点击事件 - 创建放大轨迹点
+              function onClick(e) {
+                const dot = createDot(e.pageX, e.pageY, config.clickScale);
+                // 点击后缩放动画
+                setTimeout(() => {
+                  dot.style.transform = `translate(-50%, -50%) scale(1)`;
+                }, config.clickDuration);
+              }
+
+              // 全局API
+              window.MouseTrail = {
+                // 启用功能
+                enable() {
+                  if (enabled) return;
+                  enabled = true;
+                  addStyle();
+                  document.addEventListener('mousemove', onMove);
+                  document.addEventListener('click', onClick);
+                  document.addEventListener('mousedown', onMouseDown);
+                  document.addEventListener('mouseup', onMouseUp);
+                },
+
+                // 禁用功能
+                disable() {
+                  if (!enabled) return;
+                  enabled = false;
+                  document.removeEventListener('mousemove', onMove);
+                  document.removeEventListener('click', onClick);
+                  document.removeEventListener('mousedown', onMouseDown);
+                  document.removeEventListener('mouseup', onMouseUp);
+                  const style = document.getElementById(styleId);
+                  if (style) style.remove();
+                }
+              };
+            })();
+            '''
+            self.owner.run_js(js)
+            self._mouse_trail = True
+        js = f'MouseTrail.enable(); ' if on_off else f'MouseTrail.disable();'
+        self.owner.run_js(js)
         return self
 
 

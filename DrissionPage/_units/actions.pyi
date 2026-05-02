@@ -48,6 +48,7 @@ class Actions:
     curr_x: float = ...
     curr_y: float = ...
     _holding: str = ...
+    _mouse_trail: bool = ...
 
     def __init__(self, owner: ChromiumBase):
         """
@@ -249,7 +250,14 @@ class Actions:
         """等待若干秒，如传入两个参数，等待时间为这两个数间的一个随机数
         :param second: 秒数
         :param scope: 随机数范围
-        :return: None
+        :return: 动作链对象本身
+        """
+        ...
+
+    def show_trail(self, on_off: bool = True) -> Actions:
+        """设置是否显示移动轨迹
+        :param on_off: 开或关
+        :return: 动作链对象本身
         """
         ...
 

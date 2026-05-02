@@ -12,6 +12,13 @@ from ..errors import AlertExistsError
 modifierBit = {'\ue00a': 1, '\ue009': 2, '\ue03d': 4, '\ue008': 8}
 sys = system().lower()
 
+_mac_meta_commands = {'a': ['selectAll'],
+                      'c': ['copy'],
+                      'x': ['cut'],
+                      'v': ['paste'],
+                      'z': ['undo'],
+                      'y': ['redo']}
+
 
 class Keys:
     """特殊按键"""
@@ -378,11 +385,12 @@ def make_input_data(modifiers, key, key_up=False):
     if len(result.get('key', '')) == 1:  # type: ignore
         result['text'] = data['key']
 
-    sys_text = 'windowsVirtualKeyCode' if sys == 'windows' else 'nativeVirtualKeyCode'
     if shift and data.get('shiftKeyCode'):
-        result[sys_text] = data['shiftKeyCode']
+        result['windowsVirtualKeyCode'] = data['shiftKeyCode']
+        result['nativeVirtualKeyCode'] = data['shiftKeyCode']
     elif 'keyCode' in data:
-        result[sys_text] = data['keyCode']
+        result['windowsVirtualKeyCode'] = data['keyCode']
+        result['nativeVirtualKeyCode'] = data['keyCode']
 
     if 'code' in data:
         result['code'] = data['code']
@@ -403,6 +411,12 @@ def make_input_data(modifiers, key, key_up=False):
 
     if modifiers & ~8:
         result['text'] = ''
+
+    if sys in ('macos', 'darwin') and (modifiers & 4) and not key_up:
+        key_lower = data.get('key', '').lower()
+        cmds = _mac_meta_commands.get(key_lower)
+        if cmds:
+            result['commands'] = cmds
 
     result['type'] = 'keyUp' if key_up else ('keyDown' if result.get('text') else 'rawKeyDown')
     return result

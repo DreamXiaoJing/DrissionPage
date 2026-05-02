@@ -6,6 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
+from random import randint
 from time import perf_counter, sleep
 
 from .waiter import wait_mission
@@ -19,10 +20,10 @@ class Clicker(object):
     def __init__(self, ele):
         self._ele = ele
 
-    def __call__(self, by_js=False, timeout=1.5, wait_stop=True):
+    def __call__(self, by_js=False, timeout=1.5, wait_stop=False):
         return self.left(by_js, timeout, wait_stop)
 
-    def left(self, by_js=False, timeout=1.5, wait_stop=True):
+    def left(self, by_js=False, timeout=1.5, wait_stop=False):
         if self._ele.tag == 'option':
             if not self._ele.states.is_selected:
                 self._ele.parent('t:select').select.by_option(self._ele)
@@ -72,13 +73,18 @@ class Clicker(object):
                 by_js = True
 
             elif can_click and (by_js is False or not self._ele.states.is_covered):
-                x = rect[1][0] - (rect[1][0] - rect[0][0]) / 2
-                y = rect[0][0] + 3
+                x_start = int(rect[0][0])
+                x_end = int(rect[1][0])
+                y_start = int(rect[0][1])
+                y_end = int(rect[2][1])
                 try:
-                    r = self._ele.owner._run_cdp('DOM.getNodeForLocation', x=int(x), y=int(y),
-                                                 includeUserAgentShadowDOM=True, ignorePointerEventsNone=True)
-                    if r['backendNodeId'] != self._ele._backend_id:
-                        vx, vy = self._ele.rect.viewport_midpoint
+                    for _ in range(20):
+                        vx = randint(x_start, x_end)
+                        vy = randint(y_start, y_end)
+                        if (self._ele.owner._run_cdp('DOM.getNodeForLocation', x=vx, y=vy, ignorePointerEventsNone=True,
+                                                     includeUserAgentShadowDOM=True)['backendNodeId']
+                                == self._ele._backend_id):
+                            break
                     else:
                         vx, vy = self._ele.rect.viewport_click_point
 

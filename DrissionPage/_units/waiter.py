@@ -347,7 +347,7 @@ class ElementWaiter(OriginWaiter):
                                              err_text=_S._lang.WAITING_FAILED_.format(_S._lang.ELE_HAS_RECT,
                                                                                       timeout)) else False
 
-    def stop_moving(self, timeout=None, gap=.1, raise_err=None):
+    def stop_moving(self, timeout=None, gap=.05, raise_err=None):
         if timeout is None:
             timeout = self._timeout
         if timeout <= 0:
