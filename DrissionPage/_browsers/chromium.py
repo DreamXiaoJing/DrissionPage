@@ -15,7 +15,7 @@ from requests import Session
 from websocket import WebSocketBadStatusException
 
 from .._base.base import Messenger
-from .._base.driver import BrowserDriver
+from .._base.driver import Driver
 from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
@@ -89,7 +89,7 @@ class Chromium(Messenger):
             s.keep_alive = False
             ws = s.get(f'http://{self.address}/json/version', headers={'Connection': 'close'})
             self.id = ws.json()['webSocketDebuggerUrl'].split('/')[-1]
-            self._driver = BrowserDriver(self._ws_address, self)
+            self._driver = Driver(self._ws_address, self)
             ws.close()
             s.close()
             self._is_exists = False
@@ -225,7 +225,7 @@ class Chromium(Messenger):
         if isinstance(tab, str):
             tab = self.get_tab(tab)
         tab._run_cdp('Target.closeTarget', targetId=tab.tab_id)
-        while tab.driver.is_running and tab.tab_id in self._tabs.target_ids:
+        while tab.tab_id in self._tabs.target_ids:
             sleep(.01)
 
     def activate_tab(self, id_ind_tab):
@@ -239,8 +239,7 @@ class Chromium(Messenger):
     def reconnect(self):
         self._disconnect_flag = True
         self._driver.stop()
-        BrowserDriver.BROWSERS.pop(self.id)
-        self._driver = BrowserDriver(self._ws_address, self)
+        self._driver = Driver(self._ws_address, self)
         self._run_cdp('Target.setDiscoverTargets', discover=True)
         self._disconnect_flag = False
 
@@ -407,7 +406,7 @@ class Chromium(Messenger):
             except WebSocketBadStatusException:
                 pass
 
-    def _onTargetDestroyed(self, **kwargs):  # todo
+    def _onTargetDestroyed(self, **kwargs):
         tab_id = kwargs['targetId']
         self._dl_mgr.clear_tab_info(tab_id)
         for key in [k for k, i in self._tabs.frame_ids.items() if i == tab_id]:
@@ -442,7 +441,7 @@ class Chromium(Messenger):
         self._stop_messenger()
 
     def _stop(self):
-        super()._stop_messenger()
+        self._stop_messenger()
         self._driver.stop()
 
 
@@ -476,7 +475,7 @@ def run_browser(chromium_options):
     ws_only = False
     if chromium_options.ws_address:
         try:
-            driver = BrowserDriver(chromium_options.ws_address, None)
+            driver = Driver(chromium_options.ws_address, None)
         except EnvironmentError:
             raise
         except Exception as e:
@@ -521,7 +520,7 @@ def run_browser(chromium_options):
         raise BrowserConnectError(_S._lang.BROWSER_NOT_FOR_CONTROL)
     except:
         raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
-    driver = BrowserDriver(f'ws://{chromium_options.address}/devtools/browser/{browser_id}', None)
+    driver = Driver(f'ws://{chromium_options.address}/devtools/browser/{browser_id}', None)
     browser_id = driver.run('Target.getTargets')
     if 'error' in browser_id:
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))

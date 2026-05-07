@@ -8,8 +8,8 @@
 from ._browsers.chromium import Chromium
 from ._configs.chromium_options import ChromiumOptions
 from ._configs.session_options import SessionOptions
+from ._pages.chromium_page import ChromiumPage
 from ._pages.session_page import SessionPage
 from .version import __version__
 
-
-__all__ = ['Chromium', 'ChromiumOptions', 'SessionOptions', 'SessionPage', '__version__']
+__all__ = ['Chromium', 'ChromiumOptions', 'SessionOptions', 'SessionPage', '__version__', 'ChromiumPage']

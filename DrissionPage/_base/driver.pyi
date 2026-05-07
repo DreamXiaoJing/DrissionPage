@@ -12,7 +12,6 @@ from requests import Response
 from websocket import WebSocket
 
 from .base import Messenger
-from .._browsers.chromium import Chromium
 
 
 class Driver(object):
@@ -20,7 +19,7 @@ class Driver(object):
     _ws: Optional[WebSocket] = ...
     _recv_th: Thread = ...
     _handle_immediate_event_th: Optional[Thread] = ...
-    _session_owner: dict = ...
+    _session_owner: Dict[str, Messenger] = ...
     address: str
     owner: Messenger = ...
     alert_flag: Set = ...
@@ -86,25 +85,6 @@ class Driver(object):
 
     def _stop(self) -> None:
         """中断连接"""
-        ...
-
-
-class BrowserDriver(Driver):
-    BROWSERS: Dict[str, Driver] = ...
-    owner: Chromium = ...
-
-    def __new__(cls, address: str, owner: Optional[Messenger]):
-        """
-        :param address: 浏览器连接地址
-        :param owner: 浏览器对象
-        """
-        ...
-
-    def __init__(self, address: str, owner: Optional[Messenger]):
-        """
-        :param address: 浏览器连接地址
-        :param owner: 浏览器对象
-        """
         ...
 
     @staticmethod

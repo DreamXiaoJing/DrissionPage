@@ -10,8 +10,7 @@ from time import sleep
 
 from requests.structures import CaseInsensitiveDict
 
-from .cookies_setter import (SessionCookiesSetter, CookiesSetter, WebPageCookiesSetter, BrowserCookiesSetter,
-                             ChromiumTabCookiesSetter)
+from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
 from .._functions.settings import Settings as _S
 from .._functions.tools import show_or_hide_browser
 from .._functions.web import format_headers
@@ -240,13 +239,13 @@ class ChromiumTabSetter(ChromiumBaseSetter):
     def headers(self, headers):
         if self._owner._session:
             self._session_setter.headers(headers)
-        if self._owner._driver and self._owner._driver.is_running:
+        if self._owner._messenger_running:
             self._chromium_setter.headers(headers)
 
     def user_agent(self, ua, platform=None):
         if self._owner._session:
             self._session_setter.user_agent(ua)
-        if self._owner._driver and self._owner._driver.is_running:
+        if self._owner._driver and self._owner._messenger_running:  # todo
             self._chromium_setter.user_agent(ua, platform)
 
     def timeouts(self, base=None, page_load=None, script=None):
@@ -277,6 +276,28 @@ class ChromiumTabSetter(ChromiumBaseSetter):
 
 
 class ChromiumPageSetter(ChromiumTabSetter):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self._session_setter = SessionPageSetter(self._owner)
+        self._chromium_setter = ChromiumPageSetter(self._owner)
+
+    @property
+    def cookies(self):
+        if self._cookies_setter is None:
+            self._cookies_setter = ChromiumTabCookiesSetter(self._owner)
+        return self._cookies_setter
+
+    def headers(self, headers):
+        if self._owner.mode == 's':
+            self._session_setter.headers(headers)
+        else:
+            self._chromium_setter.headers(headers)
+
+    def user_agent(self, ua, platform=None):
+        if self._owner.mode == 's':
+            self._session_setter.user_agent(ua)
+        else:
+            self._chromium_setter.user_agent(ua, platform)
 
     def NoneElement_value(self, value=None, on_off=True):
         super().NoneElement_value(value, on_off)
@@ -304,31 +325,6 @@ class ChromiumPageSetter(ChromiumTabSetter):
 
     def when_download_file_exists(self, mode):
         self._owner.browser.set.when_download_file_exists(mode)
-
-
-class WebPageSetter(ChromiumPageSetter):
-    def __init__(self, owner):
-        super().__init__(owner)
-        self._session_setter = SessionPageSetter(self._owner)
-        self._chromium_setter = ChromiumPageSetter(self._owner)
-
-    @property
-    def cookies(self):
-        if self._cookies_setter is None:
-            self._cookies_setter = WebPageCookiesSetter(self._owner)
-        return self._cookies_setter
-
-    def headers(self, headers):
-        if self._owner.mode == 's':
-            self._session_setter.headers(headers)
-        else:
-            self._chromium_setter.headers(headers)
-
-    def user_agent(self, ua, platform=None):
-        if self._owner.mode == 's':
-            self._session_setter.user_agent(ua)
-        else:
-            self._chromium_setter.user_agent(ua, platform)
 
 
 class ChromiumElementSetter(object):
@@ -381,7 +377,7 @@ class LoadMode(object):
             raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'value',
                                            ALLOW_VAL="'normal', 'eager', 'none'", CURR_VAL=value))
         self._owner._load_mode = value
-        if self._owner._type in ('ChromiumPage', 'WebPage'):
+        if self._owner._type == 'ChromiumPage':
             self._owner.browser._load_mode = value
 
     def normal(self):

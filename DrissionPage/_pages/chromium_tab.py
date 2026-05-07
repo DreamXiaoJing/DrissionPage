@@ -77,7 +77,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
 
     @property
     def _browser_url(self):
-        return super().url if self._driver else None  # todo
+        return super().url if self._messenger_running else None  # todo
 
     @property
     def title(self):
@@ -150,15 +150,15 @@ class ChromiumTab(ChromiumBase, SessionPage):
     def change_mode(self, mode=None, go=True, copy_cookies=True):
         if mode:
             mode = mode.lower()
-        if mode is not None and ((mode == 'd' and self._d_mode) or (mode == 's' and not self._d_mode)):
+        if (mode == 'd' and self._d_mode) or (mode == 's' and not self._d_mode):
             return
 
         self._d_mode = not self._d_mode
         self._mode_obj = super() if self._d_mode else super(ChromiumBase, self)
 
         # s模式转d模式
-        if self._d_mode:  # todo: driver用法是否要修改
-            if self._driver is None or not self._driver.is_running:
+        if self._d_mode:
+            if not self._messenger_running:
                 self._driver_init(self.tab_id)
                 self._get_document()
 
@@ -178,7 +178,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
             self._create_session()
 
         self._url = self._session_url
-        if self._driver:  # todo
+        if self._messenger_running:
             if copy_cookies:
                 self.cookies_to_session()
             if go:
@@ -197,7 +197,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         set_session_cookies(self.session, super().cookies())
 
     def cookies_to_browser(self):
-        if self._driver is None or not self._driver.is_running:  # todo
+        if not self._messenger_running:
             return
         set_tab_cookies(self, super(ChromiumBase, self).cookies())
 

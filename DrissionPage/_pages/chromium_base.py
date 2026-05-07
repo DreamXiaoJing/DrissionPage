@@ -319,10 +319,6 @@ class ChromiumBase(BasePage, Messenger):
     def tab_id(self):
         return self._target_id
 
-    # @property
-    # def _target_id(self):
-    #     return self._tab_id
-
     @property
     def active_ele(self):
         return self._run_js_loaded('return document.activeElement;')

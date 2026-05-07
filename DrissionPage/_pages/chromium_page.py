@@ -7,15 +7,14 @@
 """
 from time import sleep
 
+from .chromium_tab import ChromiumTab
 from .._browsers.chromium import Chromium
 from .._functions.settings import Settings
-from .._functions.web import save_page
-from .._pages.chromium_base import ChromiumBase
 from .._units.setter import ChromiumPageSetter
 from .._units.waiter import ChromiumPageWaiter
 
 
-class ChromiumPage(ChromiumBase):
+class ChromiumPage(ChromiumTab):
     _PAGES = {}
 
     def __new__(cls, addr_or_opts=None, tab_id=None):
@@ -32,29 +31,16 @@ class ChromiumPage(ChromiumBase):
         return r
 
     def __init__(self, addr_or_opts=None, tab_id=None):
-        if hasattr(self, '_created'):
-            return
-        self._created = True
-
         self.tab = self
         if not tab_id:
             tab_id = self.browser._get_tab(as_id=True)
-        super().__init__(self.browser, tab_id)
+        ChromiumTab.__init__(self, self.browser, tab_id)
         self._type = 'ChromiumPage'
         self._tab = self
         self._browser._dl_mgr._page_id = self.tab_id
 
     def __repr__(self):
         return f'<ChromiumPage browser_id={self.browser.id} tab_id={self.tab_id}>'
-
-    def _d_set_runtime_settings(self):
-        """设置运行时用到的属性"""
-        self._timeouts = self.browser.timeouts
-        self._load_mode = self.browser._load_mode
-        self._download_path = self.browser.download_path
-        self.retry_times = self.browser.retry_times
-        self.retry_interval = self.browser.retry_interval
-        self._auto_handle_alert = self.browser._auto_handle_alert
 
     @property
     def set(self):
@@ -67,10 +53,6 @@ class ChromiumPage(ChromiumBase):
         if self._wait is None:
             self._wait = ChromiumPageWaiter(self)
         return self._wait
-
-    @property
-    def browser(self):
-        return self._browser
 
     @property
     def tabs_count(self):
@@ -96,13 +78,6 @@ class ChromiumPage(ChromiumBase):
     def address(self):
         return self.browser.address
 
-    @property
-    def download_path(self):
-        return self.browser.download_path
-
-    def save(self, path=None, name=None, as_pdf=False, **kwargs):
-        return save_page(self, path, name, as_pdf, kwargs)
-
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
         return self.browser._get_tab(id_or_num=id_or_num, title=title, url=url,
                                      tab_type=tab_type, as_id=as_id)
@@ -115,9 +90,6 @@ class ChromiumPage(ChromiumBase):
 
     def activate_tab(self, id_ind_tab):
         self.browser.activate_tab(id_ind_tab)
-
-    def close(self):
-        self.browser._close_tab(self)
 
     def close_tabs(self, tabs_or_ids, others=False):
         self.browser.close_tabs(tabs_or_ids=tabs_or_ids, others=others)

@@ -440,3 +440,8 @@ class ChromiumOptions(object):
 
     def save_to_default(self):
         return self.save('default')
+
+    def remove_test_type(self):
+        self.set_argument('--test-type', False)
+        self.set_argument('--disable-site-isolation-trials', False)
+        return self

@@ -19,8 +19,8 @@ from .._functions.settings import Settings as _S
 from ..errors import BrowserConnectError
 
 adapters.DEFAULT_RETRIES = 5
-debug = False
-# debug = True
+# debug = False
+debug = True
 
 
 class Driver(object):
@@ -39,6 +39,9 @@ class Driver(object):
         self.is_running = False
         self.method_results = {}
         self.event_queue = Queue()
+
+        if owner:
+            self.add_session_owner(None, owner)
 
         self.start()
 
@@ -167,27 +170,6 @@ class Driver(object):
         self.alert_flag.clear()
         self.owner._on_disconnect()
 
-
-class BrowserDriver(Driver):
-    BROWSERS = {}
-
-    def __new__(cls, address, owner):
-        if address in cls.BROWSERS:
-            return cls.BROWSERS[address]
-        return object.__new__(cls)
-
-    def __init__(self, address, owner):
-        if hasattr(self, '_created'):
-            return
-        self._created = True
-        BrowserDriver.BROWSERS[address] = self
-        super().__init__(address, owner)
-        if owner:
-            self.add_session_owner(None, owner)
-
-    def __repr__(self):
-        return f'<BrowserDriver {self.owner.id}>'
-
     @staticmethod
     def get(url):
         s = Session()
@@ -207,5 +189,5 @@ class NoSession(object):
             cls.obj = object.__new__(cls)
         return cls.obj
 
-    def _recv_event(self, msg):
+    def __getattr__(self, item):
         pass

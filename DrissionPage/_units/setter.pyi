@@ -11,7 +11,7 @@ from typing import Union, Tuple, Literal, Any, Optional
 from requests.adapters import HTTPAdapter
 from requests.auth import HTTPBasicAuth
 
-from .cookies_setter import SessionCookiesSetter, CookiesSetter, WebPageCookiesSetter, BrowserCookiesSetter
+from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
 from .scroller import PageScroller
 from .._base.base import BasePage
 from .._browsers.chromium import Chromium
@@ -21,7 +21,6 @@ from .._pages.chromium_frame import ChromiumFrame
 from .._pages.chromium_page import ChromiumPage
 from .._pages.chromium_tab import ChromiumTab
 from .._pages.session_page import SessionPage
-from .._pages.web_page import WebPage
 
 FILE_EXISTS = Literal['skip', 'rename', 'overwrite', 's', 'r', 'o']
 
@@ -412,6 +411,8 @@ class ChromiumTabSetter(ChromiumBaseSetter):
 
 class ChromiumPageSetter(ChromiumTabSetter):
     _owner: ChromiumPage = ...
+    _session_setter: SessionPageSetter = ...
+    _chromium_setter: ChromiumPageSetter = ...
 
     def __init__(self, owner: ChromiumPage):
         """
@@ -419,20 +420,8 @@ class ChromiumPageSetter(ChromiumTabSetter):
         """
         ...
 
-
-class WebPageSetter(ChromiumPageSetter):
-    _owner: WebPage = ...
-    _session_setter: SessionPageSetter = ...
-    _chromium_setter: ChromiumPageSetter = ...
-
-    def __init__(self, owner: WebPage):
-        """
-        :param owner: WebPage对象
-        """
-        ...
-
     @property
-    def cookies(self) -> WebPageCookiesSetter:
+    def cookies(self) -> ChromiumTabCookiesSetter:
         """返回用于设置cookies的对象"""
         ...
 
