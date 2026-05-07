@@ -66,11 +66,8 @@ class ChromiumFrame(ChromiumBase):
         """重写设置浏览器运行参数方法"""
         ...
 
-    def _driver_init(self, target_id: str, is_init: bool = True) -> None:
-        """避免出现服务器500错误
-        :param target_id: 要跳转到的target id
-        :return: None
-        """
+    def _driver_init(self) -> None:
+        """避免出现服务器500错误"""
         ...
 
     def _do_reload(self) -> None:

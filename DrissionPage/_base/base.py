@@ -379,14 +379,12 @@ class Messenger(object):
 
     def _start_messenger(self):
         self._messenger_running = True
-        if not self._session_id:
-            self._session_id = self._browser._get_session_id(self._target_id)
+        self._session_id = self._browser._get_session_id(self._target_id, obj=self)
         self._recv_th.start()
 
     def _stop_messenger(self):
         self._messenger_running = False
         self._driver.detach(self._session_id)
-        self._session_id = None
 
     def _run_cdp(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
         r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, **cmd_args)

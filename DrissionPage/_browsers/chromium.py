@@ -60,7 +60,7 @@ class Chromium(Messenger):
         super().__init__()
         self._type = 'Chromium'
         self._newest_tab_id = None
-        self._browser = self
+        self._browser = self  # 用于Messenger兼容
         self._set = None
         self._wait = None
         self._states = None
@@ -191,8 +191,39 @@ class Chromium(Messenger):
         r = cks if all_info else [{'name': c['name'], 'value': c['value'], 'domain': c['domain']} for c in cks]
         return CookiesList(r)
 
-    def new_tab(self, url=None, new_window=False, background=False, new_context=False):
-        return self._new_tab(url=url, new_window=new_window, background=background, new_context=new_context)
+    def new_tab(self, url=None, new_window=False, background=False, new_context=False, hidden=False):
+        tab = self._run_cdp('Target.createBrowserContext')['browserContextId'] if new_context else None
+
+        kwargs = {'url': ''}
+        if hidden:
+            kwargs['hidden'] = True
+        else:
+            if new_window:
+                kwargs['newWindow'] = True
+            if background:
+                kwargs['background'] = True
+        if tab:
+            kwargs['browserContextId'] = tab
+
+        if self.states.is_incognito and not new_context:
+            return _new_tab_by_js(self, url, new_window)
+        else:
+            try:
+                tab = self._run_cdp('Target.createTarget', **kwargs)['targetId']
+            except CDPError:
+                return _new_tab_by_js(self, url, new_window)
+
+        if not hidden:
+            while self.states.is_alive:
+                if tab in self._tabs.target_ids:
+                    break
+                sleep(.01)
+            else:
+                raise BrowserConnectError(_S._lang.BROWSER_DISCONNECTED)
+        tab = ChromiumTab(self, tab)
+        if url:
+            tab.get(url)
+        return tab
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page'):
         return self._get_tab(id_or_num=id_or_num, title=title, url=url, tab_type=tab_type, as_id=False)
@@ -259,6 +290,7 @@ class Chromium(Messenger):
         except PageDisconnectedError:
             pass
         self._stop_messenger()
+        self._tabs.clear()
 
         for tab in self._tabs.objects:
             tab._stop_messenger()
@@ -295,50 +327,16 @@ class Chromium(Messenger):
             path = Path(self._chromium_options.user_data_path)
             rmtree(path, True)
 
-    def _get_session_id(self, target_id):
+    def _get_session_id(self, target_id, obj=None):
         if not target_id:
             return None
         sid = self._tabs._tab_first_session.pop(target_id, None)
         if not sid:
             sid = self._driver.attach(target_id)
-            self._tabs.add(sid, target_id)
+        self._tabs.add(sid, target_id, obj=obj)
+        if obj:
+            self._driver.add_session_owner(sid, obj)
         return sid
-
-    def _add_obj(self, session_id, target_id, obj):
-        self._tabs.add(session_id, target_id=target_id, obj=obj)
-        self._driver.add_session_owner(session_id, obj)
-
-    def _new_tab(self, url=None, new_window=False, background=False, new_context=False):
-        tab = None
-        if new_context:
-            tab = self._run_cdp('Target.createBrowserContext')['browserContextId']
-
-        kwargs = {'url': ''}
-        if new_window:
-            kwargs['newWindow'] = True
-        if background:
-            kwargs['background'] = True
-        if tab:
-            kwargs['browserContextId'] = tab
-
-        if self.states.is_incognito and not new_context:
-            return _new_tab_by_js(self, url, new_window)
-        else:
-            try:
-                tab = self._run_cdp('Target.createTarget', **kwargs)['targetId']
-            except CDPError:
-                return _new_tab_by_js(self, url, new_window)
-
-        while self.states.is_alive:
-            if tab in self._tabs.target_ids:
-                break
-            sleep(.01)
-        else:
-            raise BrowserConnectError(_S._lang.BROWSER_DISCONNECTED)
-        tab = ChromiumTab(self, tab)
-        if url:
-            tab.get(url)
-        return tab
 
     def _get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
         if id_or_num is not None:
@@ -409,19 +407,11 @@ class Chromium(Messenger):
     def _onTargetDestroyed(self, **kwargs):
         tab_id = kwargs['targetId']
         self._dl_mgr.clear_tab_info(tab_id)
-        for key in [k for k, i in self._tabs.frame_ids.items() if i == tab_id]:
-            self._tabs.remove_frame(key)
-        for sid in self._tabs.get_session_ids(tab_id):
-            self._driver.detach(sid)
-            obj = self._tabs.get_object(session_id=sid)
-            if obj:
-                obj._stop_messenger()
-        self._tabs.remove(target_id=tab_id)
+        self._tabs.stop_target(target_id=tab_id)
 
     def _onDetachedFromTarget(self, **kwargs):
-        o = self._tabs.get_object(kwargs['sessionId'], None)
-        if o and o._type == 'ChromiumFrame':
-            o._do_reload()
+        self._tabs.stop_session(kwargs['sessionId'])
+        self._driver.remove_session_owner(kwargs['sessionId'])
 
     def _on_disconnect(self):
         if not self._disconnect_flag:
@@ -589,22 +579,21 @@ class Tabs(object):
         self._frames.pop(frame_id, None)
 
     def remove_session(self, session_id):
+        s = self._targets.get(self._sessions.get(session_id, None), None)
+        if s:
+            s.discard(session_id)
         self._objects.pop(session_id, None)
         self._sessions.pop(session_id, None)
 
-    def remove(self, session_id=None, target_id=None):
-        if session_id:
-            self._targets.pop(self._sessions[session_id], None)
-            self._openers.pop(self._sessions[session_id], None)
-            self.remove_session(session_id)
-        elif target_id:
-            for session_id in self._targets.get(target_id, set()):
-                self.remove_session(session_id)
-            self._targets.pop(target_id, None)
-            self._openers.pop(target_id, None)
-            self._tab_first_session.pop(target_id, None)
-        else:
-            raise ValueError('session_id或target_id必有其一。')
+    def remove_target(self, target_id):
+        for session_id in self._targets.get(target_id, set()):
+            self._objects.pop(session_id, None)
+            self._sessions.pop(session_id, None)
+        for fid in [fid for fid, t in self._frames.items() if t == target_id]:
+            self._frames.pop(fid, None)
+        self._targets.pop(target_id, None)
+        self._openers.pop(target_id, None)
+        self._tab_first_session.pop(target_id, None)
 
     def get_session_ids(self, target_id):
         return self._targets.get(target_id, set())
@@ -615,11 +604,23 @@ class Tabs(object):
     def get_object(self, session_id, default=None):
         return self._objects.get(session_id, default)
 
+    def stop_session(self, session_id):
+        obj = self.get_object(session_id=session_id)
+        if obj:
+            obj._stop_messenger()
+        self.remove_session(session_id)
+
+    def stop_target(self, target_id):
+        for session_id in self._targets.get(target_id, set()):
+            self.stop_session(session_id)
+        self.remove_target(target_id)
+
     def clear(self):
         self._sessions.clear()
         self._targets.clear()
         self._objects.clear()
         self._openers.clear()
+        self._frames.clear()
         self._tab_first_session.clear()
 
 

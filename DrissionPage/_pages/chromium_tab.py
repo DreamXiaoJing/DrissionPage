@@ -159,7 +159,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         # s模式转d模式
         if self._d_mode:
             if not self._messenger_running:
-                self._driver_init(self.tab_id)
+                self._driver_init()
                 self._get_document()
 
             self._url = super().url

@@ -39,11 +39,10 @@ __ERROR__ = 'error'
 
 
 class ChromiumBase(BasePage, Messenger):
-    def __init__(self, browser, target_id=None):
+    def __init__(self, browser, target_id):
         BasePage.__init__(self)
         Messenger.__init__(self)
         self._browser = browser
-        self._session_id = browser._get_session_id(target_id)
         self._is_loading = None
         self._root_id = None  # object id
         self._target_id = target_id
@@ -80,10 +79,9 @@ class ChromiumBase(BasePage, Messenger):
             'Page.frameDetached': self._onFrameDetached,
         }
         self._imm_events = {'Page.javascriptDialogOpening'}
-        self._start_messenger()
         self._d_set_runtime_settings()
-        self.browser._add_obj(self._session_id, self._target_id, self)
-        self._connect_browser(target_id)
+        self._start_messenger()
+        self._connect_browser()
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index, timeout)
@@ -91,21 +89,21 @@ class ChromiumBase(BasePage, Messenger):
     def _d_set_runtime_settings(self):
         pass
 
-    def _connect_browser(self, target_id=None):
+    def _connect_browser(self):
         self._is_reading = False
-        self._driver_init(target_id)
+        self._driver_init()
         if self._js_ready_state == 'complete' and self._ready_state is None:
             self._get_document()
             self._ready_state = 'complete'
 
-    def _driver_init(self, target_id):
+    def _driver_init(self):
         self._is_loading = True
         self._driver = self.browser._driver
 
         self._alert = Alert(self._auto_handle_alert)
-        self._run_cdp('DOM.enable', target_id=target_id)
-        self._run_cdp('Page.enable', target_id=target_id)
-        self._run_cdp('Emulation.setFocusEmulationEnabled', enabled=True, target_id=target_id)
+        self._run_cdp('DOM.enable')
+        self._run_cdp('Page.enable')
+        self._run_cdp('Emulation.setFocusEmulationEnabled', enabled=True)
 
         r = self._run_cdp('Page.getFrameTree')
         for i in findall(r"'id': '(.*?)'", str(r)):

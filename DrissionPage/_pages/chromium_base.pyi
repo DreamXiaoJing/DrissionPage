@@ -67,7 +67,7 @@ class ChromiumBase(BasePage, Messenger):
 
     def __init__(self,
                  browser: Chromium,
-                 tab_id: str = None):
+                 tab_id: str):
         """
         :param browser: Chromium
         :param tab_id: 要控制的tab id，不指定默认为激活的标签页
@@ -89,18 +89,12 @@ class ChromiumBase(BasePage, Messenger):
 
     def _d_set_runtime_settings(self) -> None: ...
 
-    def _connect_browser(self, target_id: str = None) -> None:
-        """连接浏览器，在第一次时运行
-        :param target_id: 要控制的target id，不指定默认为激活的标签页
-        :return: None
-        """
+    def _connect_browser(self) -> None:
+        """连接浏览器，在第一次时运行"""
         ...
 
-    def _driver_init(self, target_id: str) -> None:
-        """新建页面、页面刷新后要进行的cdp参数初始化
-        :param target_id: 要跳转到的target id
-        :return: None
-        """
+    def _driver_init(self) -> None:
+        """新建页面、页面刷新后要进行的cdp参数初始化"""
         ...
 
     def _get_document(self, timeout: float = 10) -> bool:

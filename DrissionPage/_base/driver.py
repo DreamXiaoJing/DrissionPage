@@ -19,8 +19,8 @@ from .._functions.settings import Settings as _S
 from ..errors import BrowserConnectError
 
 adapters.DEFAULT_RETRIES = 5
-# debug = False
-debug = True
+debug = False
+# debug = True
 
 
 class Driver(object):
@@ -113,6 +113,9 @@ class Driver(object):
 
     def add_session_owner(self, session_id, obj):
         self._session_owner[session_id] = obj
+
+    def remove_session_owner(self, session_id):
+        self._session_owner.pop(session_id, None)
 
     def detach(self, session_id):
         self.run('Target.detachFromTarget', sessionId=session_id, _timeout=0)

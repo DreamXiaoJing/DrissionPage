@@ -33,14 +33,14 @@ class ChromiumPage(ChromiumTab):
     def __init__(self, addr_or_opts=None, tab_id=None):
         self.tab = self
         if not tab_id:
-            tab_id = self.browser._get_tab(as_id=True)
-        ChromiumTab.__init__(self, self.browser, tab_id)
+            tab_id = self._browser._get_tab(as_id=True)
+        ChromiumTab.__init__(self, self._browser, tab_id)
         self._type = 'ChromiumPage'
         self._tab = self
         self._browser._dl_mgr._page_id = self.tab_id
 
     def __repr__(self):
-        return f'<ChromiumPage browser_id={self.browser.id} tab_id={self.tab_id}>'
+        return f'<ChromiumPage browser_id={self._browser.id} tab_id={self.tab_id}>'
 
     @property
     def set(self):
@@ -56,19 +56,19 @@ class ChromiumPage(ChromiumTab):
 
     @property
     def tabs_count(self):
-        return self.browser.tabs_count
+        return self._browser.tabs_count
 
     @property
     def tab_ids(self):
-        return self.browser.tab_ids
+        return self._browser.tab_ids
 
     @property
     def latest_tab(self):
-        return self.browser._get_tab(id_or_num=self.tab_ids[0], as_id=not Settings.singleton_tab_obj)
+        return self._browser._get_tab(id_or_num=self.tab_ids[0], as_id=not Settings.singleton_tab_obj)
 
     @property
     def process_id(self):
-        return self.browser.process_id
+        return self._browser.process_id
 
     @property
     def browser_version(self):
@@ -76,26 +76,26 @@ class ChromiumPage(ChromiumTab):
 
     @property
     def address(self):
-        return self.browser.address
+        return self._browser.address
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
-        return self.browser._get_tab(id_or_num=id_or_num, title=title, url=url,
-                                     tab_type=tab_type, as_id=as_id)
+        return self._browser._get_tab(id_or_num=id_or_num, title=title, url=url,
+                                      tab_type=tab_type, as_id=as_id)
 
     def get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
-        return self.browser._get_tabs(title=title, url=url, tab_type=tab_type, as_id=as_id)
+        return self._browser._get_tabs(title=title, url=url, tab_type=tab_type, as_id=as_id)
 
     def new_tab(self, url=None, new_window=False, background=False, new_context=False):
-        return self.browser._new_tab(url=url, new_window=new_window, background=background, new_context=new_context)
+        return self._browser.new_tab(url=url, new_window=new_window, background=background, new_context=new_context)
 
     def activate_tab(self, id_ind_tab):
-        self.browser.activate_tab(id_ind_tab)
+        self._browser.activate_tab(id_ind_tab)
 
     def close_tabs(self, tabs_or_ids, others=False):
-        self.browser.close_tabs(tabs_or_ids=tabs_or_ids, others=others)
+        self._browser.close_tabs(tabs_or_ids=tabs_or_ids, others=others)
 
     def quit(self, timeout=5, force=True, del_data=False):
-        self.browser.quit(timeout, force, del_data=del_data)
+        self._browser.quit(timeout, force, del_data=del_data)
 
     def _on_disconnect(self):
         ChromiumPage._PAGES.pop(self._browser.id, None)

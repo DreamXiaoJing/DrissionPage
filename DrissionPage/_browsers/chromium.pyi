@@ -145,12 +145,14 @@ class Chromium(Messenger):
                 url: str = None,
                 new_window: bool = False,
                 background: bool = False,
-                new_context: bool = False) -> ChromiumTab:
+                new_context: bool = False,
+                hidden: bool = False) -> ChromiumTab:
         """新建一个标签页
-        :param url: 新标签页跳转到的网址，为None时新建空标签页
-        :param new_window: 是否在新窗口打开标签页，隐身模式下无效
-        :param background: 是否不激活新标签页，隐身模式和访客模式及new_window为True时无效
-        :param new_context: 是否创建独立环境，隐身模式和访客模式下无效
+        :param url: 新标签页跳转到的网址
+        :param new_window: 是否在新窗口打开标签页
+        :param background: 是否不激活新标签页，如new_window为True则无效
+        :param new_context: 是否创建新的上下文
+        :param hidden: 是否隐藏，为True时忽略new_window和background参数
         :return: 新标签页对象
         """
         ...
@@ -231,23 +233,11 @@ class Chromium(Messenger):
         """
         ...
 
-    def _get_session_id(self, target_id: str) -> str:
-        ...
-
-    def _add_obj(self, session_id: str, target_id: str, obj) -> None:
-        ...
-
-    def _new_tab(self,
-                 url: str = None,
-                 new_window: bool = False,
-                 background: bool = False,
-                 new_context: bool = False) -> ChromiumTab:
-        """新建一个标签页
-        :param url: 新标签页跳转到的网址
-        :param new_window: 是否在新窗口打开标签页
-        :param background: 是否不激活新标签页，如new_window为True则无效
-        :param new_context: 是否创建新的上下文
-        :return: 新标签页对象
+    def _get_session_id(self, target_id: str, obj: Messenger = None) -> str:
+        """对指定target创建一个session并返回其id，
+        :param target_id: 指定target的id
+        :param obj: 要绑定的Messenger对象
+        :return: session id
         """
         ...
 
@@ -361,9 +351,8 @@ class Tabs(object):
         """
         ...
 
-    def remove(self, session_id: str = None, target_id: str = None) -> None:
-        """移除指定标签页及所有相关关系，传入session_id时移除一个，传入target_id时移除该target id下所有session id
-        :param session_id: session id
+    def remove_target(self, target_id: str) -> None:
+        """移除指定标签页及所有相关关系
         :param target_id: target id
         :return: None
         """
@@ -415,6 +404,20 @@ class Tabs(object):
 
     def clear(self) -> None:
         """清空所有记录"""
+        ...
+
+    def stop_session(self, session_id: str) -> None:
+        """停止session对应对象，删除session记录
+        :param session_id: session id
+        :return: None
+        """
+        ...
+
+    def stop_target(self, target_id: str) -> None:
+        """停止与target相关的所有对象，删除target记录
+        :param target_id: target id
+        :return: None
+        """
         ...
 
 
