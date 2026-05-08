@@ -398,10 +398,10 @@ class ChromiumFrame(ChromiumBase):
         ...
 
     def get_screenshot(self,
-                       path: [str, Path] = None,
+                       path: Union[str, Path] = None,
                        name: str = None,
-                       as_bytes: [bool, str] = None,
-                       as_base64: [bool, str] = None) -> Union[str, bytes]:
+                       as_bytes: Union[bool, str] = None,
+                       as_base64: Union[bool, str] = None) -> Union[str, bytes]:
         """对页面进行截图，可对整个网页、可见网页、指定范围截图。对可视范围外截图需要90以上版本浏览器支持
         :param path: 文件保存路径
         :param name: 完整文件名，后缀可选 'jpg','jpeg','png','webp'

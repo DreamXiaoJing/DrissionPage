@@ -63,7 +63,7 @@ class SessionElement(DrissionElement):
     def attrs(self):
         r = {}
         for attr, val in self.inner_ele.items():
-            r[attr] = val if attr.lower in ('href', 'src') else self.attr(attr)
+            r[attr] = val if attr.lower() in ('href', 'src') else self.attr(attr)
         return r
 
     @property

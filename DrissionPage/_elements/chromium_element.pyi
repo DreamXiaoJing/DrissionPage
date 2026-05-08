@@ -500,7 +500,7 @@ class ChromiumElement(DrissionElement):
         ...
 
     def save(self,
-             path: [str, bool] = None,
+             path: Union[str, bool] = None,
              name: str = None,
              timeout: float = None,
              rename: bool = True) -> str:
@@ -514,7 +514,7 @@ class ChromiumElement(DrissionElement):
         ...
 
     def get_screenshot(self,
-                       path: [str, Path] = None,
+                       path: Union[str, Path] = None,
                        name: str = None,
                        as_bytes: PIC_TYPE = None,
                        as_base64: PIC_TYPE = None,

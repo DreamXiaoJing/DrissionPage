@@ -88,13 +88,13 @@ class ChromiumFrame(ChromiumBase):
             self._auto_handle_alert = self._target_page._auto_handle_alert
         self._load_mode = self._target_page._load_mode if not self._is_diff_domain else 'normal'
 
-    def _driver_init(self, target_id, is_init=True):
+    def _driver_init(self):
         try:
-            super()._driver_init(target_id)
+            super()._driver_init()
         except:
             if not self.browser._ws_only:
                 self.browser._driver.get(f'http://{self._browser.address}/json')
-            super()._driver_init(target_id)
+            super()._driver_init()
         # self._set_callback('Inspector.detached', self._onInspectorDetached, immediate=True)
         self._set_callback('Page.frameDetached', self._onFrameDetached, immediate=True)
 
@@ -195,6 +195,11 @@ class ChromiumFrame(ChromiumBase):
                 self._stop_messenger()
             elif kwargs['reason'] == 'swap':  # 同域变异域
                 self._reload()
+
+    def _stop_messenger(self):
+        super()._stop_messenger()
+        if self._is_diff_domain and self._frame_id in str(self.tab._run_cdp('Page.getFrameTree', _ignore=True)):
+            self._do_reload()
 
     # ----------挂件----------
     @property

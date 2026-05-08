@@ -509,8 +509,13 @@ class ChromiumBase(BasePage, Messenger):
         """
         ...
 
-    def get_screenshot(self, path: Union[str, Path] = None, name: str = None, as_bytes: PIC_TYPE = None,
-                       as_base64: PIC_TYPE = None, full_page: bool = False, left_top: Tuple[int, int] = None,
+    def get_screenshot(self,
+                       path: Union[str, Path] = None,
+                       name: str = None,
+                       as_bytes: PIC_TYPE = None,
+                       as_base64: PIC_TYPE = None,
+                       full_page: bool = False,
+                       left_top: Tuple[int, int] = None,
                        right_bottom: Tuple[int, int] = None) -> Union[str, bytes]:
         """对页面进行截图，可对整个网页、可见网页、指定范围截图。对可视范围外截图需要90以上版本浏览器支持
         :param path: 保存路径
