@@ -7,7 +7,7 @@
 """
 from http.cookiejar import CookieJar
 from pathlib import Path
-from typing import Union, Tuple, Any, Optional, Literal, Callable
+from typing import Union, Tuple, Any, Optional, Literal
 
 from requests import Session, Response
 

@@ -15,7 +15,7 @@ from time import perf_counter, sleep
 from DrissionRecord.tools import make_valid_name
 
 from .._base.base import BasePage, Messenger
-from .._elements.chromium_element import run_js, make_chromium_eles
+from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax
 from .._elements.none_element import NoneElement
 from .._elements.session_element import make_session_ele
 from .._functions.cookies import CookiesList
@@ -64,6 +64,7 @@ class ChromiumBase(BasePage, Messenger):
         self._init_jss = []
         self._disconnect_flag = False
         self._type = 'ChromiumBase'
+        self._Accessibility_enabled = False
         if not hasattr(self, '_listener'):
             self._listener = None
 
@@ -411,12 +412,18 @@ class ChromiumBase(BasePage, Messenger):
 
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         if isinstance(locator, (str, tuple)):
-            loc = get_loc(locator)[1]
+            loc = get_loc(locator)
         elif locator._type in ('ChromiumElement', 'ChromiumFrame'):
             return locator
         else:
             raise LocatorError(_S._lang.join(ALLOW_TYPE=_S._lang.ELE_OR_LOC, CURR_VAL=locator))
 
+        if loc[0] == 'ax':
+            self._Accessibility_enable()
+            bid = self._run_cdp('Accessibility.getRootAXNode', frameId=self._frame_id)['node']['backendDOMNodeId']
+            return find_by_ax(self, bid, loc[1], index, timeout)
+
+        loc = loc[1]
         self.wait.doc_loaded()
         end_time = perf_counter() + timeout
 
@@ -448,7 +455,7 @@ class ChromiumBase(BasePage, Messenger):
                     if __ERROR__ not in nIds:
                         if nIds['nodeIds'][0] != 0:
                             r = make_chromium_eles(self, _ids=nIds['nodeIds'], index=index_arg,
-                                                   is_obj_id=False, ele_only=True)
+                                                   id_type='node_id', ele_only=True)
                             if r is not False:
                                 break
 
@@ -714,6 +721,11 @@ class ChromiumBase(BasePage, Messenger):
         except CDPError:
             pass
         return False
+
+    def _Accessibility_enable(self):
+        if not self._Accessibility_enabled:
+            self._run_cdp('Accessibility.enable')
+            self._Accessibility_enabled = True
 
     def _d_connect(self, to_url, times=0, interval=1, show_errmsg=False, timeout=None):
         err = None
