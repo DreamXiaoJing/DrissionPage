@@ -7,6 +7,8 @@
 """
 from datetime import datetime
 from http.cookiejar import Cookie, CookieJar
+from ipaddress import ip_address
+from urllib.parse import urlparse
 
 from tldextract import TLDExtract
 
@@ -117,10 +119,16 @@ def set_tab_cookies(page, cookies):
         url = page._browser_url
         if not url.startswith('http'):
             raise ValueError(_S._lang.join(_S._lang.DOMAIN_NOT_SET, cookie=cookie))
-        ex_url = TLDExtract(suffix_list_urls=["https://publicsuffix.org/list/public_suffix_list.dat",
-                                              f"file:///{_S.suffixes_list}"]).extract_str(url)
-        d_list = ex_url.subdomain.split('.')
-        d_list.append(f'{ex_url.domain}.{ex_url.suffix}' if ex_url.suffix else ex_url.domain)
+
+        host = urlparse(url).hostname
+        try:
+            ip_address(host)
+            d_list = [host]
+        except ValueError:
+            ex_url = TLDExtract(suffix_list_urls=["https://publicsuffix.org/list/public_suffix_list.dat",
+                                                  f"file:///{_S.suffixes_list}"]).extract_str(url)
+            d_list = ex_url.subdomain.split('.')
+            d_list.append(f'{ex_url.domain}.{ex_url.suffix}' if ex_url.suffix else ex_url.domain)
 
         tmp = [d_list[0]]
         if len(d_list) > 1:

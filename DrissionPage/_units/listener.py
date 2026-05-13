@@ -34,7 +34,6 @@ class Listener(object):
         self._is_regex = False
         self._method = {'GET', 'POST'}
         self._res_type = True
-        self._init_callback()
 
     @property
     def targets(self):
@@ -83,12 +82,8 @@ class Listener(object):
         if targets or is_regex is not None or method or res_type:
             self.set_targets(targets, is_regex, method, res_type)
         self.clear()
-
-        if self.listening:
-            return
-
+        self.resume()
         self._owner._run_cdp('Network.enable')
-        self.listening = True
 
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self.listening:

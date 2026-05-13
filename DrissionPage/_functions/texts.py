@@ -143,6 +143,7 @@ class Texts(object):
     DOMAIN_NOT_SET = '未设置域名，请设置cookie的domain参数或先访问一个网站。'
     PLUGIN_NEED_FOLDER = '插件需解压为文件夹：{}'
     NEED_FILES_OR_TEXT_ARG = 'files参数和text参数必须至少输入一个。'
+    ZERO_HEIGHT = '元素高度为0，无法截图。'
 
     # --------- 参数内容 ---------
     ELE_DISPLAYED = '元素显示'
@@ -329,6 +330,7 @@ class English(Texts):
     LOC_LEN = 'The length of the locator must be 2.'
     INCORRECT_SIGN_ = 'Incorrect symbol: {}'
     DOMAIN_NOT_SET = 'No domain name is set, please set the domain parameter of the cookie or visit a website first.'
+    ZERO_HEIGHT = 'Cannot take screenshot with 0 height.'
 
     # --------- 参数内容 ---------
     ELE_DISPLAYED = 'element display'

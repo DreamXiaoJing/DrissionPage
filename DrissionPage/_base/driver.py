@@ -19,7 +19,7 @@ from .._functions.settings import Settings as _S
 from ..errors import BrowserConnectError
 
 adapters.DEFAULT_RETRIES = 5
-debug = False
+# debug = False
 # debug = True
 
 
@@ -48,16 +48,16 @@ class Driver(object):
     def _send(self, message, timeout):
         self._cur_id += 1
         ws_id = self._cur_id
-        if debug:
-            message = {'id': ws_id, **message}
-            print(f'发 {message}')
-        else:
-            message['id'] = ws_id
+        # if debug:
+        #     message = {'id': ws_id, **message}
+        #     print(f'发 {message}')
+        # else:
+        #     message['id'] = ws_id
+        message['id'] = ws_id
 
-        message_json = dumps(message)
         self.method_results[ws_id] = Queue()
         try:
-            self._ws.send(message_json)
+            self._ws.send(dumps(message))
             if not timeout:
                 self.method_results.pop(ws_id, None)
                 return {'id': ws_id, 'result': {}}
@@ -95,8 +95,8 @@ class Driver(object):
                 return
 
             if 'method' in msg:
-                if debug:
-                    print(f'收 {msg}')
+                # if debug:
+                #     print(f'收 {msg}')
                 if msg['method'].startswith('Page.javascriptDialog'):
                     sid = msg.get('params', []).get('sessionId', None)
                     if sid:
@@ -104,12 +104,15 @@ class Driver(object):
                 self._session_owner.get(msg.get('sessionId', None), NoSession())._recv_event(msg)
 
             elif msg.get('id') in self.method_results:
-                if debug:
-                    print(f'回 {msg}')
+                # if debug:
+                #     print(f'回 {msg}')
                 self.method_results[msg['id']].put(msg)
 
     def attach(self, target_id):
-        return self.run('Target.attachToTarget', targetId=target_id, flatten=True)['sessionId']
+        sid = self.run('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId', None)
+        if not sid:
+            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
+        return sid
 
     def add_session_owner(self, session_id, obj):
         self._session_owner[session_id] = obj
@@ -158,8 +161,6 @@ class Driver(object):
         return True
 
     def _stop(self):
-        if debug:
-            print('driver stop')
         if not self.is_running:
             return
 
@@ -193,4 +194,7 @@ class NoSession(object):
         return cls.obj
 
     def __getattr__(self, item):
+        return self.do_nothing
+
+    def do_nothing(self, *args, **kwargs):
         pass

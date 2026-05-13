@@ -6,6 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from copy import copy
+from threading import Lock
 from time import sleep
 
 from .._configs.session_options import SessionOptions
@@ -20,16 +21,18 @@ from .._units.waiter import ChromiumTabWaiter
 
 class ChromiumTab(ChromiumBase, SessionPage):
     _TABS = {}
+    _lock = Lock()
 
     def __new__(cls, browser, tab_id):
-        if _S.singleton_tab_obj and tab_id in cls._TABS:
-            r = cls._TABS[tab_id]
-            while not hasattr(r, '_inited'):
-                sleep(.05)
+        with cls._lock:
+            if _S.singleton_tab_obj and tab_id in cls._TABS:
+                r = cls._TABS[tab_id]
+                while not hasattr(r, '_inited'):
+                    sleep(.01)
+                return r
+            r = object.__new__(cls)
+            cls._TABS[tab_id] = r
             return r
-        r = object.__new__(cls)
-        cls._TABS[tab_id] = r
-        return r
 
     def __init__(self, browser, tab_id):
         if _S.singleton_tab_obj and hasattr(self, '_created'):

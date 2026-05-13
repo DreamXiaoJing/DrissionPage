@@ -168,12 +168,14 @@ def raise_error(result, browser, ignore=None, user=False):
                    'No node with given id found', 'Node with given id does not belong to the document',
                    'No node found for given backend id'):
         r = ElementLostError()
-    elif error in ('connection disconnected', 'No target with given id found'):
+    elif error in ('connection disconnected', 'No target with given id found', 'Session with given id not found.'):
         r = PageDisconnectedError()
     elif error == 'alert exists.':
         r = AlertExistsError()
     elif error in ('Node does not have a layout object', 'Could not compute box model.'):
         r = NoRectError()
+    elif error == 'Cannot take screenshot with 0 height.':
+        r = NoRectError(_S._lang.ZERO_HEIGHT)
     elif error == 'Cannot navigate to invalid URL':
         r = IncorrectURLError(_S._lang.INVALID_URL, url=result["args"]["url"])
     elif error == 'Frame corresponds to an opaque origin and its storage key cannot be serialized':

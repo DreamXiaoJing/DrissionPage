@@ -42,15 +42,15 @@ class Chromium(Messenger):
             is_headless, browser_id, command_lines, ws_only, driver = run_browser(opt)
             if browser_id in cls._BROWSERS:
                 return cls._BROWSERS[browser_id]
-        o = object.__new__(cls)
-        o._driver = driver
-        o._chromium_options = opt
-        o._is_headless = is_headless
-        o._ws_only = ws_only
-        o.id = browser_id
-        o._is_exists, o._command_lines = (False, command_lines) if command_lines else (True, '')
-        cls._BROWSERS[browser_id] = o
-        return o
+            o = object.__new__(cls)
+            o._driver = driver
+            o._chromium_options = opt
+            o._is_headless = is_headless
+            o._ws_only = ws_only
+            o.id = browser_id
+            o._is_exists, o._command_lines = (False, command_lines) if command_lines else (True, '')
+            cls._BROWSERS[browser_id] = o
+            return o
 
     def __init__(self, addr_or_opts=None, session_options=None):
         if hasattr(self, '_created'):
@@ -361,10 +361,7 @@ class Chromium(Messenger):
                                                  ARGS={'id_or_num': id_or_num, 'title': title, 'url': url,
                                                        'tab_type': tab_type}))
 
-        if as_id:
-            return id_or_num
-        with self._lock:
-            return ChromiumTab(self, id_or_num)
+        return id_or_num if as_id else ChromiumTab(self, id_or_num)
 
     def _get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
         if self._ws_only:
@@ -385,10 +382,8 @@ class Chromium(Messenger):
         tabs = [i for i in tabs if ((title is None or title in i['title']) and (url is None or url in i['url'])
                                     and (tab_type is None or i['type'] in tab_type)
                                     and i['title'] != 'chrome-extension://neajdppkdcdipfabeoofebfddakdcjhd/audio.html')]
-        if as_id:
-            return [tab[_id] for tab in tabs]
-        with self._lock:
-            return [ChromiumTab(self, tab[_id]) for tab in tabs]
+
+        return [tab[_id] for tab in tabs] if as_id else [ChromiumTab(self, tab[_id]) for tab in tabs]
 
     def _onTargetCreated(self, **kwargs):
         if (kwargs['targetInfo']['type'] in ('page', 'webview')
