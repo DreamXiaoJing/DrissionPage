@@ -191,8 +191,13 @@ class Chromium(Messenger):
         r = cks if all_info else [{'name': c['name'], 'value': c['value'], 'domain': c['domain']} for c in cks]
         return CookiesList(r)
 
-    def new_tab(self, url=None, new_window=False, background=False, new_context=False, hidden=False):
-        tab = self._run_cdp('Target.createBrowserContext')['browserContextId'] if new_context else None
+    def new_tab(self, url=None, new_window=False, background=False, new_context=False, proxy=None, hidden=False):
+        if new_context:
+            tab = (self._run_cdp('Target.createBrowserContext', proxyServer=proxy,
+                                 disposeOnDetach=True)['browserContextId']
+                   if proxy else self._run_cdp('Target.createBrowserContext')['browserContextId'])
+        else:
+            tab = None
 
         kwargs = {'url': ''}
         if hidden:

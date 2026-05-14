@@ -260,8 +260,10 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
     try:
         if loc[0] == 'xpath':  # 用lxml内置方法获取lxml的元素对象列表
             eles = html_or_ele.xpath(loc[1])
-        else:  # 用css selector获取元素对象列表
+        elif loc[0] == 'css selector':  # 用css selector获取元素对象列表
             eles = html_or_ele.cssselect(loc[1])
+        else:  # ax
+            raise ValueError(_S._lang.join(_S._lang.UNSUPPORTED_AX))
 
         if not isinstance(eles, list):  # 结果不是列表，如数字
             return eles

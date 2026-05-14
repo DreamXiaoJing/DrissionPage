@@ -120,8 +120,8 @@ def set_tab_cookies(page, cookies):
         if not url.startswith('http'):
             raise ValueError(_S._lang.join(_S._lang.DOMAIN_NOT_SET, cookie=cookie))
 
-        host = urlparse(url).hostname
         try:
+            host = urlparse(url).hostname
             ip_address(host)
             d_list = [host]
         except ValueError:

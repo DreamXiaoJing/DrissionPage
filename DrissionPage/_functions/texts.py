@@ -82,7 +82,7 @@ class Texts(object):
     NO_RESPONSE = '超时，可能是浏览器卡了。'
     UNKNOWN_ERR = '出现未知错误。'
     FEEDBACK = ('出现这个错误可能意味着程序有bug，请把错误信息和重现方法告知作者，谢谢。\n'
-                '报告网站: https://gitee.com/g1879/DrissionPage/issues')
+                '报告网站: https://gitcode.com/g1879/DrissionPage/issues')
     INI_NOT_FOUND = 'ini文件不存在。'
     EXT_NOT_FOUND = '插件路径不存在。'
     WAITING_FAILED_ = '等待{}失败（等待{}秒）。'
@@ -98,6 +98,7 @@ class Texts(object):
     BROWSER_DISCONNECTED = '浏览器已关闭或链接已断开。'
     BROWSER_NOT_FOR_CONTROL = '浏览器版本太旧或此浏览器不支持接管。'
     UNSUPPORTED_CSS_SYNTAX = '此css selector语法不受支持，请换成xpath。'
+    UNSUPPORTED_AX = 'SessionPage或SessionElement不支持"ax:"方式查找元素。'
     UNSUPPORTED_ARG_TYPE_ = '不支持参数{}的类型: {}。'
     UPGRADE_WS = '请升级websocket-client库。'
     INI_NOT_SET = 'ini_path未设置。'
@@ -270,7 +271,7 @@ class English(Texts):
     UNKNOWN_ERR = 'An unknown error occurred.'
     FEEDBACK = ('This error may mean that there is a bug in the program, please inform the author of the error '
                 'message and how to reproduce it, thank you.\n'
-                'Report url: https://gitee.com/g1879/DrissionPage/issues')
+                'Report url: https://gitcode.com/g1879/DrissionPage/issues')
     INI_NOT_FOUND = 'The ini file does not exist.'
     EXT_NOT_FOUND = 'The plug-in path does not exist.'
     WAITING_FAILED_ = 'Wait for {} failed ({} seconds).'
@@ -287,6 +288,7 @@ class English(Texts):
     BROWSER_DISCONNECTED = 'The browser is closed or the link is broken.'
     BROWSER_NOT_FOR_CONTROL = 'The browser version is too old or this browser does not support takeover.'
     UNSUPPORTED_CSS_SYNTAX = 'This css selector syntax is not supported, please replace it with xpath.'
+    UNSUPPORTED_AX = 'SessionPage or SessionElement not support "ax:".'
     UNSUPPORTED_ARG_TYPE_ = 'The type of parameter {} is not supported: {}.'
     UPGRADE_WS = 'Upgrade the websocket-client library.'
     INI_NOT_SET = 'ini_path is not set.'
