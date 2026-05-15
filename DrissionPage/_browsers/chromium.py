@@ -15,7 +15,7 @@ from requests import Session
 from websocket import WebSocketBadStatusException
 
 from .._base.base import Messenger
-from .._base.driver import Driver
+from .._base.driver import Driver, DebugDriver
 from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
@@ -89,7 +89,7 @@ class Chromium(Messenger):
             s.keep_alive = False
             ws = s.get(f'http://{self.address}/json/version', headers={'Connection': 'close'})
             self.id = ws.json()['webSocketDebuggerUrl'].split('/')[-1]
-            self._driver = Driver(self._ws_address, self)
+            self._driver = Driver(self._ws_address, self) if _S._debug is None else DebugDriver(self._ws_address, self)
             ws.close()
             s.close()
             self._is_exists = False
@@ -275,7 +275,7 @@ class Chromium(Messenger):
     def reconnect(self):
         self._disconnect_flag = True
         self._driver.stop()
-        self._driver = Driver(self._ws_address, self)
+        self._driver = Driver(self._ws_address, self) if _S._debug is None else DebugDriver(self._ws_address, self)
         self._run_cdp('Target.setDiscoverTargets', discover=True)
         self._disconnect_flag = False
 
@@ -461,11 +461,11 @@ def handle_options(addr_or_opts):
     return co
 
 
-def run_browser(chromium_options):
+def run_browser(options):
     ws_only = False
-    if chromium_options.ws_address:
+    if options.ws_address:
         try:
-            driver = Driver(chromium_options.ws_address, None)
+            driver = Driver(options.ws_address, None) if _S._debug is None else DebugDriver(options.ws_address, None)
         except EnvironmentError:
             raise
         except Exception as e:
@@ -473,17 +473,17 @@ def run_browser(chromium_options):
         browser_id = driver.run('Target.getTargets')
         if 'error' in browser_id:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
-        browser_id = browser_id['targetInfos'][0]['browserContextId']
+        browser_id = browser_id['targetInfos'][0]['browserContextId']  # todo: 是否有更好的获取bid方式
         is_headless = 'headless' in driver.run('Browser.getVersion')['userAgent'].lower()
         driver.id = browser_id
-        if 'devtools/browser' not in chromium_options.ws_address:
+        if 'devtools/browser' not in options.ws_address:
             return is_headless, browser_id, True, True, driver
 
         s = Session()
         s.trust_env = False
         s.keep_alive = False
         try:
-            ws = s.get(f'http://{chromium_options.address}/json/version', headers={'Connection': 'close'}, timeout=2)
+            ws = s.get(f'http://{options.address}/json/version', headers={'Connection': 'close'}, timeout=2)
             if not ws:
                 ws_only = True
             else:
@@ -493,13 +493,13 @@ def run_browser(chromium_options):
         s.close()
         return is_headless, browser_id, True, ws_only, driver
 
-    command_lines = connect_browser(chromium_options)
+    command_lines = connect_browser(options)
     try:
         s = Session()
         s.trust_env = False
         s.keep_alive = False
-        ws = s.get(f'http://{chromium_options.address}/json/version', headers={'Connection': 'close'}, timeout=2)
-        if not ws and not chromium_options.ws_address:
+        ws = s.get(f'http://{options.address}/json/version', headers={'Connection': 'close'}, timeout=2)
+        if not ws and not options.ws_address:
             raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
         json = ws.json()
         browser_id = json['webSocketDebuggerUrl'].split('/')[-1]
@@ -510,7 +510,8 @@ def run_browser(chromium_options):
         raise BrowserConnectError(_S._lang.BROWSER_NOT_FOR_CONTROL)
     except:
         raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
-    driver = Driver(f'ws://{chromium_options.address}/devtools/browser/{browser_id}', None)
+    driver = (Driver(f'ws://{options.address}/devtools/browser/{browser_id}', None) if _S._debug is None
+              else DebugDriver(f'ws://{options.address}/devtools/browser/{browser_id}', None))
     browser_id = driver.run('Target.getTargets')
     if 'error' in browser_id:
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))

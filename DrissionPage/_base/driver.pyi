@@ -33,10 +33,11 @@ class Driver(object):
         """
         ...
 
-    def _send(self, message: dict, timeout: float) -> dict:
+    def _send(self, message: dict, timeout: float, ws_id: int) -> dict:
         """发送信息到浏览器，并返回浏览器返回的信息
         :param message: 发送给浏览器的数据
         :param timeout: 超时时间，为None表示无限
+        :param ws_id: 信息id号
         :return: 浏览器返回的数据
         """
         ...
@@ -96,3 +97,6 @@ class Driver(object):
         :return: Response对象
         """
         ...
+
+
+class DebugDriver(Driver): ...

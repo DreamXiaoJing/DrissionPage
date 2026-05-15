@@ -188,14 +188,14 @@ def raise_error(result, browser, ignore=None, user=False):
         r = JavaScriptError(_S._lang.NOT_A_FUNCTION, JS=result["args"]["functionDeclaration"])
     elif error.endswith("' wasn't found"):
         r = RuntimeError(_S._lang.join(_S._lang.METHOD_NOT_FOUND, BROWSER_VER=browser.version, METHOD=result["method"]))
-    elif result['type'] == 'timeout':
+    elif error == 'timeout':
         r = TimeoutError(_S._lang.join(_S._lang.NO_RESPONSE, INFO=result["error"],
                                        METHOD=result["method"], ARGS=result["args"]))
-    elif result['type'] == 'call_method_error' and not user:
-        r = CDPError(_S._lang.UNKNOWN_ERR, INFO=result["error"], METHOD=result["method"],
-                     ARGS=result["args"], TIP=_S._lang.FEEDBACK)
-    else:
+    elif user:
         r = RuntimeError(_S._lang.join(_S._lang.UNKNOWN_ERR, INFO=result, TIP=_S._lang.FEEDBACK))
+    else:
+        r = CDPError(_S._lang.UNKNOWN_ERR, INFO=error, METHOD=result["method"],
+                     ARGS=result["args"], TIP=_S._lang.FEEDBACK)
 
     if ignore is not True and not isinstance(r, type(ignore)):
         raise r

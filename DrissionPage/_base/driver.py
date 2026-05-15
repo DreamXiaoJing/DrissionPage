@@ -19,8 +19,6 @@ from .._functions.settings import Settings as _S
 from ..errors import BrowserConnectError
 
 adapters.DEFAULT_RETRIES = 5
-# debug = False
-# debug = True
 
 
 class Driver(object):
@@ -45,16 +43,7 @@ class Driver(object):
 
         self.start()
 
-    def _send(self, message, timeout):
-        self._cur_id += 1
-        ws_id = self._cur_id
-        # if debug:
-        #     message = {'id': ws_id, **message}
-        #     print(f'发 {message}')
-        # else:
-        #     message['id'] = ws_id
-        message['id'] = ws_id
-
+    def _send(self, message, timeout, ws_id):
         self.method_results[ws_id] = Queue()
         try:
             self._ws.send(dumps(message))
@@ -64,7 +53,7 @@ class Driver(object):
 
         except (OSError, WebSocketConnectionClosedException):
             self.method_results.pop(ws_id, None)
-            return {'error': {'message': 'connection disconnected'}, 'type': 'connection_error'}
+            return {'error': {'message': 'connection disconnected'}}
 
         end_time = perf_counter() + timeout
         while self.is_running:
@@ -74,15 +63,15 @@ class Driver(object):
                 return result
 
             except Empty:
-                if (self.alert_flag and message['params']['sessionId'] in self.alert_flag
+                if (self.alert_flag and message['sessionId'] in self.alert_flag
                         and message['method'].startswith(('Input.', 'Runtime.'))):
-                    return {'error': {'message': 'alert exists.'}, 'type': 'alert_exists'}
+                    return {'error': {'message': 'alert exists.'}}
 
                 if timeout is not None and perf_counter() > end_time:
                     self.method_results.pop(ws_id, None)
-                    return {'error': {'message': 'timeout'}, 'type': 'timeout'}
+                    return {'error': {'message': 'timeout'}}
 
-        return {'error': {'message': 'connection disconnected'}, 'type': 'connection_error'}
+        return {'error': {'message': 'connection disconnected'}}
 
     def _recv_loop(self):
         while self.is_running:
@@ -95,17 +84,13 @@ class Driver(object):
                 return
 
             if 'method' in msg:
-                # if debug:
-                #     print(f'收 {msg}')
                 if msg['method'].startswith('Page.javascriptDialog'):
                     sid = msg.get('params', []).get('sessionId', None)
                     if sid:
                         (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
-                self._session_owner.get(msg.get('sessionId', None), NoSession())._recv_event(msg)
+                self._session_owner.get(msg.get('sessionId', None), NoSession)._recv_event(msg)
 
             elif msg.get('id') in self.method_results:
-                # if debug:
-                #     print(f'回 {msg}')
                 self.method_results[msg['id']].put(msg)
 
     def attach(self, target_id):
@@ -124,19 +109,21 @@ class Driver(object):
         self.run('Target.detachFromTarget', sessionId=session_id, _timeout=0)
         self._session_owner.pop(session_id, None)
 
-    def run(self, _method, _timeout=None, _session_id=None, **kwargs):
+    def run(self, _method, _timeout=None, _session_id=None, _debug=False, **kwargs):
         if not self.is_running:
-            return {'error': 'connection disconnected', 'type': 'connection_error'}
+            return {'error': 'connection disconnected'}
 
         if _timeout is None:
             _timeout = _S.cdp_timeout
-        if _session_id:
-            result = self._send({'method': _method, 'params': kwargs, 'sessionId': _session_id}, timeout=_timeout)
-        else:
-            result = self._send({'method': _method, 'params': kwargs}, timeout=_timeout)
-        if 'result' not in result and 'error' in result:
-            return {'error': result['error']['message'], 'type': result.get('type', 'call_method_error'),
-                    'method': _method, 'args': kwargs, 'data': result['error'].get('data'), 'timeout': _timeout}
+
+        self._cur_id += 1
+        ws_id = self._cur_id
+        result = self._send(({'id': ws_id, 'method': _method, 'params': kwargs, 'sessionId': _session_id}
+                             if _session_id else {'id': ws_id, 'method': _method, 'params': kwargs}),
+                            timeout=_timeout, ws_id=ws_id)
+        if 'error' in result:
+            return {'error': result['error']['message'], 'method': _method,
+                    'args': kwargs, 'data': result['error'].get('data'), 'timeout': _timeout}
         else:
             return result['result']
 
@@ -185,16 +172,65 @@ class Driver(object):
         return r
 
 
+class DebugDriver(Driver):
+    def __init__(self, address, owner=None):
+        super().__init__(address, owner=None)
+        self._debug = False if _S._debug is None else _S._debug
+
+    def run(self, _method, _timeout=None, _session_id=None, _debug=False, **kwargs):
+        if not self.is_running:
+            return {'error': 'connection disconnected'}
+
+        if _timeout is None:
+            _timeout = _S.cdp_timeout
+
+        self._cur_id += 1
+        ws_id = self._cur_id
+        msg = ({'id': ws_id, 'method': _method, 'params': kwargs, 'sessionId': _session_id}
+               if _session_id else {'id': ws_id, 'method': _method, 'params': kwargs})
+
+        _debug = _debug or self._debug
+        show = False
+        if _debug and (_debug is True or msg['method'].startswith(_debug)):
+            print(f'发 {msg}')
+            show = True
+        result = self._send(msg, timeout=_timeout, ws_id=ws_id)
+        if show:
+            print(f'回 {result}')
+        if 'error' in result and 'result' not in result:
+            return {'error': result['error']['message'], 'method': _method,
+                    'args': kwargs, 'data': result['error'].get('data'), 'timeout': _timeout}
+        else:
+            return result['result']
+
+    def _recv_loop(self):
+        while self.is_running:
+            try:
+                msg = loads(self._ws.recv())
+            except WebSocketTimeoutException:
+                continue
+            except (WebSocketException, OSError, WebSocketConnectionClosedException, JSONDecodeError):
+                self._stop()
+                return
+
+            if 'method' in msg:
+                if self._debug and (self._debug is True or msg['method'].startswith(self._debug)):
+                    print(f'收 {msg}')
+                if msg['method'].startswith('Page.javascriptDialog'):
+                    sid = msg.get('params', []).get('sessionId', None)
+                    if sid:
+                        (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
+                self._session_owner.get(msg.get('sessionId', None), NoSession)._debug_recv_event(msg)
+
+            elif msg.get('id') in self.method_results:
+                self.method_results[msg['id']].put(msg)
+
+
 class NoSession(object):
-    obj = None
+    @classmethod
+    def _recv_event(cls, msg):
+        pass
 
-    def __new__(cls):
-        if cls.obj is None:
-            cls.obj = object.__new__(cls)
-        return cls.obj
-
-    def __getattr__(self, item):
-        return self.do_nothing
-
-    def do_nothing(self, *args, **kwargs):
+    @classmethod
+    def _debug_recv_event(cls, msg):
         pass

@@ -376,6 +376,7 @@ class Messenger(object):
         self._recv_th = Thread(target=self._handle_event_loop)
         self._recv_th.daemon = True
         self._event_handlers = {}
+        self._debug = False
 
     def _start_messenger(self):
         self._messenger_running = True
@@ -387,8 +388,8 @@ class Messenger(object):
         self._driver.detach(self._session_id)
 
     def _run_cdp(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
-        r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, **cmd_args)
-        return r if 'error' not in r else raise_error(r, self._browser, ignore=_ignore, user=_user)
+        r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, _debug=self._debug, **cmd_args)
+        return raise_error(r, self._browser, ignore=_ignore, user=_user) if 'error' in r else r
 
     def _recv_event(self, msg):
         if self._imm_events and msg.get('method', None) in self._imm_events:
@@ -409,6 +410,11 @@ class Messenger(object):
                 function(**event['params'])
 
             self._event_queue.task_done()
+
+    def _debug_recv_event(self, msg):
+        if self._debug and (self._debug is True or msg['method'].startswith(self._debug)):
+            print(f'收 {msg}')
+        self._recv_event(msg)
 
     def _on_disconnect(self):
         pass

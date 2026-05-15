@@ -290,9 +290,9 @@ def handle_options(addr_or_opts: Union[str, ChromiumOptions, Driver]):
     ...
 
 
-def run_browser(chromium_options: ChromiumOptions) -> Tuple[bool, str, Optional[str], bool, Driver]:
+def run_browser(options: ChromiumOptions) -> Tuple[bool, str, Optional[str], bool, Driver]:
     """连接浏览器
-    :param chromium_options: ChromiumOptions对象
+    :param options: ChromiumOptions对象
     :return: 返回(是否无头, 浏览器id, 命令行参数（接管的返回None）, 是否只能用ws连接, 浏览器连接驱动)
     """
     ...
