@@ -12,6 +12,7 @@ from requests.adapters import HTTPAdapter
 from requests.auth import HTTPBasicAuth
 
 from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
+from .perm_setter import BrowserPermSetter
 from .scroller import PageScroller
 from .._base.base import BasePage
 from .._browsers.chromium import Chromium
@@ -229,11 +230,17 @@ class BrowserBaseSetter(BaseSetter):
 class BrowserSetter(BrowserBaseSetter):
     _owner: Chromium = ...
     _cookies_setter: BrowserCookiesSetter = ...
+    _perm_setter: Optional[BrowserPermSetter] = ...
 
     def __init__(self, owner: Chromium):
         """
         :param owner: Chromium对象
         """
+        ...
+
+    @property
+    def perm(self) -> BrowserPermSetter:
+        """"""
         ...
 
     @property

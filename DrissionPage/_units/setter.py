@@ -11,6 +11,7 @@ from time import sleep
 from requests.structures import CaseInsensitiveDict
 
 from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
+from .perm_setter import BrowserPermSetter
 from .._functions.settings import Settings as _S
 from .._functions.tools import show_or_hide_browser
 from .._functions.web import format_headers
@@ -123,12 +124,21 @@ class BrowserBaseSetter(BaseSetter):
 
 
 class BrowserSetter(BrowserBaseSetter):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self._perm_setter = None
 
     @property
     def cookies(self):
         if self._cookies_setter is None:
             self._cookies_setter = BrowserCookiesSetter(self._owner)
         return self._cookies_setter
+
+    @property
+    def perm(self):
+        if self._perm_setter is None:
+            self._perm_setter = BrowserPermSetter(self._owner, None)
+        return self._perm_setter
 
     def auto_handle_alert(self, on_off=True, accept=True):
         self._owner._auto_handle_alert = None if on_off is None else accept if on_off else 'close'

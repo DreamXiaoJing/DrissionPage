@@ -47,7 +47,7 @@ class Chromium(Messenger):
             o._chromium_options = opt
             o._is_headless = is_headless
             o._ws_only = ws_only
-            o.id = browser_id
+            o._browser_id = browser_id
             o._is_exists, o._command_lines = (False, command_lines) if command_lines else (True, '')
             cls._BROWSERS[browser_id] = o
             return o
@@ -122,6 +122,10 @@ class Chromium(Messenger):
             tab = self.get_tab(url='chrome://privacy-sandbox-dialog/notice')
             if tab:
                 close_privacy_dialog(tab)
+
+    @property
+    def id(self):
+        return self._browser_id
 
     @property
     def user_data_path(self):
@@ -470,10 +474,10 @@ def run_browser(options):
             raise
         except Exception as e:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=str(e)))
-        browser_id = driver.run('Target.getTargets')
+        browser_id = driver.run('Target.getBrowserContexts')
         if 'error' in browser_id:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
-        browser_id = browser_id['targetInfos'][0]['browserContextId']  # todo: 是否有更好的获取bid方式
+        browser_id = browser_id['defaultBrowserContextId']
         is_headless = 'headless' in driver.run('Browser.getVersion')['userAgent'].lower()
         driver.id = browser_id
         if 'devtools/browser' not in options.ws_address:
@@ -512,10 +516,10 @@ def run_browser(options):
         raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
     driver = (Driver(f'ws://{options.address}/devtools/browser/{browser_id}', None) if _S._debug is None
               else DebugDriver(f'ws://{options.address}/devtools/browser/{browser_id}', None))
-    browser_id = driver.run('Target.getTargets')
+    browser_id = driver.run('Target.getBrowserContexts')
     if 'error' in browser_id:
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
-    browser_id = browser_id['targetInfos'][0]['browserContextId']
+    browser_id = browser_id['defaultBrowserContextId']
 
     return is_headless, browser_id, command_lines, ws_only, driver
 
