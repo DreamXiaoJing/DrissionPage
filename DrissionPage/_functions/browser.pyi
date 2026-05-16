@@ -10,9 +10,9 @@ from typing import Union, Optional
 from .._configs.chromium_options import ChromiumOptions
 
 
-def connect_browser(option: ChromiumOptions) -> Optional[str]:
+def connect_browser(opt: ChromiumOptions) -> Optional[str]:
     """连接或启动浏览器
-    :param option: ChromiumOptions对象
+    :param opt: ChromiumOptions对象
     :return: 新创建的浏览器返回命令行参数，接管的浏览器返回None
     """
     ...
@@ -57,4 +57,9 @@ def get_chrome_path(ini_path: str) -> Union[str, None]:
     :param ini_path: ini文件路径
     :return: 文件路径
     """
+    ...
+
+
+def get_sys_user_data_dir() -> str:
+    """获取系统Chrome用户文件夹路径"""
     ...

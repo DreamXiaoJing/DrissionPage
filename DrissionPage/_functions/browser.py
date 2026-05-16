@@ -6,10 +6,11 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from json import load, dump, JSONDecodeError
-from os import environ
+from os import environ, path as ospath
 from pathlib import Path
-from shutil import rmtree
+from shutil import rmtree, copytree, Error as shutilError
 from subprocess import Popen, DEVNULL
+from sys import platform
 from tempfile import gettempdir
 from time import perf_counter, sleep
 
@@ -21,35 +22,46 @@ from .._configs.options_manage import OptionsManager
 from ..errors import BrowserConnectError
 
 
-def connect_browser(option):
-    address = option.address.replace('localhost', '127.0.0.1')
+def connect_browser(opt):
+    address = opt.address.replace('localhost', '127.0.0.1')
     if address.startswith('http'):
         address = address.lstrip('htps:/')
-    browser_path = option.browser_path
+    browser_path = opt.browser_path
 
     ip, port = address.split(':')
     using = port_is_using(ip, port)
-    if ip != '127.0.0.1' or using or option.is_existing_only:
+    if ip != '127.0.0.1' or using or opt.is_existing_only:
         if test_connect(ip, port):
             return None
         elif ip != '127.0.0.1':
             raise BrowserConnectError(ADDRESS=address)
         elif using:
             raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR1_, port, port, ADDRESS=address)
-        else:  # option.is_existing_only
+        else:  # opt.is_existing_only
             raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, ADDRESS=address)
 
     # ----------创建浏览器进程----------
-    args, user_path = get_launch_args(option)
-    if option._new_env:
+    if opt.system_user_path:
+        path = (Path(opt.tmp_path) if opt.tmp_path else Path(gettempdir()) / 'DrissionPage') / 'userData' / 'sys'
+        user_path = get_sys_user_data_dir()
+        try:
+            if path.exists():
+                rmtree(path)
+            copytree(user_path, path)
+        except shutilError:
+            raise RuntimeError(_S._lang.SYS_CHROME_activated)
+        opt.set_user_data_path(path)
+    args, user_path = get_launch_args(opt)
+
+    if opt._new_env and not opt.system_user_path:
         rmtree(user_path, ignore_errors=True)
-    set_prefs(option)
-    set_flags(option)
+    set_prefs(opt)
+    set_flags(opt)
     try:
         _run_browser(port, browser_path, args)
 
     except FileNotFoundError:  # 传入的路径找不到，主动在ini文件、注册表、系统变量中找
-        browser_path = get_chrome_path(option.ini_path)
+        browser_path = get_chrome_path(opt.ini_path)
         if not browser_path:
             raise FileNotFoundError(_S._lang.join(_S._lang.BROWSER_EXE_NOT_FOUND))
         _run_browser(port, browser_path, args)
@@ -66,7 +78,7 @@ def get_launch_args(opt):
     for i in opt.arguments:
         if i.startswith(('--disable-extensions-except=', '--load-extension=', '--remote-debugging-port=')):
             continue
-        elif i.startswith('--user-data-dir') and not opt.system_user_path:
+        elif i.startswith('--user-data-dir'):
             user_path = f'--user-data-dir={Path(i[16:]).resolve()}'
             result.add(user_path)
             continue
@@ -74,10 +86,9 @@ def get_launch_args(opt):
             opt._ua_set = True
         result.add(i)
 
-    if not user_path and not opt.system_user_path:
-        port = opt.address.split(':')[-1] if opt.address else '0'
-        p = Path(opt.tmp_path) if opt.tmp_path else Path(gettempdir()) / 'DrissionPage'
-        path = p / 'userData' / port
+    if not user_path:
+        path = ((Path(opt.tmp_path) if opt.tmp_path else Path(gettempdir()) / 'DrissionPage') / 'userData'
+                / (opt.address.split(':')[-1] if opt.address else '0'))
         path.mkdir(parents=True, exist_ok=True)
         user_path = path.resolve()
         opt.set_user_data_path(user_path)
@@ -319,3 +330,29 @@ def get_chrome_path(ini_path):
                 return str(path)
         except OSError:
             pass
+
+
+def get_sys_user_data_dir():
+    system = platform.lower()
+
+    if system.startswith("win"):
+        local_appdata = environ.get("LOCALAPPDATA")
+        if not local_appdata:
+            raise RuntimeError(_S._lang.FAILED_TO_GET_SYS_USER_DATA)
+        src_path = ospath.join(local_appdata, "Google", "Chrome", "User Data")
+
+    elif system == "darwin":
+        home = ospath.expanduser("~")
+        src_path = ospath.join(home, "Library", "Application Support", "Google", "Chrome")
+
+    elif system == "linux":
+        home = ospath.expanduser("~")
+        src_path = ospath.join(home, ".config", "google-chrome")
+
+    else:
+        raise RuntimeError(_S._lang.FAILED_TO_GET_SYS_USER_DATA)
+
+    if not ospath.exists(src_path):
+        raise RuntimeError(_S._lang.FAILED_TO_GET_SYS_USER_DATA)
+
+    return src_path

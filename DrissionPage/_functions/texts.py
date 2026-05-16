@@ -145,6 +145,8 @@ class Texts(object):
     PLUGIN_NEED_FOLDER = '插件需解压为文件夹：{}'
     NEED_FILES_OR_TEXT_ARG = 'files参数和text参数必须至少输入一个。'
     ZERO_HEIGHT = '元素高度为0，无法截图。'
+    FAILED_TO_GET_SYS_USER_DATA = '获取系统Chrome用户文件夹路径失败。'
+    SYS_CHROME_activated = '系统的Chrome已开启，请先关闭。'
 
     # --------- 参数内容 ---------
     ELE_DISPLAYED = '元素显示'
@@ -258,6 +260,8 @@ class English(Texts):
     TARGETNOTFOUNDERROR = 'The specified page cannot be found.'
     PLUGIN_NEED_FOLDER = 'The plugin needs to be decompressed into a folder：{}'
     NEED_FILES_OR_TEXT_ARG = 'At least one of the "files" parameter and the "text" parameter must be entered.'
+    FAILED_TO_GET_SYS_USER_DATA = 'Failed to obtain the user data path of Chrome in the system.'
+    SYS_CHROME_activated = 'The Chrome in the system is already activated. Please turn it off first.'
 
     # --------- 异常信息 ---------
     NO_AVAILABLE_PORT_FOUND = 'No available port found.'
