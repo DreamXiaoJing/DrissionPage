@@ -6,7 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from json import load, dump, JSONDecodeError
-from os import environ, path as ospath
+from os import environ, path as os_path
 from pathlib import Path
 from shutil import rmtree, copytree, Error as shutilError
 from subprocess import Popen, DEVNULL
@@ -43,13 +43,14 @@ def connect_browser(opt):
     # ----------创建浏览器进程----------
     if opt.system_user_path:
         path = (Path(opt.tmp_path) if opt.tmp_path else Path(gettempdir()) / 'DrissionPage') / 'userData' / 'sys'
-        user_path = get_sys_user_data_dir()
+        user_path = get_edge_user_data_dir() if 'edge' in opt.browser_path.lower() else get_sys_Chrome_user_data_dir()
         try:
             if path.exists():
                 rmtree(path)
             copytree(user_path, path)
         except shutilError:
-            raise RuntimeError(_S._lang.SYS_CHROME_activated)
+            raise RuntimeError(_S._lang.join(_S._lang.SYS_BROWSER_ACTIVATED,
+                                             'edge' if 'edge' in opt.browser_path.lower() else 'Chrome'))
         opt.set_user_data_path(path)
     args, user_path = get_launch_args(opt)
 
@@ -63,7 +64,7 @@ def connect_browser(opt):
     except FileNotFoundError:  # 传入的路径找不到，主动在ini文件、注册表、系统变量中找
         browser_path = get_chrome_path(opt.ini_path)
         if not browser_path:
-            raise FileNotFoundError(_S._lang.join(_S._lang.BROWSER_EXE_NOT_FOUND))
+            raise FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
         _run_browser(port, browser_path, args)
 
     if not test_connect(ip, port):
@@ -284,8 +285,7 @@ def get_chrome_path(ini_path):
         return path
 
     # -----------从MAC和Linux默认路径获取-----------
-    from platform import system
-    sys = system().lower()
+    sys = platform.lower()
     if sys in ('macos', 'darwin'):
         p = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
         return p if Path(p).exists() else None
@@ -331,28 +331,109 @@ def get_chrome_path(ini_path):
         except OSError:
             pass
 
+    return None
 
-def get_sys_user_data_dir():
+
+def get_edge_path():
+    system = platform.lower()
+    if system.startswith("win"):
+        try:
+            import winreg
+            reg_paths = [r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe",
+                         r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe"]
+            for reg_path in reg_paths:
+                try:
+                    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, reg_path) as key:
+                        path = winreg.QueryValue(key, None)
+                        if path and os_path.exists(path):
+                            return path
+                except FileNotFoundError:
+                    continue
+        except:
+            pass
+
+        # Windows 备用默认路径
+        default_win_paths = [
+            os_path.join(environ.get("PROGRAMFILES", ""), r"Microsoft\Edge\Application\msedge.exe"),
+            os_path.join(environ.get("PROGRAMFILES(X86)", ""), r"Microsoft\Edge\Application\msedge.exe"),
+            os_path.join(environ.get("LOCALAPPDATA", ""), r"Microsoft\Edge\Application\msedge.exe"),
+        ]
+        for p in default_win_paths:
+            if os_path.exists(p):
+                return p
+
+    elif system in ('macos', 'darwin'):
+        mac_paths = [
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            os_path.expanduser("~/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+        ]
+        for p in mac_paths:
+            if os_path.exists(p):
+                return p
+
+    elif system == "linux":
+        linux_paths = [
+            "/usr/bin/microsoft-edge",
+            "/usr/bin/microsoft-edge-stable",
+            "/usr/local/bin/microsoft-edge",
+            "/usr/local/bin/microsoft-edge-stable",
+            os_path.expanduser("~/.local/bin/microsoft-edge"),
+            os_path.expanduser("~/.local/bin/microsoft-edge-stable"),
+        ]
+        for p in linux_paths:
+            if os_path.exists(p):
+                return p
+
+    raise RuntimeError(_S._lang.CANNOT_FIND_EDGE)
+
+
+def get_sys_Chrome_user_data_dir():
     system = platform.lower()
 
     if system.startswith("win"):
         local_appdata = environ.get("LOCALAPPDATA")
         if not local_appdata:
-            raise RuntimeError(_S._lang.FAILED_TO_GET_SYS_USER_DATA)
-        src_path = ospath.join(local_appdata, "Google", "Chrome", "User Data")
+            raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
+        src_path = os_path.join(local_appdata, "Google", "Chrome", "User Data")
 
-    elif system == "darwin":
-        home = ospath.expanduser("~")
-        src_path = ospath.join(home, "Library", "Application Support", "Google", "Chrome")
+    elif system in ('macos', 'darwin'):
+        home = os_path.expanduser("~")
+        src_path = os_path.join(home, "Library", "Application Support", "Google", "Chrome")
 
     elif system == "linux":
-        home = ospath.expanduser("~")
-        src_path = ospath.join(home, ".config", "google-chrome")
+        home = os_path.expanduser("~")
+        src_path = os_path.join(home, ".config", "google-chrome")
 
     else:
-        raise RuntimeError(_S._lang.FAILED_TO_GET_SYS_USER_DATA)
+        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
 
-    if not ospath.exists(src_path):
-        raise RuntimeError(_S._lang.FAILED_TO_GET_SYS_USER_DATA)
+    if not os_path.exists(src_path):
+        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
+
+    return src_path
+
+
+def get_edge_user_data_dir():
+    system = platform.lower()
+
+    if system.startswith("win"):
+        local_appdata = environ.get("LOCALAPPDATA")
+        if not local_appdata:
+            raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
+        src_path = os_path.join(local_appdata, "Microsoft", "Edge", "User Data")
+
+    elif system in ('macos', 'darwin'):
+        home = os_path.expanduser("~")
+        src_path = os_path.join(home, "Library", "Application Support", "Microsoft Edge")
+
+    elif system == "linux":
+        home = os_path.expanduser("~")
+        src_path = os_path.join(home, ".config", "microsoft-edge")
+
+    else:
+        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
+
+    if not os_path.exists(src_path):
+        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
 
     return src_path

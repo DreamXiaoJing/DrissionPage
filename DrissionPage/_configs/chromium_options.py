@@ -10,6 +10,7 @@ from re import search
 from urllib.parse import urlparse
 
 from .options_manage import OptionsManager
+from .._functions.browser import get_edge_path
 from .._functions.settings import Settings as _S
 
 
@@ -352,8 +353,10 @@ class ChromiumOptions(object):
     def set_browser_path(self, path=None, edge=False):
         if path:
             self._browser_path = str(path)
+        elif edge:
+            self._browser_path = get_edge_path()
         else:
-            self._browser_path = 'msedge' if edge else 'chrome'
+            self._browser_path = 'chrome'
         return self
 
     def set_download_path(self, path):

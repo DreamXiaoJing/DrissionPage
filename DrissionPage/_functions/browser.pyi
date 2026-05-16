@@ -60,6 +60,16 @@ def get_chrome_path(ini_path: str) -> Union[str, None]:
     ...
 
 
-def get_sys_user_data_dir() -> str:
+def get_edge_path() -> str:
+    """获取edge可执行文件路径"""
+    ...
+
+
+def get_sys_Chrome_user_data_dir() -> str:
+    """获取系统Chrome用户文件夹路径"""
+    ...
+
+
+def get_edge_user_data_dir() -> str:
     """获取系统Chrome用户文件夹路径"""
     ...
