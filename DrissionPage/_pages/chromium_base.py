@@ -35,8 +35,6 @@ from .._units.waiter import BaseWaiter
 from ..errors import (ContextLostError, CDPError, PageDisconnectedError, ElementLostError, JavaScriptError,
                       BrowserConnectError, LocatorError)
 
-__ERROR__ = 'error'
-
 
 class ChromiumBase(BasePage, Messenger):
     def __init__(self, browser, target_id):
@@ -429,8 +427,9 @@ class ChromiumBase(BasePage, Messenger):
 
         search_ids = []
         timeout = .5 if timeout <= 0 else timeout
-        result = self._run_cdp('DOM.performSearch', query=loc, _timeout=timeout, includeUserAgentShadowDOM=True)
-        if not result or __ERROR__ in result:
+        result = self._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True,
+                               _timeout=timeout, _ignore=True)
+        if not result:
             num = 0
         else:
             num = result['resultCount']
@@ -450,16 +449,14 @@ class ChromiumBase(BasePage, Messenger):
                     end_index = from_index + 1
 
                 if from_index <= num - 1:
-                    nIds = self._run_cdp('DOM.getSearchResults', searchId=result['searchId'],
-                                         fromIndex=from_index, toIndex=end_index)
-                    if __ERROR__ not in nIds:
-                        if nIds['nodeIds'][0] != 0:
-                            r = make_chromium_eles(self, _ids=nIds['nodeIds'], index=index_arg,
-                                                   id_type='node_id', ele_only=True)
-                            if r is not False:
-                                break
-
-                    elif nIds[__ERROR__] == 'connection disconnected':
+                    nIds = self._driver.run('DOM.getSearchResults', searchId=result['searchId'], _debug=self._debug,
+                                            fromIndex=from_index, toIndex=end_index, _session_id=self._session_id)
+                    n = nIds.get('nodeIds', None)
+                    if n and n[0] != 0:
+                        r = make_chromium_eles(self, _ids=n, index=index_arg, id_type='node_id', ele_only=True)
+                        if r is not False:
+                            break
+                    elif nIds.get('error', None) == 'connection disconnected':
                         raise PageDisconnectedError
 
             if perf_counter() >= end_time:
@@ -468,11 +465,12 @@ class ChromiumBase(BasePage, Messenger):
             sleep(.01)
             timeout = end_time - perf_counter()
             timeout = .5 if timeout <= 0 else timeout
-            result = self._run_cdp('DOM.performSearch', query=loc, _timeout=timeout, includeUserAgentShadowDOM=True)
-            if result and __ERROR__ not in result:
-                num = result['resultCount']
+            result = self._driver.run('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True,
+                                      _timeout=timeout, _session_id=self._session_id, _debug=self._debug)
+            num = result.get('resultCount', 0)
+            if num:
                 search_ids.append(result['searchId'])
-            elif result and result[__ERROR__] == 'connection disconnected':
+            elif result.get('error', None) == 'connection disconnected':
                 raise PageDisconnectedError
 
         for _id in search_ids:

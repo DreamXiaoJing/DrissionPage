@@ -199,3 +199,4 @@ def raise_error(result, browser, ignore=None, user=False):
 
     if ignore is not True and not isinstance(r, type(ignore)):
         raise r
+    return {}
