@@ -23,17 +23,18 @@ class BrowserPermSetter(object):
     def push(self, allow=True):
         allow = 'granted' if allow else 'denied'
         if self._cid:
-            self._owner._run_cdp('Browser.setPermission', permission={'name': 'push'},
+            self._owner._run_cdp('Browser.setPermission', permission={'name': 'push', 'userVisibleOnly': True},
                                  setting=allow, browserContextId=self._cid)
         else:
-            self._owner._run_cdp('Browser.setPermission', permission={'name': 'push'}, setting=allow)
+            self._owner._run_cdp('Browser.setPermission', permission={'name': 'push', 'userVisibleOnly': True},
+                                 setting=allow)
 
     def midi(self, allow=True, sysex=None):
         allow = 'granted' if allow else 'denied'
         if isinstance(sysex, bool):
-            data = {'name': 'camera', 'sysex': sysex}
+            data = {'name': 'midi', 'sysex': sysex}
         else:
-            data = {'name': 'camera'}
+            data = {'name': 'midi'}
 
         if self._cid:
             self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow, browserContextId=self._cid)
@@ -304,12 +305,3 @@ class BrowserPermSetter(object):
                                  setting=allow, browserContextId=self._cid)
         else:
             self._owner._run_cdp('Browser.setPermission', permission={'name': 'loopback-network'}, setting=allow)
-
-    def geolocation_approximate(self, allow=True):
-        allow = 'granted' if allow else 'denied'
-        if self._cid:
-            self._owner._run_cdp('Browser.setPermission', permission={'name': 'geolocation-approximate'},
-                                 setting=allow, browserContextId=self._cid)
-        else:
-            self._owner._run_cdp('Browser.setPermission', permission={'name': 'geolocation-approximate'},
-                                 setting=allow)
