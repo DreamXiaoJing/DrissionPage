@@ -150,15 +150,11 @@ class Chromium(Messenger):
                 url: str = None,
                 new_window: bool = False,
                 background: bool = False,
-                new_context: bool = False,
-                proxy: Optional[str] = None,
                 hidden: bool = False) -> ChromiumTab:
         """新建一个标签页
         :param url: 新标签页跳转到的网址
         :param new_window: 是否在新窗口打开标签页
         :param background: 是否不激活新标签页，如new_window为True则无效
-        :param new_context: 是否创建新的上下文
-        :param proxy: 设置新上下文的代理服务器，new_context为Ture时生效
         :param hidden: 是否隐藏，为True时忽略new_window和background参数
         :return: 新标签页对象
         """
@@ -236,6 +232,20 @@ class Chromium(Messenger):
         :param timeout: 等待浏览器关闭超时时间（秒）
         :param force: 是否立刻强制终止进程
         :param del_data: 是否删除用户文件夹
+        :return: None
+        """
+        ...
+
+    def _attach(self, target_id:str) -> str:
+        """把target附加到连接并返回session id
+        :param target_id: target id
+        :return: session id
+        """
+        ...
+
+    def _detach(self, session_id:str) -> None:
+        """把session连接移除
+        :param session_id: session id
         :return: None
         """
         ...

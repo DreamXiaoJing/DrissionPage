@@ -109,28 +109,32 @@ class BaseWaiter(OriginWaiter):
     def eles_loaded(self, locators, timeout=None, any_one=False, raise_err=None):
 
         def _find(loc, driver):
-            r = driver.run('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True)
+            r = driver.run('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True,
+                           _debug=self._owner._debug, _session_id=self._owner._session_id)
             if not r or 'error' in r:
                 return False
             elif r['resultCount'] == 0:
-                driver.run('DOM.discardSearchResults', searchId=r['searchId'])
+                driver.run('DOM.discardSearchResults', searchId=r['searchId'],
+                           _debug=self._owner._debug, _session_id=self._owner._session_id)
                 return False
             searchId = r['searchId']
-            ids = driver.run('DOM.getSearchResults', searchId=searchId, fromIndex=0,
-                             toIndex=r['resultCount'])
+            ids = driver.run('DOM.getSearchResults', searchId=searchId, fromIndex=0, toIndex=r['resultCount'],
+                             _debug=self._owner._debug, _session_id=self._owner._session_id)
             if 'error' in ids:
                 return False
 
             ids = ids['nodeIds']
             res = False
             for i in ids:
-                r = driver.run('DOM.describeNode', nodeId=i)
+                r = driver.run('DOM.describeNode', nodeId=i,
+                               _debug=self._owner._debug, _session_id=self._owner._session_id)
                 if 'error' in r or r['node']['nodeName'] in ('#text', '#comment'):
                     continue
                 else:
                     res = True
                     break
-            driver.run('DOM.discardSearchResults', searchId=searchId)
+            driver.run('DOM.discardSearchResults', searchId=searchId,
+                       _debug=self._owner._debug, _session_id=self._owner._session_id)
             return res
 
         by = ('id', 'xpath', 'link text', 'partial link text', 'name', 'tag name', 'class name', 'css selector')

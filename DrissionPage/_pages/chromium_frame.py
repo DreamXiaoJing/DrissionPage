@@ -103,7 +103,7 @@ class ChromiumFrame(ChromiumBase):
         self._is_loading = True
         self._reloading = True
         self._doc_got = False
-        self._driver.detach(session_id=self._session_id)
+        self._browser._detach(session_id=self._session_id)
         self._browser._tabs.remove_session(self._session_id)
         try:
             self._frame_ele = ChromiumElement(self._target_page, backend_id=self._backend_id)

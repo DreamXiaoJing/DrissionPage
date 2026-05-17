@@ -116,12 +116,12 @@ class ChromiumPage(ChromiumTab):
                 url: str = None,
                 new_window: bool = False,
                 background: bool = False,
-                new_context: bool = False) -> ChromiumTab:
+                hidden: bool = False) -> ChromiumTab:
         """新建一个标签页
         :param url: 新标签页跳转到的网址
         :param new_window: 是否在新窗口打开标签页
         :param background: 是否不激活新标签页，如new_window为True则无效
-        :param new_context: 是否创建新的上下文
+        :param hidden: 是否隐藏
         :return: 新标签页对象
         """
         ...

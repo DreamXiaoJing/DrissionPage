@@ -85,8 +85,8 @@ class ChromiumPage(ChromiumTab):
     def get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
         return self._browser._get_tabs(title=title, url=url, tab_type=tab_type, as_id=as_id)
 
-    def new_tab(self, url=None, new_window=False, background=False, new_context=False):
-        return self._browser.new_tab(url=url, new_window=new_window, background=background, new_context=new_context)
+    def new_tab(self, url=None, new_window=False, background=False, hidden=False):
+        return self._browser.new_tab(url=url, new_window=new_window, background=background, hidden=hidden)
 
     def activate_tab(self, id_ind_tab):
         self._browser.activate_tab(id_ind_tab)

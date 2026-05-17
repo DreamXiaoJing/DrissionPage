@@ -195,14 +195,14 @@ class Chromium(Messenger):
         r = cks if all_info else [{'name': c['name'], 'value': c['value'], 'domain': c['domain']} for c in cks]
         return CookiesList(r)
 
-    def new_tab(self, url=None, new_window=False, background=False, new_context=False, proxy=None, hidden=False):
-        if new_context:
-            tab = (self._run_cdp('Target.createBrowserContext', proxyServer=proxy,
-                                 disposeOnDetach=True)['browserContextId']
-                   if proxy else self._run_cdp('Target.createBrowserContext')['browserContextId'])
+    def new_context(self, proxy=None, ):
+        if proxy:
+            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True, proxyServer=proxy)
         else:
-            tab = None
+            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True)
+        return bid
 
+    def new_tab(self, url=None, new_window=False, background=False, hidden=False):
         kwargs = {'url': ''}
         if hidden:
             kwargs['hidden'] = True
@@ -211,10 +211,8 @@ class Chromium(Messenger):
                 kwargs['newWindow'] = True
             if background:
                 kwargs['background'] = True
-        if tab:
-            kwargs['browserContextId'] = tab
 
-        if self.states.is_incognito and not new_context:
+        if self.states.is_incognito:
             return _new_tab_by_js(self, url, new_window)
         else:
             try:
@@ -336,12 +334,22 @@ class Chromium(Messenger):
             path = Path(self._chromium_options.user_data_path)
             rmtree(path, True)
 
+    def _attach(self, target_id):
+        sid = self._run_cdp('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId', None)
+        if not sid:
+            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
+        return sid
+
+    def _detach(self, session_id):
+        self._run_cdp('Target.detachFromTarget', sessionId=session_id, _timeout=0)
+        self._driver.remove_session_owner(session_id)
+
     def _get_session_id(self, target_id, obj=None):
         if not target_id:
             return None
         sid = self._tabs._tab_first_session.pop(target_id, None)
         if not sid:
-            sid = self._driver.attach(target_id)
+            sid = self._attach(target_id)
         self._tabs.add(sid, target_id, obj=obj)
         if obj:
             self._driver.add_session_owner(sid, obj)
@@ -401,7 +409,7 @@ class Chromium(Messenger):
             try:
                 tab_id = kwargs['targetInfo']['targetId']
                 self._tabs.add_frame(tab_id, tab_id)
-                sid = self._driver.attach(tab_id)
+                sid = self._attach(tab_id)
                 self._tabs.add(sid, tab_id, kwargs['targetInfo'].get('openerId', None))
                 self._tabs._tab_first_session[tab_id] = sid
                 self._newest_tab_id = tab_id
@@ -474,11 +482,17 @@ def run_browser(options):
             raise
         except Exception as e:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=str(e)))
-        browser_id = driver.run('Target.getBrowserContexts')
+        browser_id = driver.run('Target.getBrowserContexts', _debug=_S._debug)
         if 'error' in browser_id:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
-        browser_id = browser_id['defaultBrowserContextId']
-        is_headless = 'headless' in driver.run('Browser.getVersion')['userAgent'].lower()
+        if 'defaultBrowserContextId' in browser_id:
+            browser_id = browser_id['defaultBrowserContextId']
+        else:
+            browser_id = driver.run('Target.getTargets', _debug=_S._debug)
+            if 'error' in browser_id:
+                raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
+            browser_id = browser_id['targetInfos'][0]['browserContextId']
+        is_headless = 'headless' in driver.run('Browser.getVersion', _debug=_S._debug)['userAgent'].lower()
         driver.id = browser_id
         if 'devtools/browser' not in options.ws_address:
             return is_headless, browser_id, True, True, driver
@@ -516,10 +530,16 @@ def run_browser(options):
         raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
     driver = (Driver(f'ws://{options.address}/devtools/browser/{browser_id}', None) if _S._debug is None
               else DebugDriver(f'ws://{options.address}/devtools/browser/{browser_id}', None))
-    browser_id = driver.run('Target.getBrowserContexts')
+    browser_id = driver.run('Target.getBrowserContexts', _debug=_S._debug)
     if 'error' in browser_id:
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
-    browser_id = browser_id['defaultBrowserContextId']
+    if 'defaultBrowserContextId' in browser_id:
+        browser_id = browser_id['defaultBrowserContextId']
+    else:
+        browser_id = driver.run('Target.getTargets', _debug=_S._debug)
+        if 'error' in browser_id:
+            raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
+        browser_id = browser_id['targetInfos'][0]['browserContextId']
 
     return is_headless, browser_id, command_lines, ws_only, driver
 

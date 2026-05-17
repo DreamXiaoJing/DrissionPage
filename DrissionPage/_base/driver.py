@@ -93,20 +93,10 @@ class Driver(object):
             elif msg.get('id') in self.method_results:
                 self.method_results[msg['id']].put(msg)
 
-    def attach(self, target_id):
-        sid = self.run('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId', None)
-        if not sid:
-            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
-        return sid
-
     def add_session_owner(self, session_id, obj):
         self._session_owner[session_id] = obj
 
     def remove_session_owner(self, session_id):
-        self._session_owner.pop(session_id, None)
-
-    def detach(self, session_id):
-        self.run('Target.detachFromTarget', sessionId=session_id, _timeout=0)
         self._session_owner.pop(session_id, None)
 
     def run(self, _method, _timeout=None, _session_id=None, _debug=False, **kwargs):

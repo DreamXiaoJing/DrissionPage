@@ -338,13 +338,13 @@ def get_edge_path():
     system = platform.lower()
     if system.startswith("win"):
         try:
-            import winreg
+            from winreg import OpenKey, QueryValue, HKEY_LOCAL_MACHINE
             reg_paths = [r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe",
                          r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe"]
             for reg_path in reg_paths:
                 try:
-                    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, reg_path) as key:
-                        path = winreg.QueryValue(key, None)
+                    with OpenKey(HKEY_LOCAL_MACHINE, reg_path) as key:
+                        path = QueryValue(key, None)
                         if path and os_path.exists(path):
                             return path
                 except FileNotFoundError:
