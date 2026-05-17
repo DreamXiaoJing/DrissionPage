@@ -136,6 +136,11 @@ class ChromiumTab(ChromiumBase, SessionPage):
         """返回通用timeout设置"""
         ...
 
+    @property
+    def rect(self) -> TabRect:
+        """返回获取窗口坐标和大小的对象"""
+        ...
+
     def get(self,
             url: str,
             show_errmsg: bool = False,

@@ -6,7 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from json import load, dump, JSONDecodeError
-from os import environ, path as os_path
+from os import environ, path as os_path, pathsep, X_OK, access
 from pathlib import Path
 from shutil import rmtree, copytree, Error as shutilError
 from subprocess import Popen, DEVNULL
@@ -18,7 +18,6 @@ from requests import Session
 
 from .settings import Settings as _S
 from .tools import port_is_using
-from .._configs.options_manage import OptionsManager
 from ..errors import BrowserConnectError
 
 
@@ -52,20 +51,19 @@ def connect_browser(opt):
             raise RuntimeError(_S._lang.join(_S._lang.SYS_BROWSER_ACTIVATED,
                                              'edge' if 'edge' in opt.browser_path.lower() else 'Chrome'))
         opt.set_user_data_path(path)
-    args, user_path = get_launch_args(opt)
 
+    args, user_path = get_launch_args(opt)
     if opt._new_env and not opt.system_user_path:
         rmtree(user_path, ignore_errors=True)
     set_prefs(opt)
     set_flags(opt)
-    try:
-        _run_browser(port, browser_path, args)
 
-    except FileNotFoundError:  # 传入的路径找不到，主动在ini文件、注册表、系统变量中找
-        browser_path = get_chrome_path(opt.ini_path)
-        if not browser_path:
-            raise FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
-        _run_browser(port, browser_path, args)
+    if not Path(browser_path).exists():
+        browser_path = get_edge_path() if 'edge' in browser_path.lower() else get_chrome_path()
+    if not Path(browser_path).exists():
+        FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
+
+    _run_browser(port, browser_path, args)
 
     if not test_connect(ip, port):
         raise BrowserConnectError(ADDRESS=address, TIP=_S._lang.BROWSER_CONNECT_ERR_INFO)
@@ -270,68 +268,73 @@ def _remove_arg_from_dict(target_dict: dict, arg: str) -> None:
         pass
 
 
-def get_chrome_path(ini_path):
-    # -----------从ini文件中获取--------------
-    if ini_path and Path(ini_path).exists():
-        path = OptionsManager(ini_path).chromium_options.get('browser_path', None)
-        if path and Path(path).is_file():
-            return str(path)
+def get_chrome_path():
+    system = platform.lower()
+    if system.startswith("win"):  # 注册表+常见路径
+        from winreg import OpenKey, QueryValue, HKEY_LOCAL_MACHINE
+        try:
+            reg_paths = [r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe",
+                         r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"]
+            for rp in reg_paths:
+                try:
+                    with OpenKey(HKEY_LOCAL_MACHINE, rp) as key:
+                        p = QueryValue(key, None)
+                        if p and Path(p).exists():
+                            return p
+                except Exception:
+                    continue
+        except ImportError:
+            pass
 
-    # -----------使用which获取-----------
-    from shutil import which
-    path = (which('chrome') or which('chromium') or which('google-chrome') or which('google-chrome-stable')
-            or which('google-chrome-unstable') or which('google-chrome-beta'))
-    if path:
-        return path
+        # 常见默认路径
+        local_appdata = environ.get("LOCALAPPDATA", "")
+        program_files = environ.get("PROGRAMFILES", "C:\\Program Files")
+        program_files_x86 = environ.get("PROGRAMFILES(X86)", "C:\\Program Files (x86)")
+        default_paths = [
+            Path(local_appdata) / "Google/Chrome/Application/chrome.exe",
+            Path(program_files) / "Google/Chrome/Application/chrome.exe",
+            Path(program_files_x86) / "Google/Chrome/Application/chrome.exe",
+        ]
+        for p in default_paths:
+            if p.exists():
+                return str(p)
 
-    # -----------从MAC和Linux默认路径获取-----------
-    sys = platform.lower()
-    if sys in ('macos', 'darwin'):
-        p = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-        return p if Path(p).exists() else None
-
-    elif sys == 'linux':
-        paths = ('/usr/bin/google-chrome', '/opt/google/chrome/google-chrome',
-                 '/user/lib/chromium-browser/chromium-browser')
-        for p in paths:
+    elif system in ('macos', 'darwin'):  # macOS：默认应用路径
+        mac_paths = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                     "/Applications/Chromium.app/Contents/MacOS/Chromium"]
+        for p in mac_paths:
             if Path(p).exists():
                 return p
-        return None
 
-    elif sys != 'windows':
-        return None
+    elif system == "linux":  # Linux：常见 bin 路径
+        linux_paths = ["/usr/bin/google-chrome",
+                       "/usr/bin/google-chrome-stable",
+                       "/usr/bin/chromium",
+                       "/usr/bin/chromium-browser",
+                       "/snap/bin/chromium"]
+        for p in linux_paths:
+            if Path(p).exists():
+                return p
 
-    # -----------从注册表中获取--------------
-    from winreg import OpenKey, EnumValue, CloseKey, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ
-    txt = r'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe'
-    try:
-        key = OpenKey(HKEY_CURRENT_USER, txt, reserved=0, access=KEY_READ)
-        k = EnumValue(key, 0)
-        CloseKey(key)
-        if k[1]:
-            return k[1]
+    # -------------------------- 从 PATH 查找 --------------------------
+    # 可执行文件名列表
+    if system.startswith('win'):
+        exe_names = ["chrome.exe", "google-chrome.exe"]
+    else:  # Linux / macOS
+        exe_names = ["chrome", "google-chrome", "chromium", "chromium-browser"]
 
-    except (FileNotFoundError, OSError):
-        try:
-            key = OpenKey(HKEY_LOCAL_MACHINE, txt, reserved=0, access=KEY_READ)
-            k = EnumValue(key, 0)
-            CloseKey(key)
-            if k[1]:
-                return k[1]
+    # 遍历 PATH 目录查找
+    path_dirs = environ.get("PATH", "").split(pathsep)
+    for d in path_dirs:
+        dir_path = Path(d)
+        if not dir_path.is_dir():
+            continue
+        for exe in exe_names:
+            exe_path = dir_path / exe
+            if exe_path.exists() and exe_path.is_file() and access(exe_path, X_OK):
+                return str(exe_path)
 
-        except (FileNotFoundError, OSError):
-            pass
-
-    # -----------从系统变量中获取--------------
-    for path in environ.get('PATH', '').split(';'):
-        path = Path(path) / 'chrome.exe'
-        try:
-            if path.exists():
-                return str(path)
-        except OSError:
-            pass
-
-    return None
+    raise RuntimeError(_S._lang.BROWSER_NOT_FOUND)
 
 
 def get_edge_path():
@@ -384,7 +387,7 @@ def get_edge_path():
             if os_path.exists(p):
                 return p
 
-    raise RuntimeError(_S._lang.CANNOT_FIND_EDGE)
+    raise RuntimeError(_S._lang.BROWSER_NOT_FOUND)
 
 
 def get_sys_Chrome_user_data_dir():

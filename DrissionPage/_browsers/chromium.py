@@ -88,7 +88,7 @@ class Chromium(Messenger):
             s.trust_env = False
             s.keep_alive = False
             ws = s.get(f'http://{self.address}/json/version', headers={'Connection': 'close'})
-            self.id = ws.json()['webSocketDebuggerUrl'].split('/')[-1]
+            self._browser_id = ws.json()['webSocketDebuggerUrl'].split('/')[-1]
             self._driver = Driver(self._ws_address, self) if _S._debug is None else DebugDriver(self._ws_address, self)
             ws.close()
             s.close()
@@ -482,18 +482,8 @@ def run_browser(options):
             raise
         except Exception as e:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=str(e)))
-        browser_id = driver.run('Target.getBrowserContexts', _debug=_S._debug)
-        if 'error' in browser_id:
-            raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
-        if 'defaultBrowserContextId' in browser_id:
-            browser_id = browser_id['defaultBrowserContextId']
-        else:
-            browser_id = driver.run('Target.getTargets', _debug=_S._debug)
-            if 'error' in browser_id:
-                raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
-            browser_id = browser_id['targetInfos'][0]['browserContextId']
+        browser_id = _get_browser_id(driver)
         is_headless = 'headless' in driver.run('Browser.getVersion', _debug=_S._debug)['userAgent'].lower()
-        driver.id = browser_id
         if 'devtools/browser' not in options.ws_address:
             return is_headless, browser_id, True, True, driver
 
@@ -530,6 +520,12 @@ def run_browser(options):
         raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
     driver = (Driver(f'ws://{options.address}/devtools/browser/{browser_id}', None) if _S._debug is None
               else DebugDriver(f'ws://{options.address}/devtools/browser/{browser_id}', None))
+    browser_id = _get_browser_id(driver)
+
+    return is_headless, browser_id, command_lines, ws_only, driver
+
+
+def _get_browser_id(driver):
     browser_id = driver.run('Target.getBrowserContexts', _debug=_S._debug)
     if 'error' in browser_id:
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
@@ -540,8 +536,7 @@ def run_browser(options):
         if 'error' in browser_id:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
         browser_id = browser_id['targetInfos'][0]['browserContextId']
-
-    return is_headless, browser_id, command_lines, ws_only, driver
+    return browser_id
 
 
 def _new_tab_by_js(browser: Chromium, url, new_window):
