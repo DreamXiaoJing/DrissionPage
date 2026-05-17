@@ -330,9 +330,14 @@ class Chromium(Messenger):
                 if ok:
                     break
 
-        if del_data and not self._chromium_options.is_auto_port and self._chromium_options.user_data_path:
-            path = Path(self._chromium_options.user_data_path)
-            rmtree(path, True)
+        if self._chromium_options.user_data_path and (self._chromium_options.is_auto_port or del_data):
+            end_time = perf_counter() + 5
+            while perf_counter() < end_time:
+                try:
+                    rmtree(self._chromium_options.user_data_path)
+                    break
+                except PermissionError:
+                    pass
 
     def _attach(self, target_id):
         sid = self._run_cdp('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId', None)
@@ -456,6 +461,7 @@ def handle_options(addr_or_opts):
             port, path = PortFinder(addr_or_opts.tmp_path).get_port(addr_or_opts.is_auto_port)
             addr_or_opts._address = f'127.0.0.1:{port}'
             addr_or_opts.set_user_data_path(path)
+            addr_or_opts._auto_port = True
         co = addr_or_opts
 
     elif isinstance(addr_or_opts, str) and ':' in addr_or_opts:

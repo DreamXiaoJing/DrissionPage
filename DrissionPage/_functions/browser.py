@@ -40,26 +40,25 @@ def connect_browser(opt):
             raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, ADDRESS=address)
 
     # ----------创建浏览器进程----------
-    if opt.system_user_path:
-        path = (Path(opt.tmp_path) if opt.tmp_path else Path(gettempdir()) / 'DrissionPage') / 'userData' / 'sys'
-        user_path = get_edge_user_data_dir() if 'edge' in opt.browser_path.lower() else get_sys_Chrome_user_data_dir()
-        try:
-            if path.exists():
-                rmtree(path)
-            copytree(user_path, path)
-        except shutilError:
-            raise RuntimeError(_S._lang.join(_S._lang.SYS_BROWSER_ACTIVATED,
-                                             'edge' if 'edge' in opt.browser_path.lower() else 'Chrome'))
-        opt.set_user_data_path(path)
-
     args, user_path = get_launch_args(opt)
-    if opt._new_env and not opt.system_user_path:
+    is_edge = 'edge' in opt.browser_path.lower()
+    if opt.system_user_path:
+        src_path = get_edge_user_data_dir() if is_edge else get_sys_Chrome_user_data_dir()
+        try:
+            if os_path.exists(user_path):
+                rmtree(user_path)
+            copytree(src_path, user_path)
+        except shutilError:
+            raise RuntimeError(_S._lang.join(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
+
+    elif opt._new_env or opt.is_auto_port:
         rmtree(user_path, ignore_errors=True)
+
     set_prefs(opt)
     set_flags(opt)
 
     if not Path(browser_path).exists():
-        browser_path = get_edge_path() if 'edge' in browser_path.lower() else get_chrome_path()
+        browser_path = get_edge_path() if is_edge else get_chrome_path()
     if not Path(browser_path).exists():
         FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
 
@@ -77,10 +76,8 @@ def get_launch_args(opt):
     for i in opt.arguments:
         if i.startswith(('--disable-extensions-except=', '--load-extension=', '--remote-debugging-port=')):
             continue
-        elif i.startswith('--user-data-dir'):
-            user_path = f'--user-data-dir={Path(i[16:]).resolve()}'
-            result.add(user_path)
-            continue
+        elif i.startswith('--user-data-dir='):
+            user_path = Path(i[16:]).resolve()
         elif i.startswith('--user-agent='):
             opt._ua_set = True
         result.add(i)
