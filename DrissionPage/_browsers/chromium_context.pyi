@@ -21,3 +21,7 @@ class ChromiumContext(object):
 
     def new_tab(self) -> ChromiumTab:
         ...
+
+    def close(self) -> None:
+        """"""
+        ...

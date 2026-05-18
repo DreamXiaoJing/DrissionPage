@@ -1,12 +1,14 @@
 # -*- coding:utf-8 -*-
+from typing import Optional
+
 from .._browsers.chromium import Chromium
 
 
 class BrowserPermSetter(object):
     _owner: Chromium = ...
-    _cid: str = ...
+    _context_id: Optional[str] = ...
 
-    def __init__(self, owner: Chromium):
+    def __init__(self, owner: Chromium, context_id: Optional[str] = None):
         ...
 
     def geolocation(self, allow: bool = True) -> None:

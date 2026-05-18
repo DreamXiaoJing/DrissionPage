@@ -12,7 +12,6 @@ from threading import Lock
 from time import sleep, perf_counter
 
 from requests import Session
-from websocket import WebSocketBadStatusException
 
 from .chromium_context import ChromiumContext
 from .._base.base import Messenger
@@ -295,6 +294,9 @@ class Chromium(Messenger):
 
     def quit(self, timeout=5, force=False, del_data=False):
         pids = None
+        for tab in self._tabs.objects:
+            tab._stop_messenger()
+        self._tabs.clear()
         try:
             if force:
                 pids = [pid['id'] for pid in self._run_cdp('SystemInfo.getProcessInfo')['processInfo']]
@@ -302,10 +304,7 @@ class Chromium(Messenger):
         except PageDisconnectedError:
             pass
         self._stop_messenger()
-        self._tabs.clear()
 
-        for tab in self._tabs.objects:
-            tab._stop_messenger()
         if not self.address.startswith('127.0.0.1'):
             return
 
@@ -351,7 +350,7 @@ class Chromium(Messenger):
         return sid
 
     def _detach(self, session_id):
-        self._run_cdp('Target.detachFromTarget', sessionId=session_id, _timeout=0)
+        self._run_cdp('Target.detachFromTarget', sessionId=session_id, _timeout=0, _ignore=True)
         self._driver.remove_session_owner(session_id)
 
     def _get_session_id(self, target_id, obj=None):
@@ -416,15 +415,12 @@ class Chromium(Messenger):
         if (kwargs['targetInfo']['type'] in ('page', 'webview')
                 and kwargs['targetInfo']['targetId'] not in self._tabs.target_ids
                 and not kwargs['targetInfo']['url'].startswith('devtools://')):
-            try:
-                tab_id = kwargs['targetInfo']['targetId']
-                self._tabs.add_frame(tab_id, tab_id)
-                sid = self._attach(tab_id)
-                self._tabs.add(sid, tab_id, kwargs['targetInfo'].get('openerId', None))
-                self._tabs._tab_first_session[tab_id] = sid
-                self._newest_tab_id = tab_id
-            except WebSocketBadStatusException:
-                pass
+            tab_id = kwargs['targetInfo']['targetId']
+            self._tabs.add_frame(tab_id, tab_id)
+            sid = self._attach(tab_id)
+            self._tabs.add(sid, tab_id, kwargs['targetInfo'].get('openerId', None))
+            self._tabs._tab_first_session[tab_id] = sid
+            self._newest_tab_id = tab_id
 
     def _onTargetDestroyed(self, **kwargs):
         tab_id = kwargs['targetId']

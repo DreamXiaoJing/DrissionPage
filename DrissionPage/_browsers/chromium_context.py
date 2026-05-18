@@ -16,3 +16,6 @@ class ChromiumContext(object):
     def new_tab(self, url=None, new_window=False, background=False, hidden=False):
         return self.browser._new_tab(url=url, new_window=new_window, background=background,
                                      hidden=hidden, context_id=self._context_id)
+
+    def close(self):
+        self.browser._run_cdp('Target.disposeBrowserContext', browserContextId=self._context_id)
