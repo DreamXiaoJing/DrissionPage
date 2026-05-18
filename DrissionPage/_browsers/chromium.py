@@ -14,6 +14,7 @@ from time import sleep, perf_counter
 from requests import Session
 from websocket import WebSocketBadStatusException
 
+from .chromium_context import ChromiumContext
 from .._base.base import Messenger
 from .._base.driver import Driver, DebugDriver
 from .._configs.chromium_options import ChromiumOptions
@@ -28,8 +29,6 @@ from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
 from .._units.waiter import BrowserWaiter
 from ..errors import BrowserConnectError, CDPError, PageDisconnectedError, IncorrectURLError
-
-__ERROR__ = 'error'
 
 
 class Chromium(Messenger):
@@ -191,18 +190,22 @@ class Chromium(Messenger):
         return self._get_tab(id_or_num=self.tab_ids[0], as_id=not _S.singleton_tab_obj)
 
     def cookies(self, all_info=False):
-        cks = self._run_cdp(f'Storage.getCookies')['cookies']
+        cks = self._run_cdp('Storage.getCookies')['cookies']
         r = cks if all_info else [{'name': c['name'], 'value': c['value'], 'domain': c['domain']} for c in cks]
         return CookiesList(r)
 
-    def new_context(self, proxy=None, ):
+    def new_context(self, proxy=None):
         if proxy:
-            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True, proxyServer=proxy)
+            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True,
+                                proxyServer=proxy)['browserContextId']
         else:
-            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True)
-        return bid
+            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True)['browserContextId']
+        return ChromiumContext(self, bid)
 
     def new_tab(self, url=None, new_window=False, background=False, hidden=False):
+        return self._new_tab(url=url, new_window=new_window, background=background, hidden=hidden)
+
+    def _new_tab(self, url=None, new_window=False, background=False, hidden=False, context_id=None):
         kwargs = {'url': ''}
         if hidden:
             kwargs['hidden'] = True
@@ -211,6 +214,8 @@ class Chromium(Messenger):
                 kwargs['newWindow'] = True
             if background:
                 kwargs['background'] = True
+        if context_id:
+            kwargs['browserContextId'] = context_id
 
         if self.states.is_incognito:
             return _new_tab_by_js(self, url, new_window)
@@ -337,7 +342,7 @@ class Chromium(Messenger):
                     rmtree(self._chromium_options.user_data_path)
                     break
                 except PermissionError:
-                    pass
+                    sleep(.01)
 
     def _attach(self, target_id):
         sid = self._run_cdp('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId', None)

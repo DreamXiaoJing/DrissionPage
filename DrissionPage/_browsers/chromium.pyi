@@ -8,6 +8,7 @@
 from threading import Lock
 from typing import List, Optional, Set, Dict, Union, Tuple, Literal, Any, Callable, Iterable
 
+from .chromium_context import ChromiumContext
 from .._base.base import Messenger
 from .._base.driver import Driver
 from .._configs.chromium_options import ChromiumOptions
@@ -146,6 +147,13 @@ class Chromium(Messenger):
         """
         ...
 
+    def new_context(self, proxy: str = None) -> ChromiumContext:
+        """新建一个浏览器上下文
+        :param proxy: 代理服务器
+        :return: ChromiumContext对象
+        """
+        ...
+
     def new_tab(self,
                 url: str = None,
                 new_window: bool = False,
@@ -156,6 +164,22 @@ class Chromium(Messenger):
         :param new_window: 是否在新窗口打开标签页
         :param background: 是否不激活新标签页，如new_window为True则无效
         :param hidden: 是否隐藏，为True时忽略new_window和background参数
+        :return: 新标签页对象
+        """
+        ...
+
+    def _new_tab(self,
+                url: str = None,
+                new_window: bool = False,
+                background: bool = False,
+                hidden: bool = False,
+                 context_id:str=None) -> ChromiumTab:
+        """新建一个标签页
+        :param url: 新标签页跳转到的网址
+        :param new_window: 是否在新窗口打开标签页
+        :param background: 是否不激活新标签页，如new_window为True则无效
+        :param hidden: 是否隐藏，为True时忽略new_window和background参数
+        :param context_id: 浏览器上下文id
         :return: 新标签页对象
         """
         ...
@@ -236,14 +260,14 @@ class Chromium(Messenger):
         """
         ...
 
-    def _attach(self, target_id:str) -> str:
+    def _attach(self, target_id: str) -> str:
         """把target附加到连接并返回session id
         :param target_id: target id
         :return: session id
         """
         ...
 
-    def _detach(self, session_id:str) -> None:
+    def _detach(self, session_id: str) -> None:
         """把session连接移除
         :param session_id: session id
         :return: None
