@@ -76,6 +76,9 @@ class Chromium(Messenger):
         self._event_handlers = {'Target.targetDestroyed': self._onTargetDestroyed,
                                 'Target.targetCreated': self._onTargetCreated,
                                 'Target.detachedFromTarget': self._onDetachedFromTarget}
+        self._context = None
+        self._tabs = Tabs()
+        self._driver.owner = self
 
         if (not self._ws_only
                 and (not self._chromium_options._ua_set and self._is_headless != self._chromium_options.is_headless)
@@ -86,13 +89,15 @@ class Chromium(Messenger):
             s.trust_env = False
             s.keep_alive = False
             ws = s.get(f'http://{self.address}/json/version', headers={'Connection': 'close'})
-            self._browser_id = ws.json()['webSocketDebuggerUrl'].split('/')[-1]
+            self._ws_address = ws.json()['webSocketDebuggerUrl']
             self._driver = Driver(self._ws_address, self) if _S._debug is None else DebugDriver(self._ws_address, self)
+            self._browser_id = _get_browser_id(self._driver)
             ws.close()
             s.close()
             self._is_exists = False
+            self._tabs = Tabs()
 
-        self._tabs = Tabs()
+        self._context_id = None
         self._start_messenger()
         self._driver.add_session_owner(None, self)
         self._driver.owner = self
@@ -120,6 +125,12 @@ class Chromium(Messenger):
             tab = self.get_tab(url='chrome://privacy-sandbox-dialog/notice')
             if tab:
                 close_privacy_dialog(tab)
+
+    @property
+    def context(self):
+        if not self._context:
+            self._context = ChromiumContext(self, self._browser_id)
+        return self._context
 
     @property
     def id(self):

@@ -33,6 +33,8 @@ class Chromium(Messenger):
     version: str = ...
     retry_times: int = ...
     retry_interval: float = ...
+    _context: Optional[ChromiumContext] = ...
+    _context_id: Optional[str] = ...
 
     _set: Optional[BrowserSetter] = ...
     _wait: Optional[BrowserWaiter] = ...
@@ -72,6 +74,11 @@ class Chromium(Messenger):
         :param addr_or_opts: 浏览器地址:端口、ws地址、ChromiumOptions对象或端口数字（int）
         :param session_options: 使用双模Tab时使用的默认Session配置，为None使用ini文件配置，为False不从ini读取
         """
+        ...
+
+    @property
+    def context(self) -> ChromiumContext:
+        """返回当前浏览器默认的BrowserContext"""
         ...
 
     @property
@@ -169,11 +176,11 @@ class Chromium(Messenger):
         ...
 
     def _new_tab(self,
-                url: str = None,
-                new_window: bool = False,
-                background: bool = False,
-                hidden: bool = False,
-                 context_id:str=None) -> ChromiumTab:
+                 url: str = None,
+                 new_window: bool = False,
+                 background: bool = False,
+                 hidden: bool = False,
+                 context_id: str = None) -> ChromiumTab:
         """新建一个标签页
         :param url: 新标签页跳转到的网址
         :param new_window: 是否在新窗口打开标签页
