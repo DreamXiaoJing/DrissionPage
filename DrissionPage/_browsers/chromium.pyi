@@ -30,6 +30,7 @@ class Chromium(Messenger):
     _browser_id: str = ...
     address: str = ...
     _ws_address: str = ...
+    _incognito: bool = ...
     version: str = ...
     retry_times: int = ...
     retry_interval: float = ...
@@ -132,31 +133,42 @@ class Chromium(Messenger):
         ...
 
     @property
-    def tabs_count(self) -> int:
-        """返回标签页数量，只统计page、webview类型"""
-        ...
-
-    @property
     def tab_ids(self) -> List[str]:
-        """返回所有标签页id组成的列表，只统计page、webview类型"""
+        """返回默认浏览器上下文所有标签页id组成的列表，只统计page、webview类型"""
         ...
 
     @property
     def latest_tab(self) -> Union[ChromiumTab, str]:
-        """返回最新的标签页，最新标签页指最后创建或最后被激活的
+        """返回默认浏览器上下文最新的标签页，最新标签页指最后创建或最后被激活的
         当Settings.singleton_tab_obj==True时返回Tab对象，否则返回tab id"""
         ...
 
+    def _tab_ids(self, context_id: str) -> List[str]:
+        """执行获取所有id操作
+        :param context_id: 指定上下文id
+        :return: 标签页id组成的列表
+        """
+        ...
+
     def cookies(self, all_info: bool = False) -> CookiesList:
-        """以list格式返回所有域名的cookies
+        """以list格式返回默认上下文所有域名的cookies
         :param all_info: 是否返回所有内容，False则只返回name, value, domain
         :return: cookies组成的列表
         """
         ...
 
-    def new_context(self, proxy: str = None) -> ChromiumContext:
+    def _cookies(self, all_info: bool = False, context_id: Optional[str] = None) -> CookiesList:
+        """以list格式返回指定上下文所有域名的cookies
+        :param all_info: 是否返回所有内容，False则只返回name, value, domain
+        :param context_id: context id
+        :return: cookies组成的列表
+        """
+        ...
+
+    def new_context(self, proxy: str = None, auto_close:bool=True) -> ChromiumContext:
         """新建一个浏览器上下文
         :param proxy: 代理服务器
+        :param auto_close: 是否随接管结束自动关闭
         :return: ChromiumContext对象
         """
         ...
@@ -180,13 +192,15 @@ class Chromium(Messenger):
                  new_window: bool = False,
                  background: bool = False,
                  hidden: bool = False,
-                 context_id: str = None) -> ChromiumTab:
+                 context_id: str = None,
+                 is_browser=True) -> ChromiumTab:
         """新建一个标签页
         :param url: 新标签页跳转到的网址
         :param new_window: 是否在新窗口打开标签页
         :param background: 是否不激活新标签页，如new_window为True则无效
         :param hidden: 是否隐藏，为True时忽略new_window和background参数
         :param context_id: 浏览器上下文id
+        :param is_browser: 调用此函数的是否浏览器自己
         :return: 新标签页对象
         """
         ...
@@ -197,7 +211,7 @@ class Chromium(Messenger):
                 url: str = None,
                 tab_type: Union[str, list, tuple, None] = 'page',
                 as_id: bool = False) -> Union[ChromiumTab, str]:
-        """获取一个标签页对象，id_or_num不为None时，后面几个参数无效
+        """在默认浏览器上下文获取一个标签页对象，id_or_num不为None时，后面几个参数无效
         :param id_or_num: 要获取的标签页id或序号，序号从1开始，可传入负数获取倒数第几个，不是视觉排列顺序，而是激活顺序
         :param title: 要匹配title的文本，模糊匹配，为None则匹配所有
         :param url: 要匹配url的文本，模糊匹配，为None则匹配所有
@@ -212,7 +226,7 @@ class Chromium(Messenger):
                  url: str = None,
                  tab_type: Union[str, list, tuple] = 'page',
                  as_id: bool = False) -> List[Union[ChromiumTab, str]]:
-        """查找符合条件的tab，返回它们组成的列表，title和url是与关系
+        """在默认浏览器上下文查找符合条件的tab，返回它们组成的列表，title和url是与关系
         :param title: 要匹配title的文本
         :param url: 要匹配url的文本
         :param tab_type: tab类型，可用列表输入多个
@@ -290,12 +304,14 @@ class Chromium(Messenger):
         ...
 
     def _get_tab(self,
+                 context_id: str,
                  id_or_num: Union[str, int] = None,
                  title: str = None,
                  url: str = None,
                  tab_type: Union[str, list, tuple] = 'page',
                  as_id: bool = False) -> Union[ChromiumTab, str]:
         """获取一个标签页对象，id_or_num不为None时，后面几个参数无效
+        :param context_id: context id
         :param id_or_num: 要获取的标签页id或序号，序号从1开始，可传入负数获取倒数第几个，不是视觉排列顺序，而是激活顺序
         :param title: 要匹配title的文本，模糊匹配，为None则匹配所有
         :param url: 要匹配url的文本，模糊匹配，为None则匹配所有
@@ -306,11 +322,13 @@ class Chromium(Messenger):
         ...
 
     def _get_tabs(self,
+                  context_id: str,
                   title: str = None,
                   url: str = None,
                   tab_type: Union[str, list, tuple] = 'page',
                   as_id: bool = False) -> List[Union[ChromiumTab, str]]:
         """查找符合条件的tab，返回它们组成的列表，title和url是与关系
+        :param context_id: context id
         :param title: 要匹配title的文本
         :param url: 要匹配url的文本
         :param tab_type: tab类型，可用列表输入多个
@@ -336,10 +354,10 @@ def handle_options(addr_or_opts: Union[str, ChromiumOptions, Driver]):
     ...
 
 
-def run_browser(options: ChromiumOptions) -> Tuple[bool, str, Optional[str], bool, Driver]:
+def run_browser(options: ChromiumOptions) -> Tuple[bool, str, Optional[str], bool, Driver, bool]:
     """连接浏览器
     :param options: ChromiumOptions对象
-    :return: 返回(是否无头, 浏览器id, 命令行参数（接管的返回None）, 是否只能用ws连接, 浏览器连接驱动)
+    :return: 返回(是否无头, 浏览器id, 命令行参数（接管的返回None）, 是否只能用ws连接, 浏览器连接驱动, 是否无痕模式)
     """
     ...
 

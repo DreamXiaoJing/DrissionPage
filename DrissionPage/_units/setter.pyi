@@ -16,6 +16,7 @@ from .perm_setter import BrowserPermSetter
 from .scroller import PageScroller
 from .._base.base import BasePage
 from .._browsers.chromium import Chromium
+from .._browsers.chromium_context import ChromiumContext
 from .._elements.chromium_element import ChromiumElement
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_frame import ChromiumFrame
@@ -227,15 +228,12 @@ class BrowserBaseSetter(BaseSetter):
         ...
 
 
-class BrowserSetter(BrowserBaseSetter):
-    _owner: Chromium = ...
-    _cookies_setter: BrowserCookiesSetter = ...
+class BrowserContextSetter(object):
+    _owner: ChromiumContext = ...
     _perm_setter: Optional[BrowserPermSetter] = ...
+    _cookies_setter: Optional[BrowserCookiesSetter] = ...
 
-    def __init__(self, owner: Chromium):
-        """
-        :param owner: Chromium对象
-        """
+    def __init__(self, owner: ChromiumContext):
         ...
 
     @property
@@ -246,6 +244,18 @@ class BrowserSetter(BrowserBaseSetter):
     @property
     def cookies(self) -> BrowserCookiesSetter:
         """返回用于设置cookies的对象"""
+        ...
+
+
+class BrowserSetter(BrowserContextSetter, BrowserBaseSetter):
+    _owner: Chromium = ...
+    _cookies_setter: BrowserCookiesSetter = ...
+    _perm_setter: Optional[BrowserPermSetter] = ...
+
+    def __init__(self, owner: Chromium):
+        """
+        :param owner: Chromium对象
+        """
         ...
 
     @property

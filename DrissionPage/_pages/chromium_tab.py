@@ -23,7 +23,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
     _TABS = {}
     _lock = Lock()
 
-    def __new__(cls, browser, tab_id):
+    def __new__(cls, browser, tab_id, context_id):
         with cls._lock:
             if _S.singleton_tab_obj and tab_id in cls._TABS:
                 r = cls._TABS[tab_id]
@@ -34,7 +34,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
             cls._TABS[tab_id] = r
             return r
 
-    def __init__(self, browser, tab_id):
+    def __init__(self, browser, tab_id, context_id):
         if _S.singleton_tab_obj and hasattr(self, '_created'):
             return
         self._created = True
@@ -42,7 +42,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         self._mode_obj = super()
         self._response = None
         self._encoding = None
-        super().__init__(browser, tab_id)
+        super().__init__(browser, tab_id, context_id)
         self._tab = self
         self._type = 'ChromiumTab'
 
@@ -117,6 +117,9 @@ class ChromiumTab(ChromiumBase, SessionPage):
     @property
     def timeout(self):
         return self.timeouts.base if self._d_mode else self._timeout
+
+    def activate(self):
+        self.browser._run_cdp('Target.activateTarget', targetId=self._target_id)
 
     def get(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
         if self._d_mode:

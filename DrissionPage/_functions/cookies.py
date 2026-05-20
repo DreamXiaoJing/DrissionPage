@@ -92,7 +92,10 @@ def set_browser_cookies(browser, cookies):
         if 'domain' not in cookie and 'url' not in cookie:
             raise ValueError(_S._lang.join(_S._lang.NEED_DOMAIN2, cookie=cookie))
         c.append(format_cookie(cookie))
-    browser._run_cdp('Storage.setCookies', cookies=c)
+    if browser._context_id:
+        browser._run_cdp('Storage.setCookies', cookies=c, browserContextId=browser._context_id)
+    else:
+        browser._run_cdp('Storage.setCookies', cookies=c)
 
 
 def set_tab_cookies(page, cookies):

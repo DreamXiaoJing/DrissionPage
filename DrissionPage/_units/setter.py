@@ -103,6 +103,25 @@ class SessionPageSetter(BaseSetter):
         self._owner.session.mount(url, adapter)
 
 
+class BrowserContextSetter(object):
+    def __init__(self, owner):
+        self._owner = owner
+        self._perm_setter = None
+        self._cookies_setter = None
+
+    @property
+    def perm(self):
+        if self._perm_setter is None:
+            self._perm_setter = BrowserPermSetter(self._owner, self._owner._context_id)
+        return self._perm_setter
+
+    @property
+    def cookies(self):
+        if self._cookies_setter is None:
+            self._cookies_setter = BrowserCookiesSetter(self._owner, self._owner._context_id)
+        return self._cookies_setter
+
+
 class BrowserBaseSetter(BaseSetter):
     def __init__(self, owner):
         super().__init__(owner)
@@ -123,23 +142,7 @@ class BrowserBaseSetter(BaseSetter):
             self._owner.timeouts.script = script
 
 
-class BrowserSetter(BrowserBaseSetter):
-    def __init__(self, owner):
-        super().__init__(owner)
-        self._perm_setter = None
-
-    @property
-    def cookies(self):
-        if self._cookies_setter is None:
-            self._cookies_setter = BrowserCookiesSetter(self._owner)
-        return self._cookies_setter
-
-    @property
-    def perm(self):
-        if self._perm_setter is None:
-            self._perm_setter = BrowserPermSetter(self._owner, None)
-        return self._perm_setter
-
+class BrowserSetter(BrowserContextSetter, BrowserBaseSetter):
     def auto_handle_alert(self, on_off=True, accept=True):
         self._owner._auto_handle_alert = None if on_off is None else accept if on_off else 'close'
 

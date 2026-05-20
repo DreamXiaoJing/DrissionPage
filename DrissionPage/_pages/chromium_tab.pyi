@@ -35,17 +35,19 @@ class ChromiumTab(ChromiumBase, SessionPage):
     _set: ChromiumTabSetter = ...
     _mode_obj: Union[ChromiumBase, SessionPage] = ...
 
-    def __new__(cls, browser: Chromium, tab_id: str):
+    def __new__(cls, browser: Chromium, tab_id: str, context_id: Optional[str]):
         """
         :param browser: Browser对象
         :param tab_id: 标签页id
+        :param context_id: context id
         """
         ...
 
-    def __init__(self, browser: Chromium, tab_id: str):
+    def __init__(self, browser: Chromium, tab_id: str, context_id: Optional[str]):
         """
         :param browser: Browser对象
         :param tab_id: 标签页id
+        :param context_id: context id
         """
         ...
 
@@ -139,6 +141,10 @@ class ChromiumTab(ChromiumBase, SessionPage):
     @property
     def rect(self) -> TabRect:
         """返回获取窗口坐标和大小的对象"""
+        ...
+
+    def activate(self) -> None:
+        """使标签页显示到前端"""
         ...
 
     def get(self,

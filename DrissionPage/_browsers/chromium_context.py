@@ -1,21 +1,44 @@
 # -*- coding:utf-8 -*-
-from .._functions.cookies import CookiesList
+from .._functions.settings import Settings as _S
+from .._units.setter import BrowserContextSetter
 
 
 class ChromiumContext(object):
-    def __init__(self, browser, cid):
+    def __init__(self, browser, context_id):
         self.browser = browser
-        self._context_id = cid
+        self._context_id = context_id
         self._set = None
 
+    @property
+    def set(self):
+        if self._set is None:
+            self._set = BrowserContextSetter(self)
+        return self._set
+
+    @property
+    def tab_ids(self):
+        return self.browser._tab_ids(self._context_id)
+
+    @property
+    def latest_tab(self):
+        return self.browser._get_tab(self._context_id, id_or_num=self.tab_ids[0], as_id=not _S.singleton_tab_obj)
+
     def cookies(self, all_info=False):
-        cks = self.browser._run_cdp('Storage.getCookies', browserContextId=self._context_id)['cookies']
-        r = cks if all_info else [{'name': c['name'], 'value': c['value'], 'domain': c['domain']} for c in cks]
-        return CookiesList(r)
+        return self.browser._cookies(all_info=all_info, context_id=self._context_id)
 
     def new_tab(self, url=None, new_window=False, background=False, hidden=False):
         return self.browser._new_tab(url=url, new_window=new_window, background=background,
-                                     hidden=hidden, context_id=self._context_id)
+                                     hidden=hidden, context_id=self._context_id, is_browser=False)
+
+    def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page'):
+        return self.browser._get_tab(self._context_id, id_or_num=id_or_num, title=title,
+                                     url=url, tab_type=tab_type, as_id=False)
+
+    def get_tabs(self, title=None, url=None, tab_type='page'):
+        return self.browser._get_tabs(self._context_id, title=title, url=url, tab_type=tab_type, as_id=False)
 
     def close(self):
         self.browser._run_cdp('Target.disposeBrowserContext', browserContextId=self._context_id)
+
+    def _run_cdp(self, cmd, _ignore=None, **cmd_args):
+        return self.browser._run_cdp(cmd, _ignore=_ignore, **cmd_args)

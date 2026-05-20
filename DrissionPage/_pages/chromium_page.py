@@ -33,8 +33,8 @@ class ChromiumPage(ChromiumTab):
     def __init__(self, addr_or_opts=None, tab_id=None):
         self.tab = self
         if not tab_id:
-            tab_id = self._browser._get_tab(as_id=True)
-        ChromiumTab.__init__(self, self._browser, tab_id)
+            tab_id = self._browser._get_tab(as_id=True, context_id=self.browser._browser_id)
+        ChromiumTab.__init__(self, self._browser, tab_id, context_id=self.browser._browser_id)
         self._type = 'ChromiumPage'
         self._tab = self
         self._browser._dl_mgr._page_id = self.tab_id
@@ -64,7 +64,8 @@ class ChromiumPage(ChromiumTab):
 
     @property
     def latest_tab(self):
-        return self._browser._get_tab(id_or_num=self.tab_ids[0], as_id=not Settings.singleton_tab_obj)
+        return self._browser._get_tab(id_or_num=self.tab_ids[0], as_id=not Settings.singleton_tab_obj,
+                                      context_id=self.browser._browser_id)
 
     @property
     def process_id(self):
@@ -80,7 +81,7 @@ class ChromiumPage(ChromiumTab):
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
         return self._browser._get_tab(id_or_num=id_or_num, title=title, url=url,
-                                      tab_type=tab_type, as_id=as_id)
+                                      tab_type=tab_type, as_id=as_id, context_id=self.browser._browser_id)
 
     def get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
         return self._browser._get_tabs(title=title, url=url, tab_type=tab_type, as_id=as_id)

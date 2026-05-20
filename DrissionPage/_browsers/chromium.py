@@ -27,7 +27,7 @@ from .._units.downloader import DownloadManager
 from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
 from .._units.waiter import BrowserWaiter
-from ..errors import BrowserConnectError, CDPError, PageDisconnectedError, IncorrectURLError
+from ..errors import BrowserConnectError, PageDisconnectedError, CDPError, IncorrectURLError
 
 
 class Chromium(Messenger):
@@ -37,13 +37,14 @@ class Chromium(Messenger):
     def __new__(cls, addr_or_opts=None, session_options=None):
         opt = handle_options(addr_or_opts)
         with cls._lock:
-            is_headless, browser_id, command_lines, ws_only, driver = run_browser(opt)
+            is_headless, browser_id, command_lines, ws_only, driver, incognito = run_browser(opt)
             if browser_id in cls._BROWSERS:
                 return cls._BROWSERS[browser_id]
             o = object.__new__(cls)
             o._driver = driver
             o._chromium_options = opt
             o._is_headless = is_headless
+            o._incognito = incognito
             o._ws_only = ws_only
             o._browser_id = browser_id
             o._is_exists, o._command_lines = (False, command_lines) if command_lines else (True, '')
@@ -91,7 +92,7 @@ class Chromium(Messenger):
             ws = s.get(f'http://{self.address}/json/version', headers={'Connection': 'close'})
             self._ws_address = ws.json()['webSocketDebuggerUrl']
             self._driver = Driver(self._ws_address, self) if _S._debug is None else DebugDriver(self._ws_address, self)
-            self._browser_id = _get_browser_id(self._driver)
+            self._browser_id = _get_browser_id(self._driver, self._incognito)
             ws.close()
             s.close()
             self._is_exists = False
@@ -179,43 +180,44 @@ class Chromium(Messenger):
         return self._wait
 
     @property
-    def tabs_count(self):
-        j = self._run_cdp('Target.getTargets')['targetInfos']  # 不要改用get，避免卡死
-        return len([i for i in j if i['type'] in ('page', 'webview') and
-                    not i['url'].startswith(('devtools://', 'chrome://newtab-footer'))])
-
-    @property
     def tab_ids(self):
-        if self._ws_only:
-            return [i['targetId'] for i in self._run_cdp('Target.getTargets')['targetInfos']
-                    if i['type'] in ('page', 'webview') and not i['url'].startswith(('devtools://',
-                                                                                     'chrome://newtab-footer'))]
-        else:
-            return [i['id'] for i in self._driver.get(f'http://{self.address}/json').json()
-                    if i['type'] in ('page', 'webview') and not i['url'].startswith(('devtools://',
-                                                                                     'chrome://newtab-footer'))]
+        return self._tab_ids(self._browser_id)
 
     @property
     def latest_tab(self):
-        return self._get_tab(id_or_num=self.tab_ids[0], as_id=not _S.singleton_tab_obj)
+        return self._get_tab(self._browser_id, id_or_num=self.tab_ids[0], as_id=not _S.singleton_tab_obj)
+
+    def _tab_ids(self, context_id):
+        tabs = [i['targetId'] for i in self._run_cdp('Target.getTargets')['targetInfos']
+                if i['browserContextId'] == context_id and i['type'] in ('page', 'webview')
+                and not i['url'].startswith(('devtools://', 'chrome://newtab-footer'))]
+        return tabs if self._ws_only else [i['id'] for i in self._driver.get(f'http://{self.address}/json').json()
+                                           if i['id'] in tabs]
 
     def cookies(self, all_info=False):
-        cks = self._run_cdp('Storage.getCookies')['cookies']
+        return self._cookies(all_info=all_info)
+
+    def _cookies(self, all_info=False, context_id=None):
+        if context_id:
+            cks = self._run_cdp('Storage.getCookies', browserContextId=context_id)['cookies']
+        else:
+            cks = self._run_cdp('Storage.getCookies')['cookies']
         r = cks if all_info else [{'name': c['name'], 'value': c['value'], 'domain': c['domain']} for c in cks]
         return CookiesList(r)
 
-    def new_context(self, proxy=None):
+    def new_context(self, proxy=None, auto_close=True):
         if proxy:
-            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True,
+            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close,
                                 proxyServer=proxy)['browserContextId']
         else:
-            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=True)['browserContextId']
+            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close)['browserContextId']
         return ChromiumContext(self, bid)
 
     def new_tab(self, url=None, new_window=False, background=False, hidden=False):
-        return self._new_tab(url=url, new_window=new_window, background=background, hidden=hidden)
+        return self._new_tab(url=url, new_window=new_window, background=background, hidden=hidden,
+                             context_id=self._browser_id)
 
-    def _new_tab(self, url=None, new_window=False, background=False, hidden=False, context_id=None):
+    def _new_tab(self, url=None, new_window=False, background=False, hidden=False, context_id=None, is_browser=True):
         kwargs = {'url': ''}
         if hidden:
             kwargs['hidden'] = True
@@ -227,13 +229,13 @@ class Chromium(Messenger):
         if context_id:
             kwargs['browserContextId'] = context_id
 
-        if self.states.is_incognito:
-            return _new_tab_by_js(self, url, new_window)
+        if self.states.is_incognito and is_browser:
+            return _new_tab_by_js(self, url, new_window, context_id)
         else:
             try:
                 tab = self._run_cdp('Target.createTarget', **kwargs)['targetId']
             except CDPError:
-                return _new_tab_by_js(self, url, new_window)
+                return _new_tab_by_js(self, url, new_window, context_id)
 
         if not hidden:
             while self.states.is_alive:
@@ -242,16 +244,17 @@ class Chromium(Messenger):
                 sleep(.01)
             else:
                 raise BrowserConnectError(_S._lang.BROWSER_DISCONNECTED)
-        tab = ChromiumTab(self, tab)
+        tab = ChromiumTab(self, tab, context_id)
         if url:
             tab.get(url)
         return tab
 
     def get_tab(self, id_or_num=None, title=None, url=None, tab_type='page'):
-        return self._get_tab(id_or_num=id_or_num, title=title, url=url, tab_type=tab_type, as_id=False)
+        return self._get_tab(self._browser_id, id_or_num=id_or_num, title=title,
+                             url=url, tab_type=tab_type, as_id=False)
 
     def get_tabs(self, title=None, url=None, tab_type='page'):
-        return self._get_tabs(title=title, url=url, tab_type=tab_type, as_id=False)
+        return self._get_tabs(self._browser_id, title=title, url=url, tab_type=tab_type, as_id=False)
 
     def close_tabs(self, tabs_or_ids, others=False):
         if isinstance(tabs_or_ids, str):
@@ -375,22 +378,22 @@ class Chromium(Messenger):
             self._driver.add_session_owner(sid, obj)
         return sid
 
-    def _get_tab(self, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
+    def _get_tab(self, context_id, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
         if id_or_num is not None:
             if isinstance(id_or_num, int):
                 id_or_num = self.tab_ids[id_or_num - 1 if id_or_num > 0 else id_or_num]
             elif isinstance(id_or_num, ChromiumTab):
-                return id_or_num.tab_id if as_id else ChromiumTab(self, id_or_num.tab_id)
+                return id_or_num.tab_id if as_id else ChromiumTab(self, id_or_num.tab_id, context_id)
             else:
                 j = self._run_cdp('Target.getTargets')['targetInfos']
-                if id_or_num not in [i['targetId'] for i in j]:
+                if id_or_num not in [i['targetId'] for i in j if i['browserContextId'] == context_id]:
                     raise RuntimeError(_S._lang.join(_S._lang.NO_SUCH_TAB, ARG=id_or_num, ALL_TABS=self.tab_ids))
 
         elif title == url is None and tab_type == 'page':
             id_or_num = self.tab_ids[0]
 
         else:
-            tabs = self._get_tabs(title=title, url=url, tab_type=tab_type, as_id=True)
+            tabs = self._get_tabs(context_id, title=title, url=url, tab_type=tab_type, as_id=True)
             if tabs:
                 id_or_num = tabs[0]
             else:
@@ -398,14 +401,15 @@ class Chromium(Messenger):
                                                  ARGS={'id_or_num': id_or_num, 'title': title, 'url': url,
                                                        'tab_type': tab_type}))
 
-        return id_or_num if as_id else ChromiumTab(self, id_or_num)
+        return id_or_num if as_id else ChromiumTab(self, id_or_num, context_id)
 
-    def _get_tabs(self, title=None, url=None, tab_type='page', as_id=False):
+    def _get_tabs(self, context_id, title=None, url=None, tab_type='page', as_id=False):
+        tabs = [t for t in self._run_cdp('Target.getTargets')['targetInfos'] if t['browserContextId'] == context_id]
         if self._ws_only:
-            tabs = self._run_cdp('Target.getTargets')['targetInfos']
             _id = 'targetId'
         else:
-            tabs = self._driver.get(f'http://{self.address}/json').json()  # 不要改用cdp
+            tabs = [t for t in self._driver.get(f'http://{self.address}/json').json()
+                    if t['id'] in [i['targetId'] for i in tabs]]
             _id = 'id'
 
         if isinstance(tab_type, str):
@@ -420,7 +424,7 @@ class Chromium(Messenger):
                                     and (tab_type is None or i['type'] in tab_type)
                                     and i['title'] != 'chrome-extension://neajdppkdcdipfabeoofebfddakdcjhd/audio.html')]
 
-        return [tab[_id] for tab in tabs] if as_id else [ChromiumTab(self, tab[_id]) for tab in tabs]
+        return [tab[_id] for tab in tabs] if as_id else [ChromiumTab(self, tab[_id], context_id) for tab in tabs]
 
     def _onTargetCreated(self, **kwargs):
         if (kwargs['targetInfo']['type'] in ('page', 'webview')
@@ -500,10 +504,11 @@ def run_browser(options):
             raise
         except Exception as e:
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=str(e)))
-        browser_id = _get_browser_id(driver)
+        incognito = "'Browser.WindowCount.Incognito'" in str(driver.run('Browser.getHistograms'))
+        browser_id = _get_browser_id(driver, incognito)
         is_headless = 'headless' in driver.run('Browser.getVersion', _debug=_S._debug)['userAgent'].lower()
         if 'devtools/browser' not in options.ws_address:
-            return is_headless, browser_id, True, True, driver
+            return is_headless, browser_id, True, True, driver, incognito
 
         s = Session()
         s.trust_env = False
@@ -517,7 +522,7 @@ def run_browser(options):
         except:
             ws_only = True
         s.close()
-        return is_headless, browser_id, True, ws_only, driver
+        return is_headless, browser_id, True, ws_only, driver, incognito
 
     command_lines = connect_browser(options)
     try:
@@ -538,12 +543,19 @@ def run_browser(options):
         raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
     driver = (Driver(f'ws://{options.address}/devtools/browser/{browser_id}', None) if _S._debug is None
               else DebugDriver(f'ws://{options.address}/devtools/browser/{browser_id}', None))
-    browser_id = _get_browser_id(driver)
 
-    return is_headless, browser_id, command_lines, ws_only, driver
+    incognito = "'Browser.WindowCount.Incognito'" in str(driver.run('Browser.getHistograms'))
+    browser_id = _get_browser_id(driver, incognito)
+    return is_headless, browser_id, command_lines, ws_only, driver, incognito
 
 
-def _get_browser_id(driver):
+def _get_browser_id(driver, incognito):
+    if incognito:
+        browser_id = driver.run('Target.getTargets', _debug=_S._debug)
+        if 'error' in browser_id:
+            raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
+        return browser_id['targetInfos'][0]['browserContextId']
+
     browser_id = driver.run('Target.getBrowserContexts', _debug=_S._debug)
     if 'error' in browser_id:
         raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
@@ -555,18 +567,6 @@ def _get_browser_id(driver):
             raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
         browser_id = browser_id['targetInfos'][0]['browserContextId']
     return browser_id
-
-
-def _new_tab_by_js(browser: Chromium, url, new_window):
-    tab = browser._get_tab()
-    if url and not match(r'^.*?://.*', url):
-        raise IncorrectURLError(_S._lang.INVALID_URL, url=url)
-    url = f'"{url}"' if url else '""'
-    new = 'target="_new"' if new_window else 'target="_blank"'
-    tid = browser._newest_tab_id
-    tab.run_js(f'window.open({url}, {new})')
-    tid = browser.wait.new_tab(curr_tab=tid)
-    return browser._get_tab(tid)
 
 
 class Tabs(object):
@@ -662,17 +662,6 @@ class Tabs(object):
         self._tab_first_session.clear()
 
 
-def get_command_line(browser):
-    try:
-        t = browser.get_tab(browser._run_cdp('Target.createTarget', url='chrome://version/', hidden=True)['targetId']
-                            , tab_type=None)
-        lines = t.ele('#command_line').text
-        t.close()
-    except:
-        lines = ''
-    return lines
-
-
 def close_privacy_dialog(tab):
     try:
         sid = tab._run_cdp('DOM.performSearch', query='//*[name()="privacy-sandbox-notice-dialog-app"]',
@@ -695,3 +684,26 @@ def close_privacy_dialog(tab):
 
     except:
         pass
+
+
+def _new_tab_by_js(browser: Chromium, url, new_window, context_id):
+    tab = browser._get_tab(context_id)
+    if url and not match(r'^.*?://.*', url):
+        raise IncorrectURLError(_S._lang.INVALID_URL, url=url)
+    url = f'"{url}"' if url else '""'
+    new = 'target="_new"' if new_window else 'target="_blank"'
+    tid = browser._newest_tab_id
+    tab.run_js(f'window.open({url}, {new})')
+    tid = browser.wait.new_tab(curr_tab=tid)
+    return browser._get_tab(tid)
+
+
+# def get_command_line(browser):
+#     try:
+#         t = browser.get_tab(browser._run_cdp('Target.createTarget', url='chrome://version/', hidden=True)['targetId']
+#                             , tab_type=None)
+#         lines = t.ele('#command_line').text
+#         t.close()
+#     except:
+#         lines = ''
+#     return lines

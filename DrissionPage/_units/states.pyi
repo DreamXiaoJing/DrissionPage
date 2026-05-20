@@ -95,7 +95,6 @@ class ShadowRootStates(object):
 
 class BrowserStates(object):
     _browser: Chromium = ...
-    _incognito: Optional[bool] = ...
 
     def __init__(self, browser: Chromium):
         """

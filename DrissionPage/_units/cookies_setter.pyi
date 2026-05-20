@@ -6,18 +6,19 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from http.cookiejar import Cookie, CookieJar
-from typing import Union
+from typing import Union, Optional
 
 from .._browsers.chromium import Chromium
+from .._browsers.chromium_context import ChromiumContext
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_tab import ChromiumTab
 from .._pages.session_page import SessionPage
 
 
 class BrowserCookiesSetter(object):
-    _owner: Chromium = ...
+    _owner: Union[Chromium, ChromiumContext] = ...
 
-    def __init__(self, owner: Chromium):
+    def __init__(self, owner: Union[Chromium, ChromiumContext]):
         """
         :param owner: Chromium对象
         """

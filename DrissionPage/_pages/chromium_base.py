@@ -37,12 +37,13 @@ from ..errors import (ContextLostError, CDPError, PageDisconnectedError, Element
 
 
 class ChromiumBase(BasePage, Messenger):
-    def __init__(self, browser, target_id):
+    def __init__(self, browser, target_id, context_id):
         BasePage.__init__(self)
         Messenger.__init__(self)
         self._browser = browser
         self._is_loading = None
         self._root_id = None  # object id
+        self._context_id = context_id
         self._target_id = target_id
         self._frame_id = None
         self._set = None
@@ -381,8 +382,15 @@ class ChromiumBase(BasePage, Messenger):
         return self._url_available
 
     def cookies(self, all_domains=False, all_info=False):
-        txt = 'Storage' if all_domains else 'Network'
-        cookies = self._run_cdp_loaded(f'{txt}.getCookies')['cookies']
+        self.wait.doc_loaded()
+        if all_domains:
+            if self._context_id:
+                cookies = self._browser._run_cdp(f'Storage.getCookies', browserContextId=self._context_id)['cookies']
+            else:
+                cookies = self._browser._run_cdp(f'Storage.getCookies')['cookies']
+
+        else:
+            cookies = self._run_cdp('Network.getCookies')['cookies']
 
         if all_info:
             r = cookies

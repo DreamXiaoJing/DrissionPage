@@ -17,7 +17,10 @@ class BrowserCookiesSetter(object):
         set_browser_cookies(self._owner, cookies)
 
     def clear(self):
-        self._owner._run_cdp('Storage.clearCookies')
+        if self._owner._context_id:
+            self._owner._run_cdp('Storage.clearCookies', browserContextId=self._owner._context_id)
+        else:
+            self._owner._run_cdp('Storage.clearCookies')
 
 
 class CookiesSetter(BrowserCookiesSetter):
@@ -42,20 +45,6 @@ class CookiesSetter(BrowserCookiesSetter):
         self._owner._run_cdp('Network.clearBrowserCookies')
 
 
-class SessionCookiesSetter(object):
-    def __init__(self, owner):
-        self._owner = owner
-
-    def __call__(self, cookies):
-        set_session_cookies(self._owner.session, cookies)
-
-    def remove(self, name):
-        self._owner.session.cookies.set(name, None)
-
-    def clear(self):
-        self._owner.session.cookies.clear()
-
-
 class ChromiumTabCookiesSetter(CookiesSetter):
     def __call__(self, cookies):
         if self._owner._d_mode and self._owner._messenger_running:
@@ -76,3 +65,17 @@ class ChromiumTabCookiesSetter(CookiesSetter):
             super().clear()
         elif not self._owner._d_mode and self._owner._session:
             self._owner.session.cookies.clear()
+
+
+class SessionCookiesSetter(object):
+    def __init__(self, owner):
+        self._owner = owner
+
+    def __call__(self, cookies):
+        set_session_cookies(self._owner.session, cookies)
+
+    def remove(self, name):
+        self._owner.session.cookies.set(name, None)
+
+    def clear(self):
+        self._owner.session.cookies.clear()

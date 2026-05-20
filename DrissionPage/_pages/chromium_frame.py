@@ -54,11 +54,11 @@ class ChromiumFrame(ChromiumBase):
             if self._is_inner_frame():
                 self._is_diff_domain = False
                 self.doc_ele = ChromiumElement(self._target_page, backend_id=node['contentDocument']['backendNodeId'])
-                super().__init__(owner.browser, owner._target_id)
+                super().__init__(owner.browser, owner._target_id, owner._context_id)
             else:
                 self._is_diff_domain = True
                 delattr(self, '_frame_id')
-                super().__init__(owner.browser, node['frameId'])
+                super().__init__(owner.browser, node['frameId'], owner._context_id)
                 obj_id = super()._run_js('document;', as_expr=True)['objectId']
                 self.doc_ele = ChromiumElement(self, obj_id=obj_id)
             self._frame_id = node['frameId']
@@ -123,7 +123,7 @@ class ChromiumFrame(ChromiumBase):
             self.doc_ele = ChromiumElement(self._target_page, backend_id=node['contentDocument']['backendNodeId'])
             if self._listener:
                 self._listener._to_target(self._target_page.tab_id, self)
-            super().__init__(self._browser, self._target_page.tab_id)
+            super().__init__(self._browser, self._target_page.tab_id, self._context_id)
             self._frame_id = node['frameId']
             self._browser._tabs.add_frame(self._frame_id, self._target_page.tab_id)
 
@@ -132,7 +132,7 @@ class ChromiumFrame(ChromiumBase):
             if self._listener:
                 self._listener._to_target(node['frameId'], self)
             end_time = perf_counter() + self.timeouts.page_load
-            super().__init__(self._browser, node['frameId'])
+            super().__init__(self._browser, node['frameId'], self._context_id)
             self._browser._tabs.add_frame(self._frame_id, self._target_id)
             timeout = end_time - perf_counter()
             if timeout <= 0:
