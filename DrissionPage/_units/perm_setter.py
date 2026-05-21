@@ -37,7 +37,8 @@ class BrowserPermSetter(object):
             data = {'name': 'midi'}
 
         if self._context_id:
-            self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow, browserContextId=self._context_id)
+            self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow,
+                                 browserContextId=self._context_id)
         else:
             self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow)
 
@@ -49,7 +50,8 @@ class BrowserPermSetter(object):
             data = {'name': 'camera'}
 
         if self._context_id:
-            self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow, browserContextId=self._context_id)
+            self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow,
+                                 browserContextId=self._context_id)
         else:
             self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow)
 
@@ -162,7 +164,8 @@ class BrowserPermSetter(object):
             data = {'name': 'clipboard-write'}
 
         if self._context_id:
-            self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow, browserContextId=self._context_id)
+            self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow,
+                                 browserContextId=self._context_id)
         else:
             self._owner._run_cdp('Browser.setPermission', permission=data, setting=allow)
 

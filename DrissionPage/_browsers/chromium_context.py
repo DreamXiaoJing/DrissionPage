@@ -8,6 +8,7 @@ class ChromiumContext(object):
         self.browser = browser
         self._context_id = context_id
         self._set = None
+        self._default_context = context_id == browser._browser_id
 
     @property
     def set(self):
@@ -21,7 +22,9 @@ class ChromiumContext(object):
 
     @property
     def latest_tab(self):
-        return self.browser._get_tab(self._context_id, id_or_num=self.tab_ids[0], as_id=not _S.singleton_tab_obj)
+        ids = self.tab_ids
+        return self.new_tab() if not ids else self.browser._get_tab(self._context_id,
+                                                                    id_or_num=ids[0], as_id=not _S.singleton_tab_obj)
 
     def cookies(self, all_info=False):
         return self.browser._cookies(all_info=all_info, context_id=self._context_id)
@@ -38,7 +41,8 @@ class ChromiumContext(object):
         return self.browser._get_tabs(self._context_id, title=title, url=url, tab_type=tab_type, as_id=False)
 
     def close(self):
-        self.browser._run_cdp('Target.disposeBrowserContext', browserContextId=self._context_id)
+        if not self._default_context:
+            self.browser._run_cdp('Target.disposeBrowserContext', browserContextId=self._context_id)
 
     def _run_cdp(self, cmd, _ignore=None, **cmd_args):
         return self.browser._run_cdp(cmd, _ignore=_ignore, **cmd_args)

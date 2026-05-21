@@ -35,7 +35,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
     _set: ChromiumTabSetter = ...
     _mode_obj: Union[ChromiumBase, SessionPage] = ...
 
-    def __new__(cls, browser: Chromium, tab_id: str, context_id: Optional[str]):
+    def __new__(cls, browser: Chromium, tab_id: str, context_id: str):
         """
         :param browser: Browser对象
         :param tab_id: 标签页id
@@ -43,7 +43,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         """
         ...
 
-    def __init__(self, browser: Chromium, tab_id: str, context_id: Optional[str]):
+    def __init__(self, browser: Chromium, tab_id: str, context_id: str):
         """
         :param browser: Browser对象
         :param tab_id: 标签页id
@@ -295,7 +295,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         """把session对象的cookies复制到浏览器"""
         ...
 
-    def cookies(self, all_domains: bool = False, all_info: bool = False) -> CookiesList:
+    def get_cookies(self, all_domains: bool = False, all_info: bool = False) -> CookiesList:
         """返回cookies
         :param all_domains: 是否返回所有域的cookies
         :param all_info: 是否返回所有信息，False则只返回name、value、domain

@@ -20,7 +20,7 @@ class BrowserCookiesSetter(object):
 
     def __init__(self, owner: Union[Chromium, ChromiumContext]):
         """
-        :param owner: Chromium对象
+        :param owner: Chromium或ChromiumContext对象
         """
         ...
 

@@ -44,6 +44,7 @@ class ChromiumBase(BasePage, Messenger):
         self._is_loading = None
         self._root_id = None  # object id
         self._context_id = context_id
+        self._default_context = context_id == browser._browser_id
         self._target_id = target_id
         self._frame_id = None
         self._set = None
@@ -381,13 +382,16 @@ class ChromiumBase(BasePage, Messenger):
                                               show_errmsg=show_errmsg, timeout=timeout)
         return self._url_available
 
-    def cookies(self, all_domains=False, all_info=False):
+    def cookies(self, all_domains=False, all_info=False):  # 即将废弃
+        return self.get_cookies(all_domains=all_domains, all_info=all_info)
+
+    def get_cookies(self, all_domains=False, all_info=False):
         self.wait.doc_loaded()
         if all_domains:
-            if self._context_id:
-                cookies = self._browser._run_cdp(f'Storage.getCookies', browserContextId=self._context_id)['cookies']
-            else:
+            if self._default_context:
                 cookies = self._browser._run_cdp(f'Storage.getCookies')['cookies']
+            else:
+                cookies = self._browser._run_cdp(f'Storage.getCookies', browserContextId=self._context_id)['cookies']
 
         else:
             cookies = self._run_cdp('Network.getCookies')['cookies']

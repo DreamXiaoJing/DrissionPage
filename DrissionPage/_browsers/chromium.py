@@ -98,7 +98,8 @@ class Chromium(Messenger):
             self._is_exists = False
             self._tabs = Tabs()
 
-        self._context_id = None
+        self._context_id = self._browser_id
+        self._default_context = True
         self._start_messenger()
         self._driver.add_session_owner(None, self)
         self._driver.owner = self
@@ -194,8 +195,11 @@ class Chromium(Messenger):
         return tabs if self._ws_only else [i['id'] for i in self._driver.get(f'http://{self.address}/json').json()
                                            if i['id'] in tabs]
 
-    def cookies(self, all_info=False):
-        return self._cookies(all_info=all_info)
+    def cookies(self, all_info=False):  # 即将废弃
+        return self._cookies(all_info=all_info, context_id=None)
+
+    def get_cookies(self, all_info=False):
+        return self._cookies(all_info=all_info, context_id=None)
 
     def _cookies(self, all_info=False, context_id=None):
         if context_id:
@@ -696,7 +700,6 @@ def _new_tab_by_js(browser: Chromium, url, new_window, context_id):
     tab.run_js(f'window.open({url}, {new})')
     tid = browser.wait.new_tab(curr_tab=tid)
     return browser._get_tab(tid)
-
 
 # def get_command_line(browser):
 #     try:

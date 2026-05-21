@@ -200,15 +200,18 @@ class ChromiumTab(ChromiumBase, SessionPage):
             user_agent = self._run_cdp('Runtime.evaluate', expression='navigator.userAgent;')['result']['value']
             self._headers.update({"User-Agent": user_agent})
 
-        set_session_cookies(self.session, super().cookies())
+        set_session_cookies(self.session, super().get_cookies())
 
     def cookies_to_browser(self):
         if not self._messenger_running:
             return
-        set_tab_cookies(self, super(ChromiumBase, self).cookies())
+        set_tab_cookies(self, super(ChromiumBase, self).get_cookies())
 
-    def cookies(self, all_domains=False, all_info=False):
-        return self._mode_obj.cookies(all_domains, all_info)
+    def cookies(self, all_domains=False, all_info=False):  # 即将废弃
+        return self._mode_obj.get_cookies(all_domains, all_info)
+
+    def get_cookies(self, all_domains=False, all_info=False):
+        return self._mode_obj.get_cookies(all_domains, all_info)
 
     def close(self, others=False, session=False):
         if others:

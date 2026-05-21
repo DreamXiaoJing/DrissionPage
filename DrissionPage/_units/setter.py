@@ -112,13 +112,14 @@ class BrowserContextSetter(object):
     @property
     def perm(self):
         if self._perm_setter is None:
-            self._perm_setter = BrowserPermSetter(self._owner, self._owner._context_id)
+            self._perm_setter = BrowserPermSetter(self._owner,
+                                                  None if self._owner._default_context else self._owner._context_id)
         return self._perm_setter
 
     @property
     def cookies(self):
         if self._cookies_setter is None:
-            self._cookies_setter = BrowserCookiesSetter(self._owner, self._owner._context_id)
+            self._cookies_setter = BrowserCookiesSetter(self._owner)
         return self._cookies_setter
 
 

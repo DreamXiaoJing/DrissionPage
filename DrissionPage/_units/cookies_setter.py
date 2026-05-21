@@ -17,10 +17,10 @@ class BrowserCookiesSetter(object):
         set_browser_cookies(self._owner, cookies)
 
     def clear(self):
-        if self._owner._context_id:
-            self._owner._run_cdp('Storage.clearCookies', browserContextId=self._owner._context_id)
-        else:
+        if self._owner._default_context:
             self._owner._run_cdp('Storage.clearCookies')
+        else:
+            self._owner._run_cdp('Storage.clearCookies', browserContextId=self._owner._context_id)
 
 
 class CookiesSetter(BrowserCookiesSetter):

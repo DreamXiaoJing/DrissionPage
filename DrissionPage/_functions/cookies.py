@@ -92,10 +92,10 @@ def set_browser_cookies(browser, cookies):
         if 'domain' not in cookie and 'url' not in cookie:
             raise ValueError(_S._lang.join(_S._lang.NEED_DOMAIN2, cookie=cookie))
         c.append(format_cookie(cookie))
-    if browser._context_id:
-        browser._run_cdp('Storage.setCookies', cookies=c, browserContextId=browser._context_id)
-    else:
+    if browser._default_context:
         browser._run_cdp('Storage.setCookies', cookies=c)
+    else:
+        browser._run_cdp('Storage.setCookies', cookies=c, browserContextId=browser._context_id)
 
 
 def set_tab_cookies(page, cookies):
@@ -148,12 +148,12 @@ def set_tab_cookies(page, cookies):
 
 def is_cookie_in_driver(page, cookie):
     if 'domain' in cookie:
-        for c in page.cookies(all_domains=True):
-            if cookie['name'] == c['name'] and cookie['value'] == c['value'] and cookie['domain'] == c.get('domain',
-                                                                                                           None):
+        for c in page.get_cookies(all_domains=True):
+            if (cookie['name'] == c['name'] and cookie['value'] == c['value']
+                    and cookie['domain'] == c.get('domain', None)):
                 return True
     else:
-        for c in page.cookies(all_domains=True):
+        for c in page.get_cookies(all_domains=True):
             if cookie['name'] == c['name'] and cookie['value'] == c['value']:
                 return True
     return False
