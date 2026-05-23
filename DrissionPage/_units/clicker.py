@@ -107,10 +107,10 @@ class Clicker(object):
 
     def middle(self, get_tab=True):
         self._ele.owner.scroll.to_see(self._ele)
-        curr_tid = self._ele.tab.browser._newest_tab_id
+        curr_tid = self._ele.tab.browser._tabs.get_newest_tab(self._ele.tab._context_id)
         self._click(*self._ele.rect.viewport_click_point, button='middle')
         if get_tab:
-            tid = self._ele.tab.browser.wait.new_tab(curr_tab=curr_tid)
+            tid = self._ele.tab.browser.wait._new_tab(self._ele.tab._context_id, curr_tab=curr_tid)
             if not tid:
                 raise RuntimeError(_S._lang.join(_S._lang.NO_NEW_TAB))
             return self._ele.tab.browser._get_tab(self._ele.tab._context_id, tid)
@@ -186,9 +186,9 @@ class Clicker(object):
         self._ele.owner.wait.upload_paths_inputted()
 
     def for_new_tab(self, by_js=False, timeout=3):
-        curr_tid = self._ele.tab.browser._newest_tab_id
+        curr_tid = self._ele.tab.browser._tabs.get_newest_tab(self._ele.tab._context_id)
         self.left(by_js=by_js)
-        tid = self._ele.tab.browser.wait.new_tab(timeout=timeout, curr_tab=curr_tid)
+        tid = self._ele.tab.browser.wait._new_tab(self._ele.tab._context_id, timeout=timeout, curr_tab=curr_tid)
         if not tid:
             raise RuntimeError(_S._lang.join(_S._lang.NO_NEW_TAB))
         return self._ele.tab.browser._get_tab(self._ele.tab._context_id, tid)

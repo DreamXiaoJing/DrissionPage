@@ -72,8 +72,9 @@ def connect_browser(opt):
         opt.set_user_data_path(user_path)
         args.append(f'--user-data-dir={user_path}')
 
-    elif opt._new_env:
-        if not ensure_del_dir(user_path):
+    else:
+        opt._auto_port = None  # 自动端口同时指定了文件夹，结束时不删除文件夹
+        if opt._new_env and not ensure_del_dir(user_path):
             raise RuntimeError(_S._lang.FAILED_TO_DEL_USER_DIR)
 
     set_prefs(opt)
@@ -312,11 +313,8 @@ def get_chrome_path():
                 return p
 
     elif system == "linux":  # Linux：常见 bin 路径
-        linux_paths = ["/usr/bin/google-chrome",
-                       "/usr/bin/google-chrome-stable",
-                       "/usr/bin/chromium",
-                       "/usr/bin/chromium-browser",
-                       "/snap/bin/chromium"]
+        linux_paths = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+                       "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium"]
         for p in linux_paths:
             if Path(p).exists():
                 return p
@@ -371,23 +369,16 @@ def get_edge_path():
                 return p
 
     elif system in ('macos', 'darwin'):
-        mac_paths = [
-            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-            os_path.expanduser("~/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
-        ]
+        mac_paths = ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                     os_path.expanduser("~/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge")]
         for p in mac_paths:
             if os_path.exists(p):
                 return p
 
     elif system == "linux":
-        linux_paths = [
-            "/usr/bin/microsoft-edge",
-            "/usr/bin/microsoft-edge-stable",
-            "/usr/local/bin/microsoft-edge",
-            "/usr/local/bin/microsoft-edge-stable",
-            os_path.expanduser("~/.local/bin/microsoft-edge"),
-            os_path.expanduser("~/.local/bin/microsoft-edge-stable"),
-        ]
+        linux_paths = ["/usr/bin/microsoft-edge", "/usr/bin/microsoft-edge-stable", "/usr/local/bin/microsoft-edge",
+                       "/usr/local/bin/microsoft-edge-stable", os_path.expanduser("~/.local/bin/microsoft-edge"),
+                       os_path.expanduser("~/.local/bin/microsoft-edge-stable"), ]
         for p in linux_paths:
             if os_path.exists(p):
                 return p

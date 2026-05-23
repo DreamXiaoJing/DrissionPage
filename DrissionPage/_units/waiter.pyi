@@ -9,6 +9,7 @@ from typing import Union, Tuple, Any
 
 from .downloader import DownloadMission
 from .._browsers.chromium import Chromium
+from .._browsers.chromium_context import ChromiumContext
 from .._elements.chromium_element import ChromiumElement
 from .._pages.chromium_base import ChromiumBase
 from .._pages.chromium_frame import ChromiumFrame
@@ -30,7 +31,37 @@ class OriginWaiter(object):
         ...
 
 
-class BrowserWaiter(OriginWaiter):
+class BrowserContextWaiter(OriginWaiter):
+    _owner: ChromiumContext = ...
+
+    def new_tab(self,
+                timeout: float = None,
+                curr_tab: Union[str, ChromiumTab] = None,
+                raise_err: bool = None) -> Union[str, bool]:
+        """等待新标签页出现
+        :param timeout: 超时时间（秒），为None则使用对象timeout属性
+        :param curr_tab: 指定当前最新的tab对象或tab id，用于判断新tab出现，为None自动获取
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 等到新标签页返回其id，否则返回False
+        """
+        ...
+
+    def _new_tab(self,
+                 context_id: str,
+                 timeout: float = None,
+                 curr_tab: Union[str, ChromiumTab] = None,
+                 raise_err: bool = None) -> Union[str, bool]:
+        """等待新标签页出现
+        :param context_id: context id
+        :param timeout: 超时时间（秒），为None则使用对象timeout属性
+        :param curr_tab: 指定当前最新的tab对象或tab id，用于判断新tab出现，为None自动获取
+        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
+        :return: 等到新标签页返回其id，否则返回False
+        """
+        ...
+
+
+class BrowserWaiter(BrowserContextWaiter):
     _owner: Chromium = ...
 
     def __init__(self, owner: Chromium):
@@ -44,18 +75,6 @@ class BrowserWaiter(OriginWaiter):
         :param second: 秒数
         :param scope: 随机数范围
         :return: Chromium对象
-        """
-        ...
-
-    def new_tab(self,
-                timeout: float = None,
-                curr_tab: Union[str, ChromiumTab] = None,
-                raise_err: bool = None) -> Union[str, bool]:
-        """等待新标签页出现
-        :param timeout: 超时时间（秒），为None则使用对象timeout属性
-        :param curr_tab: 指定当前最新的tab对象或tab id，用于判断新tab出现，为None自动获取
-        :param raise_err: 等待失败时是否报错，为None时根据Settings设置
-        :return: 等到新标签页返回其id，否则返回False
         """
         ...
 

@@ -7,7 +7,6 @@
 """
 from pathlib import Path
 from re import match
-from shutil import rmtree
 from threading import Lock
 from time import sleep, perf_counter
 
@@ -58,7 +57,6 @@ class Chromium(Messenger):
 
         super().__init__()
         self._type = 'Chromium'
-        self._newest_tab_id = None
         self._browser = self  # 用于Messenger兼容
         self._set = None
         self._wait = None
@@ -381,6 +379,7 @@ class Chromium(Messenger):
                 return id_or_num.tab_id if as_id else ChromiumTab(self, id_or_num.tab_id, context_id)
             else:
                 j = self._run_cdp('Target.getTargets')['targetInfos']
+                print(j)
                 if id_or_num not in [i['targetId'] for i in j if i['browserContextId'] == context_id]:
                     raise RuntimeError(_S._lang.join(_S._lang.NO_SUCH_TAB, ARG=id_or_num, ALL_TABS=self.tab_ids))
 
@@ -422,15 +421,13 @@ class Chromium(Messenger):
         return [tab[_id] for tab in tabs] if as_id else [ChromiumTab(self, tab[_id], context_id) for tab in tabs]
 
     def _onTargetCreated(self, **kwargs):
-        if (kwargs['targetInfo']['type'] in ('page', 'webview')
-                and kwargs['targetInfo']['targetId'] not in self._tabs.target_ids
-                and not kwargs['targetInfo']['url'].startswith('devtools://')):
+        if kwargs['targetInfo']['type'] == 'page' and not kwargs['targetInfo']['url'].startswith('devtools://'):
             tab_id = kwargs['targetInfo']['targetId']
             self._tabs.add_frame(tab_id, tab_id)
             sid = self._attach(tab_id)
             self._tabs.add(sid, tab_id, kwargs['targetInfo'].get('openerId', None))
             self._tabs._tab_first_session[tab_id] = sid
-            self._newest_tab_id = tab_id
+            self._tabs.set_newest_tab(kwargs['targetInfo'].get('browserContextId', self._context_id), tab_id)
 
     def _onTargetDestroyed(self, **kwargs):
         tab_id = kwargs['targetId']
@@ -444,18 +441,8 @@ class Chromium(Messenger):
     def _on_disconnect(self):
         if not self._disconnect_flag:
             Chromium._BROWSERS.pop(self.id, None)
-            if self._chromium_options.is_auto_port and self._chromium_options.user_data_path:
-                path = Path(self._chromium_options.user_data_path)
-                end_time = perf_counter() + 7
-                while perf_counter() < end_time:
-                    if not path.exists():
-                        break
-                    try:
-                        rmtree(path)
-                        break
-                    except (PermissionError, FileNotFoundError, OSError):
-                        pass
-                    sleep(.03)
+            if self._chromium_options.is_auto_port:
+                ensure_del_dir(self._chromium_options.user_data_path)
         self._stop_messenger()
 
     def _stop(self):
@@ -562,6 +549,8 @@ class Tabs(object):
         self._objects = {}  # {session_id: ChromiumBase}
         self._openers = {}  # {target_id: target_id}
         self._frames = {}  # {frame_id: target_id} 记录某个frame在哪个tab中
+        # self._contexts = {}  # {target_id: context_id}
+        self._context_newest_tab = {}  # {context_id: target_id}
         self._tab_first_session = {}  # {target_id: session:id}
 
     @property
@@ -618,6 +607,15 @@ class Tabs(object):
         self._targets.pop(target_id, None)
         self._openers.pop(target_id, None)
         self._tab_first_session.pop(target_id, None)
+
+    def remove_context(self, context_id):
+        self._context_newest_tab.pop(context_id, None)
+
+    def set_newest_tab(self, context_id, target_id):
+        self._context_newest_tab[context_id] = target_id
+
+    def get_newest_tab(self, context_id):
+        return self._context_newest_tab.get(context_id, None)
 
     def get_session_ids(self, target_id):
         return self._targets.get(target_id, set())
@@ -678,7 +676,7 @@ def _new_tab_by_js(browser: Chromium, url, new_window, context_id):
         raise IncorrectURLError(_S._lang.INVALID_URL, url=url)
     url = f'"{url}"' if url else '""'
     new = 'target="_new"' if new_window else 'target="_blank"'
-    tid = browser._newest_tab_id
+    tid = browser._tabs.get_newest_tab(context_id)
     tab.run_js(f'window.open({url}, {new})')
     tid = browser.wait.new_tab(curr_tab=tid)
     return browser._get_tab(tid)

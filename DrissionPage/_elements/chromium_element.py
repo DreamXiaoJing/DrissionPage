@@ -1148,11 +1148,7 @@ def make_chromium_eles(page, _ids, index=1, id_type='obj_id', ele_only=False):
 def _get_node_info(page, id_type, _id):
     if not _id:
         return False
-    arg = {id_type: _id}
-    node = page._run_cdp('DOM.describeNode', **arg)
-    if 'error' in node:
-        return False
-    return node
+    return page._run_cdp('DOM.describeNode', _ignore=True, **{id_type: _id}) or False
 
 
 def _get_node_by_backend_id(page, backend_id, ele_only):
@@ -1163,10 +1159,8 @@ def _get_node_by_backend_id(page, backend_id, ele_only):
     if node['node']['nodeName'] in ('#text', '#comment'):
         return None if ele_only else node['node']['nodeValue']
     else:
-        obj_id = page._run_cdp('DOM.resolveNode', backendNodeId=backend_id)
-        if 'error' in obj_id:
-            return False
-        return _make_ele(page, obj_id['object']['objectId'], node)
+        info = page._run_cdp('DOM.resolveNode', backendNodeId=backend_id, _ignore=True)
+        return _make_ele(page, info['object']['objectId'], node) if info else False
 
 
 def _get_node_by_obj_id(page, obj_id, ele_only):
@@ -1188,10 +1182,8 @@ def _get_node_by_node_id(page, node_id, ele_only):
     if node['node']['nodeName'] in ('#text', '#comment'):
         return None if ele_only else node['node']['nodeValue']
     else:
-        obj_id = page._run_cdp('DOM.resolveNode', nodeId=node_id)
-        if 'error' in obj_id:
-            return False
-        return _make_ele(page, obj_id['object']['objectId'], node)
+        info = page._run_cdp('DOM.resolveNode', nodeId=node_id, _ignore=True)
+        return _make_ele(page, info['object']['objectId'], node) if info else False
 
 
 def _make_ele(page, obj_id, node):

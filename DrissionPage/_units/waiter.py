@@ -25,18 +25,22 @@ class OriginWaiter(object):
         return self._owner
 
 
-class BrowserWaiter(OriginWaiter):
+class BrowserContextWaiter(OriginWaiter):
     def new_tab(self, timeout=None, curr_tab=None, raise_err=None):
+        return self._new_tab(context_id=self._owner._context_id, timeout=timeout, curr_tab=curr_tab,
+                             raise_err=raise_err)
+
+    def _new_tab(self, context_id, timeout=None, curr_tab=None, raise_err=None):
         if not curr_tab:
-            curr_tab = self._owner._newest_tab_id
+            curr_tab = self._owner._browser._tabs.get_newest_tab(context_id)
         elif hasattr(curr_tab, '_type'):
             curr_tab = curr_tab.tab_id
         if timeout is None:
-            timeout = self._owner.timeout
+            timeout = self._owner._browser.timeout
         end_time = perf_counter() + timeout
         while perf_counter() < end_time:
-            if curr_tab != self._owner._newest_tab_id:
-                return self._owner._newest_tab_id
+            if curr_tab != self._owner._browser._tabs.get_newest_tab(context_id):
+                return self._owner._browser._tabs.get_newest_tab(context_id)
             sleep(.01)
 
         if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
@@ -44,6 +48,8 @@ class BrowserWaiter(OriginWaiter):
         else:
             return False
 
+
+class BrowserWaiter(BrowserContextWaiter):
     def download_begin(self, timeout=None, cancel_it=False):
         if not self._owner._dl_mgr._running:
             raise RuntimeError(_S._lang.join(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
