@@ -8,7 +8,7 @@
 from json import load, dump, JSONDecodeError
 from os import environ, path as os_path, pathsep, X_OK, access
 from pathlib import Path
-from shutil import rmtree, copytree, Error as shutilError
+from shutil import copytree, Error as shutilError
 from subprocess import Popen, DEVNULL
 from sys import platform
 from tempfile import gettempdir
@@ -17,52 +17,69 @@ from time import perf_counter, sleep
 from requests import Session
 
 from .settings import Settings as _S
-from .tools import port_is_using
+from .tools import port_is_using, PortFinder, ensure_del_dir
 from ..errors import BrowserConnectError
 
 
 def connect_browser(opt):
-    address = opt.address.replace('localhost', '127.0.0.1')
-    if address.startswith('http'):
-        address = address.lstrip('htps:/')
-    browser_path = opt.browser_path
+    if opt.is_auto_port:
+        ip = '127.0.0.1'
+        port = PortFinder(opt.tmp_path).get_port()
+        opt._address = address = f'{ip}:{port}'
 
-    ip, port = address.split(':')
-    using = port_is_using(ip, port)
-    if ip != '127.0.0.1' or using or opt.is_existing_only:
-        if test_connect(ip, port):
-            return None
-        elif ip != '127.0.0.1':
-            raise BrowserConnectError(ADDRESS=address)
-        elif using:
-            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR1_, port, port, ADDRESS=address)
-        else:  # opt.is_existing_only
-            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, ADDRESS=address)
+    else:
+        address = opt.address.replace('localhost', '127.0.0.1')
+        if address.startswith('http'):
+            address = address.lstrip('htps:/')
+        ip, port = address.split(':')
+        using = port_is_using(ip, port)
+        if ip != '127.0.0.1' or using or opt.is_existing_only:
+            if test_connect(ip, port):
+                return None
+            elif ip != '127.0.0.1':
+                raise BrowserConnectError(ADDRESS=address)
+            elif using:
+                raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR1_, port, port, ADDRESS=address)
+            else:  # opt.is_existing_only
+                raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, ADDRESS=address)
 
     # ----------创建浏览器进程----------
     args, user_path = get_launch_args(opt)
-    is_edge = 'edge' in opt.browser_path.lower()
-    if opt.system_user_path:
-        src_path = get_edge_user_data_dir() if is_edge else get_sys_Chrome_user_data_dir()
-        try:
-            if os_path.exists(user_path):
-                rmtree(user_path)
-            copytree(src_path, user_path)
-        except shutilError:
-            raise RuntimeError(_S._lang.join(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
 
-    elif opt._new_env or opt.is_auto_port:
-        rmtree(user_path, ignore_errors=True)
+    is_edge = 'edge' in opt.browser_path.lower()
+    if not Path(opt._browser_path).exists():
+        opt._browser_path = get_edge_path() if is_edge else get_chrome_path()
+    if not Path(opt._browser_path).exists():
+        FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
+
+    if not user_path:
+        user_path = (Path(opt.tmp_path or gettempdir()) / 'DrissionPage'
+                     / ('autoPortData' if opt.is_auto_port else 'userData') / f'{port}')
+        if opt.system_user_path:  # 复制
+            src_path = get_edge_user_data_dir() if is_edge else get_sys_Chrome_user_data_dir()
+            try:
+                ensure_del_dir(user_path)
+                copytree(src_path, user_path)
+            except shutilError:
+                ensure_del_dir(user_path)
+                raise RuntimeError(_S._lang.join(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
+
+        elif opt.is_auto_port or opt._new_env:
+            if not ensure_del_dir(user_path):
+                raise RuntimeError(_S._lang.FAILED_TO_DEL_USER_DIR)
+
+        user_path = user_path.resolve()
+        opt.set_user_data_path(user_path)
+        args.append(f'--user-data-dir={user_path}')
+
+    elif opt._new_env:
+        if not ensure_del_dir(user_path):
+            raise RuntimeError(_S._lang.FAILED_TO_DEL_USER_DIR)
 
     set_prefs(opt)
     set_flags(opt)
 
-    if not Path(browser_path).exists():
-        browser_path = get_edge_path() if is_edge else get_chrome_path()
-    if not Path(browser_path).exists():
-        FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
-
-    _run_browser(port, browser_path, args)
+    _run_browser(port, opt._browser_path, args)
 
     if not test_connect(ip, port):
         raise BrowserConnectError(ADDRESS=address, TIP=_S._lang.BROWSER_CONNECT_ERR_INFO)
@@ -72,7 +89,7 @@ def connect_browser(opt):
 def get_launch_args(opt):
     # ----------处理arguments-----------
     result = set()
-    user_path = False
+    user_path = None
     for i in opt.arguments:
         if i.startswith(('--disable-extensions-except=', '--load-extension=', '--remote-debugging-port=')):
             continue
@@ -81,15 +98,6 @@ def get_launch_args(opt):
         elif i.startswith('--user-agent='):
             opt._ua_set = True
         result.add(i)
-
-    if not user_path:
-        path = ((Path(opt.tmp_path) if opt.tmp_path else Path(gettempdir()) / 'DrissionPage') / 'userData'
-                / (opt.address.split(':')[-1] if opt.address else '0'))
-        path.mkdir(parents=True, exist_ok=True)
-        user_path = path.resolve()
-        opt.set_user_data_path(user_path)
-        result.add(f'--user-data-dir={user_path}')
-
     result = list(result)
 
     # ----------处理插件extensions-------------
@@ -410,7 +418,7 @@ def get_sys_Chrome_user_data_dir():
     if not os_path.exists(src_path):
         raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
 
-    return src_path
+    return Path(src_path)
 
 
 def get_edge_user_data_dir():
@@ -436,4 +444,4 @@ def get_edge_user_data_dir():
     if not os_path.exists(src_path):
         raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
 
-    return src_path
+    return Path(src_path)

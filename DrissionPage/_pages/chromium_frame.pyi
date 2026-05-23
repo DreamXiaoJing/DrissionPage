@@ -177,7 +177,7 @@ class ChromiumFrame(ChromiumBase):
         ...
 
     @property
-    def css_path(self) -> str:
+    def css_selector(self) -> str:
         """返回frame的css selector绝对路径"""
         ...
 

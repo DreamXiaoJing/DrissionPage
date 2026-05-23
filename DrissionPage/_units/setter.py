@@ -259,7 +259,7 @@ class ChromiumTabSetter(ChromiumBaseSetter):
     def user_agent(self, ua, platform=None):
         if self._owner._session:
             self._session_setter.user_agent(ua)
-        if self._owner._driver and self._owner._messenger_running:  # todo
+        if self._owner._messenger_running:
             self._chromium_setter.user_agent(ua, platform)
 
     def timeouts(self, base=None, page_load=None, script=None):

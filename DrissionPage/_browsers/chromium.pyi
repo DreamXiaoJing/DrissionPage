@@ -151,7 +151,7 @@ class Chromium(Messenger):
         """
         ...
 
-    def get_cookies(self, all_info: bool = False) -> CookiesList:
+    def cookies(self, all_info: bool = False) -> CookiesList:
         """以list格式返回默认上下文所有域名的cookies
         :param all_info: 是否返回所有内容，False则只返回name, value, domain
         :return: cookies组成的列表
@@ -255,7 +255,7 @@ class Chromium(Messenger):
         ...
 
     def activate_tab(self, id_ind_tab: Union[int, str, ChromiumTab]) -> None:
-        """使一个标签页显示到前端
+        """使默认上下文中一个标签页显示到前端
         :param id_ind_tab: 标签页id（str）、Tab对象或标签页序号（int），序号从1开始
         :return: None
         """

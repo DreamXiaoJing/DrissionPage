@@ -123,7 +123,11 @@ class DrissionElement(BaseElement):
         return self.attr('href') or self.attr('src')
 
     @property
-    def css_path(self):
+    def css_selector(self):
+        return self._get_ele_path(xpath=False)
+
+    @property
+    def css_path(self):  # 即将废弃
         return self._get_ele_path(xpath=False)
 
     @property

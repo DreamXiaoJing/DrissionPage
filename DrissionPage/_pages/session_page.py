@@ -148,10 +148,7 @@ class SessionPage(BasePage):
     def _find_elements(self, locator, timeout, index=1, relative=True, raise_err=None):
         return locator if isinstance(locator, SessionElement) else make_session_ele(self, locator, index=index)
 
-    def cookies(self, all_domains=False, all_info=False):  # 即将废弃
-        return self.get_cookies(all_domains=all_domains, all_info=all_info)
-
-    def get_cookies(self, all_domains=False, all_info=False):
+    def cookies(self, all_domains=False, all_info=False):
         if all_domains:
             cookies = self.session.cookies
         else:

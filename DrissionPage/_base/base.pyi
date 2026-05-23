@@ -148,8 +148,8 @@ class DrissionElement(BaseElement):
         ...
 
     @property
-    def css_path(self) -> str:
-        """返回css path路径"""
+    def css_selector(self) -> str:
+        """返回css selector"""
         ...
 
     @property

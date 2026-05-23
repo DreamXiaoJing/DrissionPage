@@ -238,7 +238,7 @@ class BrowserContextSetter(object):
 
     @property
     def perm(self) -> BrowserPermSetter:
-        """"""
+        """返回用于设置浏览器权限的对象"""
         ...
 
     @property
@@ -385,16 +385,32 @@ class ChromiumTabSetter(ChromiumBaseSetter):
         ...
 
     @property
-    def cookies(self):
+    def cookies(self) -> ChromiumTabCookiesSetter:
+        """返回用于设置cookies的对象"""
         ...
 
-    def headers(self, headers):
+    def headers(self, headers: Union[dict, str]) -> None:
+        """设置固定发送的headers
+        :param headers: dict格式的headers数据，或从浏览器复制的headers文本（\n分行）
+        :return: None
+        """
         ...
 
-    def user_agent(self, ua, platform=None):
+    def user_agent(self, ua: str, platform: str = None) -> None:
+        """为当前tab设置user agent，只在当前tab有效
+        :param ua: user agent字符串
+        :param platform: platform字符串
+        :return: None
+        """
         ...
 
-    def timeouts(self, base=None, page_load=None, script=None):
+    def timeouts(self, base=None, page_load=None, script=None) -> None:
+        """设置超时时间，单位为秒
+        :param base: 基本等待时间，除页面加载和脚本超时，其它等待默认使用
+        :param page_load: 页面加载超时时间
+        :param script: 脚本运行超时时间
+        :return: None
+        """
         ...
 
     def download_path(self, path: Union[str, Path, None]) -> None:
@@ -502,7 +518,7 @@ class ChromiumFrameSetter(ChromiumBaseSetter):
         """
         ...
 
-    def property(self, name, value) -> None:
+    def property(self, name: str, value: str) -> None:
         """设置元素property属性
         :param name: 属性名
         :param value: 属性值
@@ -510,7 +526,7 @@ class ChromiumFrameSetter(ChromiumBaseSetter):
         """
         ...
 
-    def style(self, name, value) -> None:
+    def style(self, name: str, value: str) -> None:
         """设置元素style样式
         :param name: 样式名称
         :param value: 样式值

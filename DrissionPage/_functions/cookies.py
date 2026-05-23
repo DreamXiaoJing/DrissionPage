@@ -148,12 +148,12 @@ def set_tab_cookies(page, cookies):
 
 def is_cookie_in_driver(page, cookie):
     if 'domain' in cookie:
-        for c in page.get_cookies(all_domains=True):
+        for c in page.cookies(all_domains=True):
             if (cookie['name'] == c['name'] and cookie['value'] == c['value']
                     and cookie['domain'] == c.get('domain', None)):
                 return True
     else:
-        for c in page.get_cookies(all_domains=True):
+        for c in page.cookies(all_domains=True):
             if cookie['name'] == c['name'] and cookie['value'] == c['value']:
                 return True
     return False

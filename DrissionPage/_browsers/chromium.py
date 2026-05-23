@@ -20,7 +20,7 @@ from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
 from .._functions.settings import Settings as _S
-from .._functions.tools import PortFinder
+from .._functions.tools import ensure_del_dir
 from .._pages.chromium_base import Timeout
 from .._pages.chromium_tab import ChromiumTab
 from .._units.downloader import DownloadManager
@@ -35,8 +35,8 @@ class Chromium(Messenger):
     _lock = Lock()
 
     def __new__(cls, addr_or_opts=None, session_options=None):
-        opt = handle_options(addr_or_opts)
         with cls._lock:
+            opt = handle_options(addr_or_opts)
             is_headless, browser_id, command_lines, ws_only, driver, incognito = run_browser(opt)
             if browser_id in cls._BROWSERS:
                 return cls._BROWSERS[browser_id]
@@ -195,10 +195,7 @@ class Chromium(Messenger):
         return tabs if self._ws_only else [i['id'] for i in self._driver.get(f'http://{self.address}/json').json()
                                            if i['id'] in tabs]
 
-    def cookies(self, all_info=False):  # 即将废弃
-        return self._cookies(all_info=all_info, context_id=None)
-
-    def get_cookies(self, all_info=False):
+    def cookies(self, all_info=False):
         return self._cookies(all_info=all_info, context_id=None)
 
     def _cookies(self, all_info=False, context_id=None):
@@ -352,14 +349,8 @@ class Chromium(Messenger):
                 if ok:
                     break
 
-        if self._chromium_options.user_data_path and (self._chromium_options.is_auto_port or del_data):
-            end_time = perf_counter() + 5
-            while perf_counter() < end_time:
-                try:
-                    rmtree(self._chromium_options.user_data_path)
-                    break
-                except PermissionError:
-                    sleep(.01)
+        if self._chromium_options.is_auto_port or del_data:
+            ensure_del_dir(self._chromium_options.user_data_path)
 
     def _attach(self, target_id):
         sid = self._run_cdp('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId', None)
@@ -473,30 +464,21 @@ class Chromium(Messenger):
 
 
 def handle_options(addr_or_opts):
-    if not addr_or_opts:
-        co = ChromiumOptions(False)
+    if isinstance(addr_or_opts, ChromiumOptions):
+        return addr_or_opts
 
-    elif isinstance(addr_or_opts, ChromiumOptions):
-        if addr_or_opts.is_auto_port:
-            port, path = PortFinder(addr_or_opts.tmp_path).get_port(addr_or_opts.is_auto_port)
-            addr_or_opts._address = f'127.0.0.1:{port}'
-            addr_or_opts.set_user_data_path(path)
-            addr_or_opts._auto_port = True
-        co = addr_or_opts
+    elif not addr_or_opts:
+        return ChromiumOptions(False)
 
     elif isinstance(addr_or_opts, str) and ':' in addr_or_opts:
-        co = ChromiumOptions()
-        co.set_address(addr_or_opts)
+        return ChromiumOptions().set_address(addr_or_opts)
 
     elif isinstance(addr_or_opts, int):
-        co = ChromiumOptions()
-        co.set_local_port(addr_or_opts)
+        return ChromiumOptions().set_local_port(addr_or_opts)
 
     else:
         raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'addr_or_opts',
                                        ALLOW_TYPE=_S._lang.IP_OR_OPTIONS, CURR_VAL=addr_or_opts))
-
-    return co
 
 
 def run_browser(options):

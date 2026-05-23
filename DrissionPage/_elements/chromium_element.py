@@ -647,7 +647,7 @@ class ChromiumElement(DrissionElement):
         else:
             txt1 = '''
             let i = el.getAttribute("id");
-            if (i){path = '>' + el.tagName.toLowerCase() + "#" + i + path;
+            if (i){path = '>' + el.tagName.toLowerCase() + '[id="' + i + '"]' + path;
             el = el.parentNode;
             continue;}
             '''
@@ -881,8 +881,8 @@ class ShadowRoot(BaseElement):
 
                 css = []
                 for i in eles:
-                    if hasattr(i, 'css_path'):
-                        c = i.css_path
+                    if hasattr(i, 'css_selector'):
+                        c = i.css_selector
                         if c in ('html:nth-child(1)', 'html:nth-child(1)>body:nth-child(1)',
                                  'html:nth-child(1)>body:nth-child(1)>shadow_root:nth-child(1)'):
                             continue
@@ -956,7 +956,7 @@ def find_in_chromium_ele(ele, locator, index=1, timeout=None, relative=True):
     if loc[0] == 'xpath' and loc[1].lstrip().startswith('/'):
         loc_str = f'.{loc_str}'
     elif loc[0] == 'css selector' and loc[1].lstrip().startswith('>'):
-        loc_str = f'{ele.css_path}{loc[1]}'
+        loc_str = f'{ele.css_selector}{loc[1]}'
     loc = loc[0], loc_str
 
     if timeout is None:

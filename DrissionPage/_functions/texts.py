@@ -147,6 +147,7 @@ class Texts(object):
     ZERO_HEIGHT = '元素高度为0，无法截图。'
     FAILED_TO_GET_SYS_USER_DATA = '获取系统{}用户文件夹路径失败。'
     SYS_BROWSER_ACTIVATED = '系统的{}已开启，请先关闭。'
+    FAILED_TO_DEL_USER_DIR = '删除已有的用户文件夹失败，请尝试指定其它路径或端口。'
 
     # --------- 参数内容 ---------
     ELE_DISPLAYED = '元素显示'
@@ -337,6 +338,7 @@ class English(Texts):
     INCORRECT_SIGN_ = 'Incorrect symbol: {}'
     DOMAIN_NOT_SET = 'No domain name is set, please set the domain parameter of the cookie or visit a website first.'
     ZERO_HEIGHT = 'Cannot take screenshot with 0 height.'
+    FAILED_TO_DEL_USER_DIR = 'The deletion of the existing user folder failed. Please try specifying another path or port.'
 
     # --------- 参数内容 ---------
     ELE_DISPLAYED = 'element display'

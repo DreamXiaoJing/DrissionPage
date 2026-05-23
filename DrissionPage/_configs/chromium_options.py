@@ -300,37 +300,6 @@ class ChromiumOptions(object):
         self._load_mode = value.lower()
         return self
 
-    def set_paths(self, browser_path=None, local_port=None, address=None, download_path=None,
-                  user_data_path=None, cache_path=None):
-        """快捷的路径设置函数，即将废弃
-        :param browser_path: 浏览器可执行文件路径
-        :param local_port: 本地端口号
-        :param address: 调试浏览器地址，例：127.0.0.1:9222
-        :param download_path: 下载文件路径
-        :param user_data_path: 用户数据路径
-        :param cache_path: 缓存路径
-        :return: 当前对象
-        """
-        if browser_path is not None:
-            self.set_browser_path(browser_path)
-
-        if local_port is not None:
-            self.set_local_port(local_port)
-
-        if address is not None:
-            self.set_address(address)
-
-        if download_path is not None:
-            self.set_download_path(download_path)
-
-        if user_data_path is not None:
-            self.set_user_data_path(user_data_path)
-
-        if cache_path is not None:
-            self.set_cache_path(cache_path)
-
-        return self
-
     def set_local_port(self, port):
         self._address = f'127.0.0.1:{port}'
         self._auto_port = False
@@ -367,10 +336,9 @@ class ChromiumOptions(object):
         return self
 
     def set_user_data_path(self, path):
-        u = str(path)
-        self.set_argument('--user-data-dir', u)
-        self._user_data_path = u
-        self._auto_port = False
+        path = str(path)
+        self.set_argument('--user-data-dir', path)
+        self._user_data_path = path
         return self
 
     def set_cache_path(self, path):
@@ -382,10 +350,7 @@ class ChromiumOptions(object):
         return self
 
     def auto_port(self, on_off=True, scope=None):
-        if on_off:
-            self._auto_port = scope if scope else (9600, 59600)
-        else:
-            self._auto_port = False
+        self._auto_port = (scope if scope else (9600, 59600)) if on_off else False
         self._address = ''
         self.ws_address = ''
         return self

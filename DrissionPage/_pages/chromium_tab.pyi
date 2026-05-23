@@ -295,7 +295,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         """把session对象的cookies复制到浏览器"""
         ...
 
-    def get_cookies(self, all_domains: bool = False, all_info: bool = False) -> CookiesList:
+    def cookies(self, all_domains: bool = False, all_info: bool = False) -> CookiesList:
         """返回cookies
         :param all_domains: 是否返回所有域的cookies
         :param all_info: 是否返回所有信息，False则只返回name、value、domain

@@ -360,7 +360,7 @@ class ChromiumBase(BasePage, Messenger):
         """
         ...
 
-    def get_cookies(self, all_domains: bool = False, all_info: bool = False) -> CookiesList:
+    def cookies(self, all_domains: bool = False, all_info: bool = False) -> CookiesList:
         """返回cookies信息
         :param all_domains: 是否返回所有域的cookies
         :param all_info: 是否返回所有信息，为False时只返回name、value、domain

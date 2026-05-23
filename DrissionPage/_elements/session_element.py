@@ -197,7 +197,7 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
 
         # 若css以>开头，表示找元素的直接子元素，要用page以绝对路径才能找到
         elif loc[0] == 'css selector' and loc[1].lstrip().startswith('>'):
-            loc_str = f'{html_or_ele.css_path}{loc[1]}'
+            loc_str = f'{html_or_ele.css_selector}{loc[1]}'
             if html_or_ele.owner:
                 html_or_ele = fromstring(html_or_ele.owner.html)
             else:  # 接收html文本，无page的情况
@@ -213,7 +213,7 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
         if loc[0] == 'xpath' and loc[1].lstrip().startswith('/'):
             loc_str = f'.{loc[1]}'
         elif loc[0] == 'css selector' and loc[1].lstrip().startswith('>'):
-            loc_str = f'{html_or_ele.css_path}{loc[1]}'
+            loc_str = f'{html_or_ele.css_selector}{loc[1]}'
         loc = loc[0], loc_str
 
         # 获取整个页面html再定位到当前元素，以实现查找上级元素

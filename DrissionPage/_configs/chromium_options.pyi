@@ -112,7 +112,7 @@ class ChromiumOptions(object):
 
     @property
     def system_user_path(self) -> bool:
-        """返回是否使用系统安装的浏览器所使用的用户数据文件夹"""
+        """返回是否使用系统安装的浏览器所使用的用户数据文件夹，为False时不复制，为True时复制用户文件夹，为None时直接使用"""
         ...
 
     @property

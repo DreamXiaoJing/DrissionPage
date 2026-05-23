@@ -5,6 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from pathlib import Path
 from typing import Union, Optional
 
 from .._configs.chromium_options import ChromiumOptions
@@ -62,11 +63,11 @@ def get_edge_path() -> str:
     ...
 
 
-def get_sys_Chrome_user_data_dir() -> str:
+def get_sys_Chrome_user_data_dir() -> Path:
     """获取系统Chrome用户文件夹路径"""
     ...
 
 
-def get_edge_user_data_dir() -> str:
+def get_edge_user_data_dir() -> Path:
     """获取系统Chrome用户文件夹路径"""
     ...

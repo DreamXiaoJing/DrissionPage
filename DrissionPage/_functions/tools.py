@@ -25,20 +25,20 @@ class PortFinder(object):
     checked_paths = set()
 
     def __init__(self, path=None):
-        tmp = Path(path) if path else Path(gettempdir()) / 'DrissionPage'
-        self.tmp_dir = tmp / 'autoPortData'
+        self.tmp_dir = Path(path or gettempdir()) / 'DrissionPage' / 'autoPortData'
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
-        if str(self.tmp_dir.resolve()) not in PortFinder.checked_paths:
+        tmp = str(self.tmp_dir.resolve())
+        if tmp not in PortFinder.checked_paths:
             for i in self.tmp_dir.iterdir():
                 if i.is_dir() and not port_is_using('127.0.0.1', i.name):
                     rmtree(i, ignore_errors=True)
-            PortFinder.checked_paths.add(str(self.tmp_dir.resolve()))
+            PortFinder.checked_paths.add(tmp)
 
     def get_port(self, scope=None):
         from random import randint
-        with PortFinder.lock:
-            if PortFinder.prev_time and perf_counter() - PortFinder.prev_time > 60:
-                PortFinder.used_port.clear()
+        with self.lock:
+            if self.prev_time and perf_counter() - self.prev_time > 60:
+                self.used_port.clear()
             if scope in (True, None):
                 scope = (9600, 59600)
             max_times = scope[1] - scope[0]
@@ -46,17 +46,12 @@ class PortFinder(object):
             while times < max_times:
                 times += 1
                 port = randint(*scope)
-                if port in PortFinder.used_port or port_is_using('127.0.0.1', port):
+                if port in self.used_port or (self.tmp_dir / f'{port}').exists() or port_is_using('127.0.0.1', port):
                     continue
-                path = self.tmp_dir / str(port)
-                if path.exists():
-                    try:
-                        rmtree(path)
-                    except:
-                        continue
-                PortFinder.used_port.add(port)
-                PortFinder.prev_time = perf_counter()
-                return port, str(path)
+
+                self.used_port.add(port)
+                self.prev_time = perf_counter()
+                return port
             raise BrowserConnectError(_S._lang.NO_AVAILABLE_PORT_FOUND)
 
 
@@ -200,3 +195,18 @@ def raise_error(result, browser, ignore=None, user=False):
     if ignore is not True and not isinstance(r, type(ignore)):
         raise r
     return {}
+
+
+def ensure_del_dir(path):
+    if not Path(path).exists():
+        return True
+    end_time = perf_counter() + 5
+    while perf_counter() < end_time:
+        try:
+            rmtree(path)
+            return True
+        except FileNotFoundError:
+            return True
+        except (PermissionError, OSError):
+            sleep(.01)
+    return False

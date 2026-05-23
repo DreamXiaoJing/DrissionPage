@@ -382,10 +382,7 @@ class ChromiumBase(BasePage, Messenger):
                                               show_errmsg=show_errmsg, timeout=timeout)
         return self._url_available
 
-    def cookies(self, all_domains=False, all_info=False):  # 即将废弃
-        return self.get_cookies(all_domains=all_domains, all_info=all_info)
-
-    def get_cookies(self, all_domains=False, all_info=False):
+    def cookies(self, all_domains=False, all_info=False):
         self.wait.doc_loaded()
         if all_domains:
             if self._default_context:
