@@ -393,10 +393,7 @@ class Messenger(object):
 
     def _run_cdp(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
         r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, _debug=self._debug, **cmd_args)
-        if 'error' in r:
-            return {} if _ignore is True else raise_error(r, self._browser, ignore=_ignore, user=_user)
-        else:
-            return r
+        return r if 'error' not in r or _ignore is True else raise_error(r, self._browser, ignore=_ignore, user=_user)
 
     def _recv_event(self, msg):
         if self._imm_events and msg.get('method', None) in self._imm_events:

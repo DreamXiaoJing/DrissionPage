@@ -263,7 +263,7 @@ class Listener(object):
         packet = self._request_ids.get(rid)
         if packet:
             r = self._owner._run_cdp('Network.getResponseBody', requestId=rid, _ignore=True)
-            if r and 'body' in r:
+            if 'body' in r:
                 packet._raw_body = r['body']
                 packet._base64_body = r['base64Encoded']
             else:

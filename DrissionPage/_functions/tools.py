@@ -192,9 +192,9 @@ def raise_error(result, browser, ignore=None, user=False):
         r = CDPError(_S._lang.UNKNOWN_ERR, INFO=error, METHOD=result["method"],
                      ARGS=result["args"], TIP=_S._lang.FEEDBACK)
 
-    if ignore is not True and not isinstance(r, type(ignore)):
+    if ignore is not True and not isinstance(r, ignore):
         raise r
-    return {}
+    return result
 
 
 def ensure_del_dir(path):

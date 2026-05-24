@@ -97,9 +97,10 @@ class DownloadManager(object):
         """
         ...
 
-    def cancel(self, mission: DownloadMission) -> None:
+    def cancel(self, mission: DownloadMission, context_id: str) -> None:
         """取消任务
         :param mission: 任务对象
+        :param context_id: 上下文id
         :return: None
         """
         ...
@@ -145,6 +146,7 @@ class TabDownloadSettings(object):
 
 class DownloadMission(object):
     tab_id: str = ...
+    _context_id: str = ...
     from_tab: Optional[str] = ...
     _mgr: DownloadManager = ...
     url: str = ...
@@ -161,6 +163,7 @@ class DownloadMission(object):
 
     def __init__(self,
                  mgr: DownloadManager,
+                 context_id: str,
                  tab_id: str,
                  _id: str,
                  folder: str,
@@ -171,6 +174,7 @@ class DownloadMission(object):
         """
         :param mgr: BrowserDownloadManager对象
         :param tab_id: 标签页id
+        :param context_id: 上下文id
         :param _id: 任务id
         :param folder: 最终保存文件夹路径
         :param name: 文件名

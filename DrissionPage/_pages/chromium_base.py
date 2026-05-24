@@ -438,7 +438,7 @@ class ChromiumBase(BasePage, Messenger):
         timeout = .5 if timeout <= 0 else timeout
         result = self._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True,
                                _timeout=timeout, _ignore=True)
-        if not result:
+        if 'error' in result:
             num = 0
         else:
             num = result['resultCount']

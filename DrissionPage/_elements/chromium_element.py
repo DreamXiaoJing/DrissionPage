@@ -1148,7 +1148,8 @@ def make_chromium_eles(page, _ids, index=1, id_type='obj_id', ele_only=False):
 def _get_node_info(page, id_type, _id):
     if not _id:
         return False
-    return page._run_cdp('DOM.describeNode', _ignore=True, **{id_type: _id}) or False
+    r = page._run_cdp('DOM.describeNode', _ignore=True, **{id_type: _id})
+    return False if 'error' in r else r
 
 
 def _get_node_by_backend_id(page, backend_id, ele_only):
@@ -1160,7 +1161,7 @@ def _get_node_by_backend_id(page, backend_id, ele_only):
         return None if ele_only else node['node']['nodeValue']
     else:
         info = page._run_cdp('DOM.resolveNode', backendNodeId=backend_id, _ignore=True)
-        return _make_ele(page, info['object']['objectId'], node) if info else False
+        return False if 'error' in info else _make_ele(page, info['object']['objectId'], node)
 
 
 def _get_node_by_obj_id(page, obj_id, ele_only):
@@ -1183,7 +1184,7 @@ def _get_node_by_node_id(page, node_id, ele_only):
         return None if ele_only else node['node']['nodeValue']
     else:
         info = page._run_cdp('DOM.resolveNode', nodeId=node_id, _ignore=True)
-        return _make_ele(page, info['object']['objectId'], node) if info else False
+        return False if 'error' in info else _make_ele(page, info['object']['objectId'], node)
 
 
 def _make_ele(page, obj_id, node):
@@ -1276,7 +1277,7 @@ def run_js(page_or_ele, script, as_expr, timeout, args=None):
     except ContextLostError:
         raise ContextLostError() if is_page else ElementLostError()
 
-    if not res:  # _timeout=0或js激活alert时
+    if 'error' in res:  # _timeout=0或js激活alert时
         return None
 
     exceptionDetails = res.get('exceptionDetails')
@@ -1324,12 +1325,12 @@ def parse_js_result(page, ele, result, end_time):
         elif 'objectId' in result:
             timeout = end_time - perf_counter()
             if timeout < 0:
-                return
+                return None
             js = 'function(){return JSON.stringify(this);}'
             r = page._run_cdp('Runtime.callFunctionOn', functionDeclaration=js, objectId=result['objectId'],
                               returnByValue=False, awaitPromise=True, userGesture=True, _ignore=AlertExistsError,
                               _timeout=timeout)
-            return loads(parse_js_result(page, ele, r['result'], end_time))
+            return loads(parse_js_result(page, ele, r.get('result', None), end_time))
 
         else:
             return result.get('value', result)

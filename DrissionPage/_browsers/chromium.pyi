@@ -368,6 +368,7 @@ class Tabs(object):
     _objects: Dict[str, ChromiumBase] = ...
     _openers: Dict[str, str] = ...
     _frames: Dict[str, str] = ...
+    _contexts: Dict[str, str] = ...
     _context_newest_tab: Dict[str, str] = ...
     _tab_first_session: Dict[str, str] = ...
 
@@ -400,10 +401,12 @@ class Tabs(object):
         """返回所有保存的被打开页面和父页面的target id"""
         ...
 
-    def add(self, session_id: str, target_id: str, opener: str = None, obj: ChromiumBase = None) -> None:
+    def add(self, session_id: str, target_id: str, context_id: str = None,
+            opener: str = None, obj: ChromiumBase = None) -> None:
         """添加一个target的记录
         :param session_id: 这个target的session id
         :param target_id: 这个target的target id
+        :param context_id: 这个target所在的context id
         :param opener: 打开这个target的页面的target id
         :param obj: 这个target的ChromiumBase对象
         :return: None
@@ -476,6 +479,14 @@ class Tabs(object):
         """获取session_id对应的target id
         :param session_id: 要查找的session id
         :return: target id
+        """
+        ...
+
+    def get_context_id(self, target_id: str=None, frame_id:str=None) -> Optional[str]:
+        """获取对应的context id，只有一个参数生效
+        :param target_id: 指定target id
+        :param frame_id: 指定frame id
+        :return: context id
         """
         ...
 

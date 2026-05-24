@@ -47,7 +47,7 @@ class DownloadManager(object):
             r = self._browser._run_cdp('Browser.setDownloadBehavior', downloadPath=self._browser._download_path,
                                        behavior='allowAndName', eventsEnabled=True)
             self._tmp_path = self._browser._download_path
-            if 'error' in r:
+            if not r:  # todo
                 print(_S._lang.NOT_SUPPORT_DOWNLOAD)
         self._running = True
 
@@ -82,12 +82,12 @@ class DownloadManager(object):
         self._missions.pop(mission.id, None)
         mission._is_done = True
 
-    def cancel(self, mission):
+    def cancel(self, mission, context_id):
         mission.state = 'canceled'
-        try:
-            self._browser._run_cdp('Browser.cancelDownload', guid=mission.id)
-        except:
-            pass
+        if context_id == self._browser._context_id:
+            self._browser._run_cdp('Browser.cancelDownload', guid=mission.id, _ignore=True)
+        else:
+            self._browser._run_cdp('Browser.cancelDownload', guid=mission.id, browserContextId=context_id, _ignore=True)
         if mission.final_path:
             Path(mission.final_path).unlink(True)
 
@@ -106,6 +106,7 @@ class DownloadManager(object):
 
     def _onDownloadWillBegin(self, **kwargs):
         guid = kwargs['guid']
+        context_id = self._browser._tabs.get_context_id(frame_id=kwargs['frameId'])
         tab_id = self._browser._tabs.frame_ids.get(kwargs['frameId'], 'browser')
         tab = 'browser' if tab_id in ('browser', self._page_id) or self.get_flag('browser') is not None else tab_id
         opener = self._browser._tabs.openers.get(tab_id, None)
@@ -148,14 +149,15 @@ class DownloadManager(object):
         else:  # 不存在
             overwrite = False
 
-        m = DownloadMission(self, tab_id, guid, settings.path, name, kwargs['url'], self._tmp_path, overwrite)
+        m = DownloadMission(self, context_id, tab_id, guid, settings.path, name,
+                            kwargs['url'], self._tmp_path, overwrite)
         if from_tab:
             m.from_tab = from_tab
             self._tab_missions.setdefault(from_tab, set()).add(m)
         self._missions[guid] = m
 
         if self.get_flag('browser') is False or self.get_flag(tab) is False:  # 取消该任务
-            self.cancel(m)
+            self.cancel(m, context_id)
         elif skip:
             self.skip(m)
         else:
@@ -228,7 +230,8 @@ class TabDownloadSettings(object):
 
 
 class DownloadMission(object):
-    def __init__(self, mgr, tab_id, _id, folder, name, url, tmp_path, overwrite):
+    def __init__(self, mgr, context_id, tab_id, _id, folder, name, url, tmp_path, overwrite):
+        self._context_id = context_id
         self._mgr = mgr
         self.url = url
         self.tab_id = tab_id
@@ -256,7 +259,7 @@ class DownloadMission(object):
         return self._is_done
 
     def cancel(self):
-        self._mgr.cancel(self)
+        self._mgr.cancel(self, self._context_id)
 
     def wait(self, show=True, timeout=None, cancel_if_timeout=True):
         if show:

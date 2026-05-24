@@ -85,7 +85,7 @@ class Driver(object):
 
             if 'method' in msg:
                 if msg['method'].startswith('Page.javascriptDialog'):
-                    sid = msg.get('params', []).get('sessionId', None)
+                    sid = msg.get('sessionId', None)
                     if sid:
                         (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
                 self._session_owner.get(msg.get('sessionId', None), NoSession)._recv_event(msg)
@@ -207,7 +207,7 @@ class DebugDriver(Driver):
                 if self._debug and (self._debug is True or msg['method'].startswith(self._debug)):
                     print(f'收 {msg}')
                 if msg['method'].startswith('Page.javascriptDialog'):
-                    sid = msg.get('params', []).get('sessionId', None)
+                    sid = msg.get('sessionId', None)
                     if sid:
                         (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
                 self._session_owner.get(msg.get('sessionId', None), NoSession)._debug_recv_event(msg)

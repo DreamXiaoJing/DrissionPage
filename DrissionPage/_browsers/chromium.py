@@ -379,7 +379,6 @@ class Chromium(Messenger):
                 return id_or_num.tab_id if as_id else ChromiumTab(self, id_or_num.tab_id, context_id)
             else:
                 j = self._run_cdp('Target.getTargets')['targetInfos']
-                print(j)
                 if id_or_num not in [i['targetId'] for i in j if i['browserContextId'] == context_id]:
                     raise RuntimeError(_S._lang.join(_S._lang.NO_SUCH_TAB, ARG=id_or_num, ALL_TABS=self.tab_ids))
 
@@ -425,9 +424,10 @@ class Chromium(Messenger):
             tab_id = kwargs['targetInfo']['targetId']
             self._tabs.add_frame(tab_id, tab_id)
             sid = self._attach(tab_id)
-            self._tabs.add(sid, tab_id, kwargs['targetInfo'].get('openerId', None))
+            cid = kwargs['targetInfo'].get('browserContextId', self._context_id)
+            self._tabs.add(sid, tab_id, context_id=cid, opener=kwargs['targetInfo'].get('openerId', None))
             self._tabs._tab_first_session[tab_id] = sid
-            self._tabs.set_newest_tab(kwargs['targetInfo'].get('browserContextId', self._context_id), tab_id)
+            self._tabs.set_newest_tab(cid, tab_id)
 
     def _onTargetDestroyed(self, **kwargs):
         tab_id = kwargs['targetId']
@@ -549,7 +549,7 @@ class Tabs(object):
         self._objects = {}  # {session_id: ChromiumBase}
         self._openers = {}  # {target_id: target_id}
         self._frames = {}  # {frame_id: target_id} 记录某个frame在哪个tab中
-        # self._contexts = {}  # {target_id: context_id}
+        self._contexts = {}  # {target_id: context_id}
         self._context_newest_tab = {}  # {context_id: target_id}
         self._tab_first_session = {}  # {target_id: session:id}
 
@@ -573,9 +573,11 @@ class Tabs(object):
     def openers(self):
         return self._openers
 
-    def add(self, session_id, target_id, opener=None, obj=None):
+    def add(self, session_id, target_id, context_id=None, opener=None, obj=None):
         self._sessions[session_id] = target_id
         self._targets.setdefault(target_id, set()).add(session_id)
+        if context_id:
+            self._contexts[target_id] = context_id
         if opener:
             self._openers[target_id] = opener
         if obj:
@@ -622,6 +624,13 @@ class Tabs(object):
 
     def get_target_id(self, session_id):
         return self._sessions.get(session_id, None)
+
+    def get_context_id(self, target_id=None, frame_id=None):
+        if frame_id:
+            return self._contexts.get(self._frames.get(frame_id, None), None)
+        elif target_id:
+            return self._contexts.get(target_id, None)
+        return None
 
     def get_object(self, session_id, default=None):
         return self._objects.get(session_id, default)
