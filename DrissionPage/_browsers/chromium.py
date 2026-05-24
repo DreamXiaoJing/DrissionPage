@@ -206,11 +206,16 @@ class Chromium(Messenger):
 
     def new_context(self, proxy=None, auto_close=True):
         if proxy:
-            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close,
+            cid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close,
                                 proxyServer=proxy)['browserContextId']
         else:
-            bid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close)['browserContextId']
-        return ChromiumContext(self, bid)
+            cid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close)['browserContextId']
+
+        if self._dl_mgr._running:
+            self._run_cdp('Browser.setDownloadBehavior', downloadPath=self._download_path,
+                          behavior='allowAndName', eventsEnabled=True, browserContextId=cid)
+
+        return ChromiumContext(self, cid)
 
     def new_tab(self, url=None, new_window=False, background=False, hidden=False):
         return self._new_tab(url=url, new_window=new_window, background=background, hidden=hidden,

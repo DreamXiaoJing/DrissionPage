@@ -97,10 +97,9 @@ class DownloadManager(object):
         """
         ...
 
-    def cancel(self, mission: DownloadMission, context_id: str) -> None:
+    def cancel(self, mission: DownloadMission) -> None:
         """取消任务
         :param mission: 任务对象
-        :param context_id: 上下文id
         :return: None
         """
         ...
@@ -158,7 +157,7 @@ class DownloadMission(object):
     received_bytes: int = ...
     final_path: Optional[str] = ...
     tmp_path: str = ...
-    _overwrite: bool = ...
+    _when_file_exists: str = ...
     _is_done: bool = ...
 
     def __init__(self,
@@ -170,7 +169,7 @@ class DownloadMission(object):
                  name: str,
                  url: str,
                  tmp_path: str,
-                 overwrite: bool):
+                 when_file_exists: str):
         """
         :param mgr: BrowserDownloadManager对象
         :param tab_id: 标签页id
@@ -180,7 +179,7 @@ class DownloadMission(object):
         :param name: 文件名
         :param url: url
         :param tmp_path: 下载临时路径
-        :param overwrite: 是否已存在同名文件，None表示重命名
+        :param when_file_exists: 存在同名文件的处理方式 'skip', 'rename', 'overwrite'
         """
         ...
 
