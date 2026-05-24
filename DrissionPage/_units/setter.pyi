@@ -298,7 +298,7 @@ class BrowserSetter(BrowserContextSetter, BrowserBaseSetter):
 
 class ChromiumBaseSetter(BrowserBaseSetter):
     _owner: ChromiumBase = ...
-    _cookies_setter: CookiesSetter = ...
+    _mouse_trail: bool = ...
 
     def __init__(self, owner): ...
 
@@ -363,6 +363,13 @@ class ChromiumBaseSetter(BrowserBaseSetter):
     def blocked_urls(self, urls: Union[list, tuple, str, None]) -> None:
         """设置要忽略的url
         :param urls: 要忽略的url，可用*通配符，可输入多个，传入None时清空已设置的内容
+        :return: None
+        """
+        ...
+
+    def show_trail(self, on_off: bool = True) -> None:
+        """设置是否显示移动轨迹
+        :param on_off: 开或关
         :return: None
         """
         ...

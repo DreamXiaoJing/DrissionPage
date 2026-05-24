@@ -594,7 +594,14 @@ class ChromiumBase(BasePage, Messenger):
         return ele
 
     def get_frame(self, loc_ind_ele, timeout=None):
-        return get_frame(self, loc_ind_ele=loc_ind_ele, timeout=timeout)
+        now = perf_counter()
+        end_time = now + (timeout or self.timeouts.base)
+        while now < end_time:
+            try:
+                return get_frame(self, loc_ind_ele=loc_ind_ele, timeout=end_time - now)
+            except ElementLostError:
+                now = perf_counter()
+        return NoneElement(self, 'get_frame()', args={'loc_ind_ele': loc_ind_ele, 'timeout': timeout})
 
     def get_frames(self, locator=None, timeout=None):
         locator = locator or 'xpath://*[name()="iframe" or name()="frame"]'

@@ -399,7 +399,7 @@ class ElementWaiter(OriginWaiter):
             a = self._ele.states.__getattribute__(attr)
             if (a and mode) or (not a and not mode):
                 return self._ele if isinstance(a, bool) else a
-            sleep(.05)
+            sleep(.02)
 
         err_text = err_text or _S._lang.ELE_STATE_CHANGED_.format(timeout)
         if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):

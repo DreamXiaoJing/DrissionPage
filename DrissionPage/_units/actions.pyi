@@ -254,13 +254,6 @@ class Actions:
         """
         ...
 
-    def show_trail(self, on_off: bool = True) -> Actions:
-        """设置是否显示移动轨迹
-        :param on_off: 开或关
-        :return: 动作链对象本身
-        """
-        ...
-
 
 def location_to_client(page: ChromiumBase, lx: float, ly: float) -> tuple:
     """绝对坐标转换为视口坐标

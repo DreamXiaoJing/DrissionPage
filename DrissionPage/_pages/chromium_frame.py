@@ -473,9 +473,14 @@ class ChromiumFrame(ChromiumBase):
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         if isinstance(locator, ChromiumElement):
             return locator
-        self.wait.doc_loaded()
-        return self.doc_ele._ele(locator, index=index, timeout=timeout,
-                                 raise_err=raise_err) if index is not None else self.doc_ele.eles(locator, timeout)
+        now = perf_counter()
+        end_time = now + (timeout or self.timeouts.base)
+        while now < end_time:
+            try:
+                return self.doc_ele._ele(locator, index=index, timeout=end_time-now, raise_err=raise_err)
+            except ContextLostError:
+                now = perf_counter()
+        return self.doc_ele._ele(locator, index=index, timeout=0, raise_err=raise_err)
 
     def _is_inner_frame(self):
         return self._frame_id in str(self._target_page._run_cdp('Page.getFrameTree')['frameTree'])

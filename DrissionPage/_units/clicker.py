@@ -20,10 +20,10 @@ class Clicker(object):
     def __init__(self, ele):
         self._ele = ele
 
-    def __call__(self, by_js=False, timeout=1.5, wait_stop=False):
+    def __call__(self, by_js=False, timeout=2, wait_stop=False):
         return self.left(by_js, timeout, wait_stop)
 
-    def left(self, by_js=False, timeout=1.5, wait_stop=False):
+    def left(self, by_js=False, timeout=2, wait_stop=False):
         if self._ele.tag == 'option':
             if not self._ele.states.is_selected:
                 self._ele.parent('t:select').select.by_option(self._ele)
@@ -49,22 +49,13 @@ class Clicker(object):
                         raise
 
             else:
-                rect = self._ele.states.has_rect
                 end_time = perf_counter() + timeout
-                while not rect and perf_counter() < end_time:
-                    rect = self._ele.states.has_rect
-                    sleep(.001)
-
-                if wait_stop and rect:
-                    self._ele.wait.stop_moving(timeout=end_time - perf_counter())
+                rect = self._ele.wait.has_rect(timeout=timeout, raise_err=False)
                 if rect:
                     self._ele.scroll.to_see()
-                    rect = self._ele.rect.corners
-                    while perf_counter() < end_time:
-                        if self._ele.states.is_enabled and self._ele.states.is_displayed:
-                            can_click = True
-                            break
-                        sleep(.001)
+                    rect = self._ele.rect.viewport_corners
+                    can_click = self._ele.wait.clickable(timeout=end_time - perf_counter(),
+                                                         wait_moved=wait_stop, raise_err=False)
 
                 elif by_js is False:
                     raise NoRectError
