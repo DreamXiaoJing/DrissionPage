@@ -594,9 +594,10 @@ class ChromiumBase(BasePage, Messenger):
         return ele
 
     def get_frame(self, loc_ind_ele, timeout=None):
+        timeout = timeout if timeout is not None else self.timeouts.base
         now = perf_counter()
-        end_time = now + (timeout or self.timeouts.base)
-        while now < end_time:
+        end_time = now + timeout
+        while now <= end_time:
             try:
                 return get_frame(self, loc_ind_ele=loc_ind_ele, timeout=end_time - now)
             except ElementLostError:
@@ -605,8 +606,7 @@ class ChromiumBase(BasePage, Messenger):
 
     def get_frames(self, locator=None, timeout=None):
         locator = locator or 'xpath://*[name()="iframe" or name()="frame"]'
-        frames = self._ele(locator, timeout=timeout, index=None, raise_err=False)
-        return ChromiumElementsList(self, frames)
+        return ChromiumElementsList(self, self._ele(locator, timeout=timeout, index=None, raise_err=False))
 
     def session_storage(self, item=None):
         js = f'sessionStorage.getItem("{item}")' if item else 'sessionStorage'

@@ -473,9 +473,10 @@ class ChromiumFrame(ChromiumBase):
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         if isinstance(locator, ChromiumElement):
             return locator
+        timeout = timeout if timeout is not None else self.timeouts.base
         now = perf_counter()
-        end_time = now + (timeout or self.timeouts.base)
-        while now < end_time:
+        end_time = now + timeout
+        while now <= end_time:
             try:
                 return self.doc_ele._ele(locator, index=index, timeout=end_time-now, raise_err=raise_err)
             except ContextLostError:
