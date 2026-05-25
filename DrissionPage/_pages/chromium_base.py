@@ -83,6 +83,15 @@ class ChromiumBase(BasePage, Messenger):
         self._d_set_runtime_settings()
         self._start_messenger()
         self._connect_browser()
+        if self._browser._chromium_options.proxy_usr is not None:
+            self._proxy_usr = self._browser._chromium_options.proxy_usr
+            self._proxy_pwd = self._browser._chromium_options.proxy_pwd
+            self._run_cdp('Fetch.enable', handleAuthRequests=True)
+            self._set_callback("Fetch.authRequired", self._onAuthRequired)
+            self._set_callback("Fetch.requestPaused", self._onRequestPaused)
+        else:
+            self._proxy_usr = None
+            self._proxy_pwd = None
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index, timeout)
@@ -209,27 +218,17 @@ class ChromiumBase(BasePage, Messenger):
         request_id = kwargs.get('requestId')
         auth_challenge = kwargs.get('authChallenge', {})
         if auth_challenge.get('source') == 'Proxy':
-            self._run_cdp("Fetch.continueWithAuth",
-                          requestId=request_id,
-                          authChallengeResponse={
-                              'response': 'ProvideCredentials',
-                              'username': usr,
-                              'password': psd
-                          })
+            self._run_cdp("Fetch.continueWithAuth", requestId=request_id,
+                          authChallengeResponse={'response': 'ProvideCredentials',
+                                                 'username': self._proxy_usr,
+                                                 'password': self._proxy_pwd})
         else:
-            self._run_cdp("Fetch.continueWithAuth",
-                          requestId=request_id,
-                          authChallengeResponse={'response': 'Default'})
+            self._run_cdp("Fetch.continueWithAuth", requestId=request_id, authChallengeResponse={'response': 'Default'})
 
     def _onRequestPaused(self, **kwargs):
         if 'authChallenge' in kwargs:
             return
         self._run_cdp("Fetch.continueRequest", requestId=kwargs.get('requestId'))
-
-    def set_proxy_auth(self):
-        self._run_cdp('Fetch.enable', handleAuthRequests=True)
-        self._set_callback("Fetch.authRequired", self._onAuthRequired)
-        self._set_callback("Fetch.requestPaused", self._onRequestPaused)
 
     def _wait_to_stop(self):
         end_time = perf_counter() + self.timeouts.page_load

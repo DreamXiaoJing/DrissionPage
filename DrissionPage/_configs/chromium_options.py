@@ -6,11 +6,11 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
-from re import search
 from urllib.parse import urlparse
 
 from .options_manage import OptionsManager
 from .._functions.settings import Settings as _S
+from .._functions.web import get_proxy_info
 
 
 class ChromiumOptions(object):
@@ -22,6 +22,8 @@ class ChromiumOptions(object):
         self._is_headless = False
         self._ua_set = False
         self.ws_address = ''
+        self.proxy_usr = None
+        self.proxy_pwd = None
 
         if read_file is False:
             ini_path = False
@@ -286,12 +288,9 @@ class ChromiumOptions(object):
         return self.set_argument('--user-agent', user_agent)
 
     def set_proxy(self, proxy):
-        if search(r'.*?:.*?@.*?\..*', proxy):
-            print(_S._lang.UNSUPPORTED_USER_PROXY)
-        if proxy.lower().startswith('socks'):
-            print(_S._lang.UNSUPPORTED_SOCKS_PROXY)
         self._proxy = proxy
-        return self.set_argument('--proxy-server', proxy)
+        url, self.proxy_usr, self.proxy_pwd = get_proxy_info(proxy)
+        return self.set_argument('--proxy-server', url)
 
     def set_load_mode(self, value):
         if value not in ('normal', 'eager', 'none'):

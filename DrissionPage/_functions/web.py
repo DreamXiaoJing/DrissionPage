@@ -316,3 +316,33 @@ def format_headers(txt):
             if name not in (':method', ':scheme', ':authority', ':path'):
                 headers[name] = value
     return headers
+
+
+def get_proxy_info(proxy_str):
+    proxy_str = proxy_str.strip()
+    url = ""
+    user = None
+    pwd = None
+
+    if "://" in proxy_str:
+        parsed = urlparse(proxy_str)
+        scheme = parsed.scheme
+        host = parsed.hostname
+        port = parsed.port
+        user = parsed.username
+        pwd = parsed.password
+        if host:
+            url = f"{scheme}://{host}"
+            if port:
+                url += f":{port}"
+
+    elif "@" in proxy_str:
+        auth_part, host_part = proxy_str.split("@", 1)
+        if ":" in auth_part:
+            user, pwd = auth_part.split(":", 1)
+        url = host_part
+
+    else:
+        url = proxy_str
+
+    return url, user, pwd

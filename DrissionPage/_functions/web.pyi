@@ -137,3 +137,11 @@ def format_headers(txt: str) -> dict:
     :return: dict格式headers
     """
     ...
+
+
+def get_proxy_info(proxy_str: str) -> Tuple[str, Optional[str], Optional[str]]:
+    """解析代理字符串，返回url、用户名、密码
+    :param proxy_str: 代理字符串
+    :return: url、用户名、密码组成的tuple
+    """
+    ...
