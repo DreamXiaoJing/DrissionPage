@@ -205,6 +205,32 @@ class ChromiumBase(BasePage, Messenger):
             self._run_cdp('Page.setInterceptFileChooserDialog', enabled=False)
             self._upload_list = None
 
+    def _onAuthRequired(self, **kwargs):
+        request_id = kwargs.get('requestId')
+        auth_challenge = kwargs.get('authChallenge', {})
+        if auth_challenge.get('source') == 'Proxy':
+            self._run_cdp("Fetch.continueWithAuth",
+                          requestId=request_id,
+                          authChallengeResponse={
+                              'response': 'ProvideCredentials',
+                              'username': usr,
+                              'password': psd
+                          })
+        else:
+            self._run_cdp("Fetch.continueWithAuth",
+                          requestId=request_id,
+                          authChallengeResponse={'response': 'Default'})
+
+    def _onRequestPaused(self, **kwargs):
+        if 'authChallenge' in kwargs:
+            return
+        self._run_cdp("Fetch.continueRequest", requestId=kwargs.get('requestId'))
+
+    def set_proxy_auth(self):
+        self._run_cdp('Fetch.enable', handleAuthRequests=True)
+        self._set_callback("Fetch.authRequired", self._onAuthRequired)
+        self._set_callback("Fetch.requestPaused", self._onRequestPaused)
+
     def _wait_to_stop(self):
         end_time = perf_counter() + self.timeouts.page_load
         while perf_counter() < end_time:
