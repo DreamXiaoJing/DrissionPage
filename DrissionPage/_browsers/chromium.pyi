@@ -165,9 +165,11 @@ class Chromium(Messenger):
         """
         ...
 
-    def new_context(self, proxy: str = None, auto_close: bool = True) -> ChromiumContext:
+    def new_context(self, proxy: str = None, proxy_bypass: Union[str, List[str]] = None,
+                    auto_close: bool = True) -> ChromiumContext:
         """新建一个浏览器上下文
         :param proxy: 代理服务器
+        :param proxy_bypass: 不代理的网址，用str传入多个网址时用;分隔
         :param auto_close: 是否随接管结束自动关闭
         :return: ChromiumContext对象
         """
@@ -482,7 +484,7 @@ class Tabs(object):
         """
         ...
 
-    def get_context_id(self, target_id: str=None, frame_id:str=None) -> Optional[str]:
+    def get_context_id(self, target_id: str = None, frame_id: str = None) -> Optional[str]:
         """获取对应的context id，只有一个参数生效
         :param target_id: 指定target id
         :param frame_id: 指定frame id

@@ -20,6 +20,7 @@ from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
 from .._functions.settings import Settings as _S
 from .._functions.tools import ensure_del_dir
+from .._functions.web import get_proxy_info
 from .._pages.chromium_base import Timeout
 from .._pages.chromium_tab import ChromiumTab
 from .._units.downloader import DownloadManager
@@ -204,12 +205,17 @@ class Chromium(Messenger):
         r = cks if all_info else [{'name': c['name'], 'value': c['value'], 'domain': c['domain']} for c in cks]
         return CookiesList(r)
 
-    def new_context(self, proxy=None, auto_close=True):
+    def new_context(self, proxy=None, proxy_bypass=None, auto_close=True):
+        args = {'disposeOnDetach': auto_close}
         if proxy:
-            cid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close,
-                                proxyServer=proxy)['browserContextId']
-        else:
-            cid = self._run_cdp('Target.createBrowserContext', disposeOnDetach=auto_close)['browserContextId']
+            args['proxyServer'], usr, pwd = get_proxy_info(proxy)
+            if proxy_bypass:
+                if not isinstance(proxy_bypass, str):
+                    proxy_bypass = ';'.join(proxy_bypass)
+                args['proxyBypassList'] = proxy_bypass
+            if usr:
+                pass  # todo
+        cid = self._run_cdp('Target.createBrowserContext', **args)['browserContextId']
 
         if self._dl_mgr._running:
             self._run_cdp('Browser.setDownloadBehavior', downloadPath=self._download_path,
