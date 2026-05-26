@@ -22,6 +22,7 @@ class ChromiumOptions(object):
         self._is_headless = False
         self._ua_set = False
         self.ws_address = ''
+        self.proxy_url = None
         self.proxy_usr = None
         self.proxy_pwd = None
 
@@ -56,6 +57,8 @@ class ChromiumOptions(object):
                 break
 
         self._proxy = om.proxies.get('http', None) or om.proxies.get('https', None)
+        if self._proxy:
+            self.set_proxy(self._proxy)
 
         user_path = user = False
         for arg in self._arguments:
@@ -289,8 +292,8 @@ class ChromiumOptions(object):
 
     def set_proxy(self, proxy):
         self._proxy = proxy
-        url, self.proxy_usr, self.proxy_pwd = get_proxy_info(proxy)
-        return self.set_argument('--proxy-server', url)
+        self.proxy_url, self.proxy_usr, self.proxy_pwd = get_proxy_info(proxy)
+        return self.set_argument('--proxy-server', self.proxy_url)
 
     def set_load_mode(self, value):
         if value not in ('normal', 'eager', 'none'):

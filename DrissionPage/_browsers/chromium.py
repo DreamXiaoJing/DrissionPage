@@ -121,6 +121,9 @@ class Chromium(Messenger):
         #     self._command_lines = get_command_line(self)
         # self._can_access_form = '--disable-site-isolation-trials' in self._command_lines
         self._session_options = session_options
+        if self._chromium_options.proxy:
+            self._tabs.set_proxy('main', (self._chromium_options.proxy_url, self._chromium_options.proxy_usr,
+                                          self._chromium_options.proxy_pwd))
 
         if 'chrome://privacy-sandbox-dialog/notice' in str(self._run_cdp('Target.getTargets')):
             tab = self.get_tab(url='chrome://privacy-sandbox-dialog/notice')
@@ -208,14 +211,20 @@ class Chromium(Messenger):
     def new_context(self, proxy=None, proxy_bypass=None, auto_close=True):
         args = {'disposeOnDetach': auto_close}
         if proxy:
-            args['proxyServer'], usr, pwd = get_proxy_info(proxy)
+            url, usr, pwd = get_proxy_info(proxy)
+        else:
+            url, usr, pwd = self._tabs.get_proxy('main')
+
+        if url:
+            args['proxyServer'] = url
             if proxy_bypass:
                 if not isinstance(proxy_bypass, str):
                     proxy_bypass = ';'.join(proxy_bypass)
                 args['proxyBypassList'] = proxy_bypass
-            if usr:
-                pass  # todo
+
         cid = self._run_cdp('Target.createBrowserContext', **args)['browserContextId']
+        if proxy:
+            self._tabs.set_proxy(cid, (url, usr, pwd))
 
         if self._dl_mgr._running:
             self._run_cdp('Browser.setDownloadBehavior', downloadPath=self._download_path,
@@ -563,6 +572,7 @@ class Tabs(object):
         self._contexts = {}  # {target_id: context_id}
         self._context_newest_tab = {}  # {context_id: target_id}
         self._tab_first_session = {}  # {target_id: session:id}
+        self._proxies = {}  # {context_id: (url, usr, pwd)}
 
     @property
     def session_ids(self):
@@ -623,6 +633,13 @@ class Tabs(object):
 
     def remove_context(self, context_id):
         self._context_newest_tab.pop(context_id, None)
+        self._proxies.pop(context_id, None)
+
+    def set_proxy(self, context_id, proxy):
+        self._proxies[context_id] = proxy
+
+    def get_proxy(self, context_id):
+        return self._proxies.get(context_id, self._proxies.get('main', (None, None, None)))
 
     def set_newest_tab(self, context_id, target_id):
         self._context_newest_tab[context_id] = target_id

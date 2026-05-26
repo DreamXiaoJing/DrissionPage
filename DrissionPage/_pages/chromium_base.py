@@ -83,9 +83,10 @@ class ChromiumBase(BasePage, Messenger):
         self._d_set_runtime_settings()
         self._start_messenger()
         self._connect_browser()
-        if self._browser._chromium_options.proxy_usr is not None:
-            self._proxy_usr = self._browser._chromium_options.proxy_usr
-            self._proxy_pwd = self._browser._chromium_options.proxy_pwd
+        url, usr, pwd = self._browser._tabs.get_proxy(self._context_id)
+        if usr:
+            self._proxy_usr = usr
+            self._proxy_pwd = pwd
             self._run_cdp('Fetch.enable', handleAuthRequests=True)
             self._set_callback("Fetch.authRequired", self._onAuthRequired)
             self._set_callback("Fetch.requestPaused", self._onRequestPaused)
@@ -215,20 +216,18 @@ class ChromiumBase(BasePage, Messenger):
             self._upload_list = None
 
     def _onAuthRequired(self, **kwargs):
-        request_id = kwargs.get('requestId')
-        auth_challenge = kwargs.get('authChallenge', {})
-        if auth_challenge.get('source') == 'Proxy':
-            self._run_cdp("Fetch.continueWithAuth", requestId=request_id,
-                          authChallengeResponse={'response': 'ProvideCredentials',
-                                                 'username': self._proxy_usr,
-                                                 'password': self._proxy_pwd})
+        request_id = kwargs['requestId']
+        if kwargs.get('authChallenge', {}).get('source') == 'Proxy':
+            auth = {'response': 'ProvideCredentials', 'username': self._proxy_usr, 'password': self._proxy_pwd}
         else:
-            self._run_cdp("Fetch.continueWithAuth", requestId=request_id, authChallengeResponse={'response': 'Default'})
+            auth = {'response': 'Default'}
+        self._run_cdp("Fetch.continueWithAuth", requestId=request_id, authChallengeResponse=auth)
 
     def _onRequestPaused(self, **kwargs):
-        if 'authChallenge' in kwargs:
-            return
-        self._run_cdp("Fetch.continueRequest", requestId=kwargs.get('requestId'))
+        if 'responseErrorReason' in kwargs or 'responseStatusCode' in kwargs:
+            self._run_cdp("Fetch.continueResponse", requestId=kwargs['requestId'])
+        else:
+            self._run_cdp("Fetch.continueRequest", requestId=kwargs['requestId'])
 
     def _wait_to_stop(self):
         end_time = perf_counter() + self.timeouts.page_load
