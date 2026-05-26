@@ -16,6 +16,7 @@ from .chromium_base import ChromiumBase
 from .chromium_frame import ChromiumFrame
 from .session_page import SessionPage
 from .._browsers.chromium import Chromium
+from .._configs.session_options import SessionOptions
 from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList
@@ -34,6 +35,9 @@ class ChromiumTab(ChromiumBase, SessionPage):
     _d_mode: bool = ...
     _set: ChromiumTabSetter = ...
     _mode_obj: Union[ChromiumBase, SessionPage] = ...
+    _created: bool = ...
+
+    def __repr__(self) -> str: ...
 
     def __new__(cls, browser: Chromium, tab_id: str, context_id: str):
         """
@@ -325,6 +329,13 @@ class ChromiumTab(ChromiumBase, SessionPage):
         :param relative: ChromiumTab用的表示是否相对定位的参数
         :param raise_err: 找不到元素是是否抛出异常，为None时根据全局设置
         :return: 元素对象或属性、文本节点文本
+        """
+        ...
+
+    def _set_session_options(self, session_or_options: Union[Session, SessionOptions] = None) -> None:
+        """
+        :param session_or_options: Session设置
+        :return: None
         """
         ...
 
