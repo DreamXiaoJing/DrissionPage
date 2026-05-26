@@ -112,8 +112,8 @@ class ChromiumBase(BasePage, Messenger):
         self._driver = self.browser._driver
 
         self._alert = Alert(self._auto_handle_alert)
-        self._run_cdp('DOM.enable')
         self._run_cdp('Page.enable')
+        self._run_cdp('DOM.enable')
         self._run_cdp('Emulation.setFocusEmulationEnabled', enabled=True)
 
         r = self._run_cdp('Page.getFrameTree')
