@@ -444,10 +444,6 @@ class ChromiumTabSetter(ChromiumBaseSetter):
         """
         ...
 
-    def activate(self) -> None:
-        """使标签页处于最前面"""
-        ...
-
 
 class ChromiumPageSetter(ChromiumTabSetter):
     _owner: ChromiumPage = ...

@@ -59,7 +59,7 @@ class Listener(object):
         """
         ...
 
-    def set_listen_ws(self, on_off: bool = True, ws_only: bool = False) -> None:
+    def set_get_ws(self, on_off: bool = True, ws_only: bool = False) -> None:
         """设置是否监听ws数据
         :param on_off: 是否监听ws数据
         :param ws_only: 是否只监听ws数据，会清空targets设置
@@ -89,7 +89,8 @@ class Listener(object):
              count: int = 1,
              timeout: float = None,
              fit_count: bool = True,
-             raise_err: bool = None) -> Union[List[DataPacket], DataPacket, None]:
+             raise_err: bool = None) -> Union[List[DataPacket], DataPacket,
+    List[WebSocketPacket], WebSocketPacket, None]:
         """等待符合要求的数据包到达指定数量
         :param count: 需要捕捉的数据包数量
         :param timeout: 超时时间（秒），为None无限等待
@@ -102,7 +103,7 @@ class Listener(object):
     def steps(self,
               count: int = None,
               timeout: float = None,
-              gap=1) -> Iterable[Union[DataPacket, List[DataPacket]]]:
+              gap=1) -> Iterable[Union[DataPacket, WebSocketPacket, List[DataPacket], List[WebSocketPacket]]]:
         """用于单步操作，可实现每收到若干个数据包执行一步操作（如翻页）
         :param count: 需捕获的数据包总数，为None表示无限
         :param timeout: 每个数据包等待时间（秒），为None表示无限
@@ -190,7 +191,7 @@ class FrameListener(Listener):
 
 class DataPacket(object):
     """数据包类"""
-
+    type: str = ...
     tab_id: str = ...
     target: str = ...
     is_failed: bool = ...
@@ -453,24 +454,32 @@ class WebSocketConnectInfo(object):
 
 
 class WebSocketPacket(object):
-    _listener = ...
+    type: str = ...
     is_sent = ...
+    _listener = ...
     _raw_data = ...
     _payload = ...
     _connect_info = ...
 
-    def __init__(self, listener, raw_data, is_sent):
+    def __init__(self, listener: Listener, raw_data: dict, is_sent: bool):
+        """
+        :param listener: Listener对象
+        :param raw_data: 数据包数据
+        :param is_sent: 是否发送
+        """
         ...
 
     def __repr__(self):
         ...
 
     @property
-    def connect_info(self):
+    def connect_info(self) -> Optional[WebSocketConnectInfo]:
+        """返回ws连接信息，没有抓到时返回None"""
         ...
 
     @property
-    def request_id(self):
+    def request_id(self) -> str:
+        """"""
         ...
 
     @property

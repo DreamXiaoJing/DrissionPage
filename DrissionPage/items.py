@@ -11,6 +11,8 @@ from ._elements.none_element import NoneElement
 from ._elements.session_element import SessionElement
 from ._pages.chromium_frame import ChromiumFrame
 from ._pages.chromium_tab import ChromiumTab
+from ._units.listener import DataPacket
+from ._units.listener import WebSocketPacket
 
 __all__ = ['ChromiumElement', 'ShadowRoot', 'NoneElement', 'SessionElement',
-           'ChromiumFrame', 'ChromiumTab', 'ChromiumContext']
+           'ChromiumFrame', 'ChromiumTab', 'ChromiumContext', 'DataPacket', 'WebSocketPacket']

@@ -7,7 +7,7 @@
 """
 from json import dumps, loads, JSONDecodeError
 from queue import Queue, Empty
-from threading import Thread
+from threading import Thread, Lock
 from time import perf_counter, sleep
 
 from requests import Session
@@ -19,6 +19,36 @@ from .._functions.settings import Settings as _S
 from ..errors import BrowserConnectError
 
 adapters.DEFAULT_RETRIES = 5
+
+
+class ThreadSafeDict:
+    def __init__(self):
+        self._dict = {}
+        self._lock = Lock()
+
+    def __getitem__(self, k):
+        with self._lock:
+            return self._dict[k]
+
+    def __setitem__(self, k, v):
+        with self._lock:
+            self._dict[k] = v
+
+    def __delitem__(self, k):
+        with self._lock:
+            del self._dict[k]
+
+    def get(self, k, default=None):
+        with self._lock:
+            return self._dict.get(k, default)
+
+    def pop(self, item, default):
+        with self._lock:
+            self._dict.pop(item, default)
+
+    def clear(self):
+        with self._lock:
+            self._dict.clear()
 
 
 class Driver(object):
@@ -35,7 +65,7 @@ class Driver(object):
         self._session_owner = {}
 
         self.is_running = False
-        self.method_results = {}
+        self.method_results = ThreadSafeDict()
         self.event_queue = Queue()
 
         if owner:
@@ -90,8 +120,10 @@ class Driver(object):
                         (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
                 self._session_owner.get(msg.get('sessionId', None), NoSession)._recv_event(msg)
 
-            elif msg.get('id') in self.method_results:
-                self.method_results[msg['id']].put(msg)
+            else:
+                r = self.method_results.get(msg.get('id'))
+                if r:
+                    r.put(msg)
 
     def add_session_owner(self, session_id, obj):
         self._session_owner[session_id] = obj
@@ -164,7 +196,7 @@ class Driver(object):
 
 class DebugDriver(Driver):
     def __init__(self, address, owner=None):
-        super().__init__(address, owner=None)
+        super().__init__(address, owner=owner)
         self._debug = False if _S._debug is None else _S._debug
 
     def run(self, _method, _timeout=None, _session_id=None, _debug=False, **kwargs):
@@ -212,8 +244,10 @@ class DebugDriver(Driver):
                         (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
                 self._session_owner.get(msg.get('sessionId', None), NoSession)._debug_recv_event(msg)
 
-            elif msg.get('id') in self.method_results:
-                self.method_results[msg['id']].put(msg)
+            else:
+                r = self.method_results.get(msg.get('id'))
+                if r:
+                    r.put(msg)
 
 
 class NoSession(object):

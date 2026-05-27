@@ -76,7 +76,7 @@ class Listener(object):
                 raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'res_type',
                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(res_type)))
 
-    def set_listen_ws(self, on_off=True, ws_only=False):
+    def set_get_ws(self, on_off=True, ws_only=False):
         if ws_only:
             self._targets = False
         self._listen_ws = on_off
@@ -163,6 +163,12 @@ class Listener(object):
             self._owner._set_callback('Network.loadingFailed', None)
             self._owner._set_callback('Network.requestWillBeSentExtraInfo', None)
             self._owner._set_callback('Network.responseReceivedExtraInfo', None)
+            self._owner._set_callback('Network.webSocketFrameSent', None)
+            self._owner._set_callback('Network.webSocketFrameReceived', None)
+            self._owner._set_callback('Network.webSocketCreated', None)
+            self._owner._set_callback('Network.webSocketHandshakeResponseReceived', None)
+            self._owner._set_callback('Network.webSocketWillSendHandshakeRequest', None)
+            self._owner._set_callback('Network.webSocketClosed', None)
             self.listening = False
         if clear:
             self.clear()
@@ -176,6 +182,7 @@ class Listener(object):
     def clear(self):
         self._request_ids = {}
         self._extra_info_ids = {}
+        self._ws_info = {}
         self._caught = Queue(maxsize=0)
         self._running_requests = 0
         self._running_targets = 0
@@ -382,6 +389,7 @@ class FrameListener(Listener):
 
 
 class DataPacket(object):
+    type = 'DataPacket'
 
     def __init__(self, tab_id, target):
         self.tab_id = tab_id
@@ -601,6 +609,8 @@ class WebSocketConnectInfo(object):
 
 
 class WebSocketPacket(object):
+    type = 'WebSocketPacket'
+
     def __init__(self, listener, raw_data, is_sent):
         self._listener = listener
         self.is_sent = is_sent
