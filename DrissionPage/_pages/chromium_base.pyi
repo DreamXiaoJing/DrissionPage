@@ -475,7 +475,7 @@ class ChromiumBase(BasePage, Messenger):
         """
         ...
 
-    def add_ele(self,
+    def new_ele(self,
                 html_or_info: Union[str, Tuple[str, dict]],
                 insert_to: Union[ChromiumElement, str, Tuple[str, str], None] = None,
                 before: Union[ChromiumElement, str, Tuple[str, str], None] = None) -> Union[

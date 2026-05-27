@@ -412,7 +412,7 @@ class ChromiumTabSetter(ChromiumBaseSetter):
                                            ALLOW_VAL="', '".join(types.keys()), CURR_VAL=mode))
         self._owner.browser._dl_mgr.set_file_exists(self._owner.tab_id, mode)
 
-    def activate(self):
+    def activate(self):  # 即将废弃
         self._owner.browser.activate_tab(self._owner.tab_id)
 
 

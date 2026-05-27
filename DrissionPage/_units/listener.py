@@ -275,7 +275,7 @@ class Listener(object):
                     p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData',
                                                             requestId=rid).get('postData', None)
 
-        else:
+        elif self._targets:
             rid = kwargs['requestId']
             for target in self._targets:
                 if (((self._is_regex and search(target, kwargs['request']['url']))
