@@ -38,6 +38,8 @@ class ChromiumPage(ChromiumTab):
         self._type = 'ChromiumPage'
         self._tab = self
         self._browser._dl_mgr._page_id = self.tab_id
+        print('ChromiumPage与以后陆续开发的新功能存在难以调和的冲突，未来将弃用。请用Chromium代替。'
+              '详见：https://drissionpage.cn/features/4.2#-%E5%88%A0%E9%99%A4webpage')
 
     def __repr__(self):
         return f'<ChromiumPage browser_id={self._browser.id} tab_id={self.tab_id}>'
