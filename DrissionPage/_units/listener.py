@@ -34,10 +34,11 @@ class Listener(object):
         self._is_regex = False
         self._method = {'GET', 'POST'}
         self._res_type = True
+        self._listen_ws = False
+        self._ws_info = {}
 
     @property
     def targets(self):
-        """返回监听目标"""
         return self._targets
 
     def set_targets(self, targets=True, is_regex=False, method=('GET', 'POST'), res_type=True):
@@ -75,11 +76,18 @@ class Listener(object):
                 raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'res_type',
                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(res_type)))
 
-    def start(self, targets=None, is_regex=None, method=None, res_type=None):
+    def set_listen_ws(self, on_off=True, ws_only=False):
+        if ws_only:
+            self._targets = False
+        self._listen_ws = on_off
+
+    def start(self, targets=None, is_regex=None, method=None, res_type=None, ws_only=False):
         if targets is not None:
             if is_regex is None:
                 is_regex = False
-        if targets or is_regex is not None or method or res_type:
+        if ws_only:
+            self._targets = False
+        elif targets or is_regex is not None or method or res_type:
             self.set_targets(targets, is_regex, method, res_type)
         self.clear()
         self.resume()
@@ -198,12 +206,53 @@ class Listener(object):
             self.start()
 
     def _init_callback(self):
-        self._owner._set_callback('Network.requestWillBeSent', self._requestWillBeSent)
-        self._owner._set_callback('Network.responseReceived', self._response_received)
-        self._owner._set_callback('Network.loadingFinished', self._loading_finished)
-        self._owner._set_callback('Network.loadingFailed', self._loading_failed)
-        self._owner._set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
-        self._owner._set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
+        if self._targets:
+            self._owner._set_callback('Network.requestWillBeSent', self._requestWillBeSent)
+            self._owner._set_callback('Network.responseReceived', self._response_received)
+            self._owner._set_callback('Network.loadingFinished', self._loading_finished)
+            self._owner._set_callback('Network.loadingFailed', self._loading_failed)
+            self._owner._set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
+            self._owner._set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
+        if self._listen_ws:
+            self._owner._set_callback('Network.webSocketFrameSent', self._webSocketFrameSent)
+            self._owner._set_callback('Network.webSocketFrameReceived', self._webSocketFrameReceived)
+            self._owner._set_callback('Network.webSocketCreated', self._webSocketCreated)
+            self._owner._set_callback('Network.webSocketHandshakeResponseReceived',
+                                      self._webSocketHandshakeResponseReceived)
+            self._owner._set_callback('Network.webSocketWillSendHandshakeRequest',
+                                      self._webSocketWillSendHandshakeRequest)
+            self._owner._set_callback('Network.webSocketClosed', self._webSocketClosed)
+
+    def _webSocketFrameSent(self, **kwargs):
+        p = WebSocketPacket(self, kwargs, True)
+        i = self._ws_info.get(kwargs['requestId'], None)
+        if i:
+            p._connect_info = i
+        self._caught.put(p)
+
+    def _webSocketFrameReceived(self, **kwargs):
+        p = WebSocketPacket(self, kwargs, False)
+        i = self._ws_info.get(kwargs['requestId'], None)
+        if i:
+            p._connect_info = i
+        self._caught.put(p)
+
+    def _webSocketCreated(self, **kwargs):
+        self._ws_info[kwargs['requestId']] = WebSocketConnectInfo(kwargs['requestId'], kwargs['url'],
+                                                                  kwargs.get('initiator', None))
+
+    def _webSocketClosed(self, **kwargs):
+        self._ws_info.pop(kwargs['requestId'], None)
+
+    def _webSocketHandshakeResponseReceived(self, **kwargs):
+        i = self._ws_info.get(kwargs['requestId'], None)
+        if i:
+            i.response = kwargs
+
+    def _webSocketWillSendHandshakeRequest(self, **kwargs):
+        i = self._ws_info.get(kwargs['requestId'], None)
+        if i:
+            i.request = kwargs
 
     def _requestWillBeSent(self, **kwargs):
         self._running_requests += 1
@@ -540,3 +589,52 @@ class FailInfo(object):
 
     def __getattr__(self, item):
         return self._fail_info.get(item, None) if self._fail_info else None
+
+
+class WebSocketConnectInfo(object):
+    def __init__(self, request_id, url, initiator=None):
+        self.request_id = request_id
+        self.url = url
+        self.initiator = initiator
+        self.request = None
+        self.response = None
+
+
+class WebSocketPacket(object):
+    def __init__(self, listener, raw_data, is_sent):
+        self._listener = listener
+        self.is_sent = is_sent
+        self._raw_data = raw_data
+        self._payload = None
+        self._connect_info = None
+
+    def __repr__(self):
+        direction = 'sent' if self.is_sent else 'received'
+        return f'<WebSocketPacket {direction} requestId="{self.request_id}">'
+
+    @property
+    def connect_info(self):
+        if self._connect_info is None:
+            self._connect_info = self._listener._ws_info.get(self.request_id, None)
+        return self._connect_info
+
+    @property
+    def request_id(self):
+        return self._raw_data['requestId']
+
+    @property
+    def timestamp(self):
+        return self._raw_data['timestamp']
+
+    @property
+    def payload(self):
+        if self._payload is None:
+            payload = self._raw_data['response']
+            if payload['opcode'] == 1:
+                try:
+                    self._payload = loads(payload['payloadData'])
+                except (JSONDecodeError, TypeError):
+                    self._payload = payload['payloadData']
+            else:
+                self._payload = b64decode(payload['payloadData'])
+        return self._payload
