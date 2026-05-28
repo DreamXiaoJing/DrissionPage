@@ -871,7 +871,7 @@ def find_in_chromium_ele(ele: ChromiumElement,
     ...
 
 
-def find_by_ax(page: Union[ChromiumTab, ChromiumFrame],
+def find_by_ax(page: Union[ChromiumBase, ChromiumTab, ChromiumFrame],
                backend_id: int,
                args: dict,
                index: Optional[int],
@@ -903,13 +903,15 @@ def find_by_xpath(ele: ChromiumElement,
     ...
 
 
-def find_by_css(ele: ChromiumElement,
-                selector: str,
+def find_by_css(page: ChromiumBase,
+                nid: str,
+                css: str,
                 index: Optional[int],
                 timeout: float) -> Union[ChromiumElement, ChromiumElementsList]:
     """执行用css selector在元素中查找元素
-    :param ele: 在此元素中查找
-    :param selector: 查找语句
+    :param page: 元素所在页面
+    :param nid: 元素nodeId
+    :param css: 查找语句
     :param index: 第几个结果，从1开始，可传入负数获取倒数第几个，为None返回所有
     :param timeout: 超时时间（秒）
     :return: ChromiumElement或其组成的列表
@@ -917,7 +919,7 @@ def find_by_css(ele: ChromiumElement,
     ...
 
 
-def make_chromium_eles(page: Union[ChromiumTab, ChromiumFrame],
+def make_chromium_eles(page: Union[ChromiumBase, ChromiumTab, ChromiumFrame],
                        _ids: Union[tuple, list, str, int],
                        index: Optional[int] = 1,
                        id_type: str = 'obj_id',

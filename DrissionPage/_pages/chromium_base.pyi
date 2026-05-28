@@ -680,3 +680,9 @@ class Alert(object):
     auto: Optional[bool] = ...
 
     def __init__(self, auto: bool = None): ...
+
+
+def find_by_xpath(page: ChromiumBase,
+                  loc: str,
+                  index: Optional[int],
+                  timeout: Optional[float]): ...

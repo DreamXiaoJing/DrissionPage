@@ -15,7 +15,7 @@ from time import perf_counter, sleep
 from DrissionRecord.tools import make_valid_name
 
 from .._base.base import BasePage, Messenger
-from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax
+from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax, find_by_css
 from .._elements.none_element import NoneElement
 from .._elements.session_element import make_session_ele
 from .._functions.cookies import CookiesList
@@ -43,6 +43,8 @@ class ChromiumBase(BasePage, Messenger):
         self._browser = browser
         self._is_loading = None
         self._root_oid = None  # object id
+        self._root_nid = None
+        self._root_bid = None
         self._context_id = context_id
         self._default_context = context_id == browser._browser_id
         self._target_id = target_id
@@ -456,62 +458,12 @@ class ChromiumBase(BasePage, Messenger):
             self._Accessibility_enable()
             bid = self._run_cdp('Accessibility.getRootAXNode', frameId=self._frame_id)['node']['backendDOMNodeId']
             return find_by_ax(self, bid, loc, index, timeout)
-        end_time = perf_counter() + timeout
 
-        search_ids = []
-        timeout = .5 if timeout <= 0 else timeout
-        result = self._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True,
-                               _timeout=timeout, _ignore=True)
-        if 'error' in result:
-            num = 0
+        elif mode == 'css selector':
+            return find_by_css(self, self._root_nid, loc, index, timeout)
+
         else:
-            num = result['resultCount']
-            search_ids.append(result['searchId'])
-
-        while True:
-            if num > 0:
-                from_index = index_arg = 0
-                if index is None:
-                    end_index = num
-                    index_arg = None
-                elif index < 0:
-                    from_index = index + num
-                    end_index = from_index + 1
-                # elif index == 0:
-                #     pass
-                else:
-                    from_index = index - 1
-                    end_index = from_index + 1
-
-                if from_index <= num - 1:
-                    nIds = self._driver.run('DOM.getSearchResults', searchId=result['searchId'], _debug=self._debug,
-                                            fromIndex=from_index, toIndex=end_index, _session_id=self._session_id)
-                    n = nIds.get('nodeIds', None)
-                    if n and n[0] != 0:
-                        r = make_chromium_eles(self, _ids=n, index=index_arg, id_type='node_id', ele_only=True)
-                        if r is not False:
-                            break
-                    elif nIds.get('error', None) == 'connection disconnected':
-                        raise PageDisconnectedError
-
-            if perf_counter() >= end_time:
-                return NoneElement(self) if index is not None else ChromiumElementsList(owner=self)
-
-            sleep(.01)
-            timeout = end_time - perf_counter()
-            timeout = .5 if timeout <= 0 else timeout
-            result = self._driver.run('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True,
-                                      _timeout=timeout, _session_id=self._session_id, _debug=self._debug)
-            num = result.get('resultCount', 0)
-            if num:
-                search_ids.append(result['searchId'])
-            elif result.get('error', None) == 'connection disconnected':
-                raise PageDisconnectedError
-
-        for _id in search_ids:
-            self._run_cdp('DOM.discardSearchResults', searchId=_id)
-
-        return r
+            return find_by_xpath(self, loc, index, timeout)
 
     def refresh(self, ignore_cache=False):
         self._is_loading = True
@@ -923,3 +875,42 @@ class Alert(object):
         self.handle_next = None
         self.next_text = None
         self.auto = auto
+
+
+def find_by_xpath(page, loc, index, timeout):
+    page.wait.doc_loaded()
+
+    def do_find():
+        r = page._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True)
+        searchId = r['searchId']
+        resultCount = r['resultCount']
+        if not resultCount or (index and resultCount < abs(index)):
+            page._run_cdp('DOM.discardSearchResults', searchId=searchId)
+            return None
+        from_index = 0
+        if index is None:
+            end_index = resultCount
+        elif index < 0:
+            from_index = index + resultCount
+            end_index = from_index + 1
+        elif index == 0:
+            from_index = 0
+            end_index = 1
+        else:
+            from_index = index - 1
+            end_index = from_index + 1
+
+        r = page._run_cdp('DOM.getSearchResults', searchId=searchId,
+                          fromIndex=from_index, toIndex=end_index)['nodeIds']
+
+        r = make_chromium_eles(page, _ids=r, index=index, id_type='node_id')
+        return None if r is False else r
+
+    end_time = perf_counter() + timeout
+    result = do_find()
+    while result is None and perf_counter() < end_time:
+        sleep(.01)
+        result = do_find()
+    if result:
+        return result
+    return NoneElement(page) if index is not None else ChromiumElementsList(owner=page)

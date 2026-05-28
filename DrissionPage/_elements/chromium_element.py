@@ -966,7 +966,7 @@ def find_in_chromium_ele(ele, locator, index=1, timeout=None, relative=True):
     if loc[0] == 'xpath':
         return find_by_xpath(ele, loc[1], index, timeout, relative=relative)
     elif loc[0] == 'css selector':
-        return find_by_css(ele, loc[1], index, timeout)
+        return find_by_css(ele.owner, ele._node_id, loc[1], index, timeout)
     else:  # ax
         return find_by_ax(ele.owner, ele._backend_id, loc[1], index, timeout)
 
@@ -983,21 +983,14 @@ def find_by_ax(page, backend_id, args, index, timeout):
             r = make_chromium_eles(page, _ids=nodes[0]['backendDOMNodeId'], id_type='backend_id')
             return None if r is False else r
         else:
-            if not index:
-                r = ChromiumElementsList(owner=page)
-                for i in nodes:
-                    r.append(make_chromium_eles(page, _ids=i['backendDOMNodeId'], id_type='backend_id'))
-                return None if False in r else r
-            else:
-                r = make_chromium_eles(page, _ids=[i['backendDOMNodeId'] for i in nodes], id_type='backend_id')
-                return None if r is False else r
+            r = make_chromium_eles(page, _ids=[i['backendDOMNodeId'] for i in nodes], index=index, id_type='backend_id')
+            return None if r is False else r
 
     end_time = perf_counter() + timeout
     result = do_find()
     while result is None and perf_counter() < end_time:
         sleep(.01)
         result = do_find()
-
     if result:
         return result
     return NoneElement(page) if index is not None else ChromiumElementsList(owner=page)
@@ -1068,7 +1061,28 @@ def find_by_xpath(ele, xpath, index, timeout, relative=True):
     return NoneElement(ele.owner) if index is not None else ChromiumElementsList(owner=ele.owner)
 
 
-def find_by_css(ele, selector, index, timeout):
+def find_by_css(page, nid, css, index, timeout):
+    page.wait.doc_loaded()
+    method, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
+
+    def do_find():
+        r = page._run_cdp(method, nodeId=nid, selector=css)[arg]
+        if not r or (index and index > 1 and len(r) < abs(index)):
+            return None
+        r = make_chromium_eles(page, _ids=r, index=index, id_type='node_id')
+        return None if r is False else r
+
+    end_time = perf_counter() + timeout
+    result = do_find()
+    while result is None and perf_counter() < end_time:
+        sleep(.01)
+        result = do_find()
+    if result:
+        return result
+    return NoneElement(page) if index is not None else ChromiumElementsList(owner=page)
+
+
+def find_by_css1(ele, selector, index, timeout):
     selector = selector.replace('"', r'\"')
     find_all = '' if index == 1 else 'All'
     node_txt = 'this.contentDocument' if ele.tag in ('iframe', 'frame', 'shadow-root') else 'this'
