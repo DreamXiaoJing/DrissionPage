@@ -42,7 +42,7 @@ class ChromiumBase(BasePage, Messenger):
         Messenger.__init__(self)
         self._browser = browser
         self._is_loading = None
-        self._root_id = None  # object id
+        self._root_oid = None  # object id
         self._context_id = context_id
         self._default_context = context_id == browser._browser_id
         self._target_id = target_id
@@ -131,11 +131,13 @@ class ChromiumBase(BasePage, Messenger):
         end_time = perf_counter() + timeout
         while perf_counter() < end_time:
             try:
-                b_id = self._run_cdp('DOM.getDocument', _timeout=timeout)['root']['backendNodeId']
+                root = self._run_cdp('DOM.getDocument', _timeout=timeout)['root']
+                self._root_bid = root['backendNodeId']
+                self._root_nid = root['nodeId']
                 timeout = end_time - perf_counter()
                 timeout = 1 if timeout <= 1 else timeout
-                self._root_id = self._run_cdp('DOM.resolveNode', backendNodeId=b_id,
-                                              _timeout=timeout)['object']['objectId']
+                self._root_oid = self._run_cdp('DOM.resolveNode', backendNodeId=self._root_bid,
+                                               _timeout=timeout)['object']['objectId']
                 result = True
                 break
 
@@ -329,7 +331,7 @@ class ChromiumBase(BasePage, Messenger):
     @property
     def html(self):
         self.wait.doc_loaded()
-        return self._run_cdp('DOM.getOuterHTML', objectId=self._root_id)['outerHTML']
+        return self._run_cdp('DOM.getOuterHTML', objectId=self._root_oid)['outerHTML']
 
     @property
     def json(self):
@@ -443,19 +445,17 @@ class ChromiumBase(BasePage, Messenger):
 
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         if isinstance(locator, (str, tuple)):
-            loc = get_loc(locator)
+            mode, loc = get_loc(locator)
         elif locator._type in ('ChromiumElement', 'ChromiumFrame'):
             return locator
         else:
             raise LocatorError(_S._lang.join(ALLOW_TYPE=_S._lang.ELE_OR_LOC, CURR_VAL=locator))
+        self.wait.doc_loaded()
 
-        if loc[0] == 'ax':
+        if mode == 'ax':
             self._Accessibility_enable()
             bid = self._run_cdp('Accessibility.getRootAXNode', frameId=self._frame_id)['node']['backendDOMNodeId']
-            return find_by_ax(self, bid, loc[1], index, timeout)
-
-        loc = loc[1]
-        self.wait.doc_loaded()
+            return find_by_ax(self, bid, loc, index, timeout)
         end_time = perf_counter() + timeout
 
         search_ids = []
@@ -477,6 +477,8 @@ class ChromiumBase(BasePage, Messenger):
                 elif index < 0:
                     from_index = index + num
                     end_index = from_index + 1
+                # elif index == 0:
+                #     pass
                 else:
                     from_index = index - 1
                     end_index = from_index + 1

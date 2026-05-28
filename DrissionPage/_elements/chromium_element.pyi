@@ -43,7 +43,7 @@ class ChromiumElement(DrissionElement):
     _pseudo: Optional[Pseudo] = ...
 
     def __init__(self,
-                 owner: Union[ChromiumTab, ChromiumFrame],
+                 owner: Union[ChromiumBase, ChromiumTab, ChromiumFrame],
                  node_id: int = None,
                  obj_id: str = None,
                  backend_id: int = None):

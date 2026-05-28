@@ -96,6 +96,7 @@ def get_launch_args(opt):
             continue
         elif i.startswith('--user-data-dir='):
             user_path = Path(i[16:]).resolve()
+            i = f'--user-data-dir={user_path}'
         elif i.startswith('--user-agent='):
             opt._ua_set = True
         result.add(i)

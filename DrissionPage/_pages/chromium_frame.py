@@ -161,7 +161,7 @@ class ChromiumFrame(ChromiumBase):
                 b_id = self._run_cdp('DOM.getDocument', _timeout=timeout)['root']['backendNodeId']
                 self.doc_ele = ChromiumElement(self, backend_id=b_id)
 
-            self._root_id = self.doc_ele._obj_id
+            self._root_oid = self.doc_ele._obj_id
 
             r = self._run_cdp('Page.getFrameTree', _ignore=PageDisconnectedError)
             for i in findall(r"'id': '(.*?)'", str(r)):
