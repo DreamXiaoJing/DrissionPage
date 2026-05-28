@@ -617,20 +617,17 @@ class WebSocketPacket(object):
         self._raw_data = raw_data
         self._payload = None
         self._connect_info = None
+        self._request_id = raw_data['requestId']
 
     def __repr__(self):
         direction = 'sent' if self.is_sent else 'received'
-        return f'<WebSocketPacket {direction} requestId="{self.request_id}">'
+        return f'<WebSocketPacket {direction} requestId={self._request_id} timestamp={self.timestamp}>'
 
     @property
     def connect_info(self):
         if self._connect_info is None:
             self._connect_info = self._listener._ws_info.get(self.request_id, None)
         return self._connect_info
-
-    @property
-    def request_id(self):
-        return self._raw_data['requestId']
 
     @property
     def timestamp(self):
