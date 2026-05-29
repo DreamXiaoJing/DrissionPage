@@ -232,32 +232,32 @@ class Listener(object):
 
     def _webSocketFrameSent(self, **kwargs):
         p = WebSocketPacket(self, kwargs, True)
-        i = self._ws_info.get(kwargs['requestId'], None)
+        i = self._ws_info.get(kwargs['requestId'])
         if i:
             p._connect_info = i
         self._caught.put(p)
 
     def _webSocketFrameReceived(self, **kwargs):
         p = WebSocketPacket(self, kwargs, False)
-        i = self._ws_info.get(kwargs['requestId'], None)
+        i = self._ws_info.get(kwargs['requestId'])
         if i:
             p._connect_info = i
         self._caught.put(p)
 
     def _webSocketCreated(self, **kwargs):
         self._ws_info[kwargs['requestId']] = WebSocketConnectInfo(kwargs['requestId'], kwargs['url'],
-                                                                  kwargs.get('initiator', None))
+                                                                  kwargs.get('initiator'))
 
     def _webSocketClosed(self, **kwargs):
         self._ws_info.pop(kwargs['requestId'], None)
 
     def _webSocketHandshakeResponseReceived(self, **kwargs):
-        i = self._ws_info.get(kwargs['requestId'], None)
+        i = self._ws_info.get(kwargs['requestId'])
         if i:
             i.response = kwargs
 
     def _webSocketWillSendHandshakeRequest(self, **kwargs):
-        i = self._ws_info.get(kwargs['requestId'], None)
+        i = self._ws_info.get(kwargs['requestId'])
         if i:
             i.request = kwargs
 
@@ -271,9 +271,8 @@ class Listener(object):
                 rid = kwargs['requestId']
                 p = self._request_ids.setdefault(rid, DataPacket(self._owner.tab_id, True))
                 p._raw_request = kwargs
-                if kwargs['request'].get('hasPostData', None) and not kwargs['request'].get('postData', None):
-                    p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData',
-                                                            requestId=rid).get('postData', None)
+                if kwargs['request'].get('hasPostData') and not kwargs['request'].get('postData'):
+                    p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData', requestId=rid).get('postData')
 
         elif self._targets:
             rid = kwargs['requestId']
@@ -294,20 +293,20 @@ class Listener(object):
         self._extra_info_ids.setdefault(kwargs['requestId'], {})['request'] = kwargs
 
     def _response_received(self, **kwargs):
-        request = self._request_ids.get(kwargs['requestId'], None)
+        request = self._request_ids.get(kwargs['requestId'])
         if request:
             request._raw_response = kwargs['response']
             request._resource_type = kwargs['type']
 
     def _responseReceivedExtraInfo(self, **kwargs):
         self._running_requests -= 1
-        r = self._extra_info_ids.get(kwargs['requestId'], None)
+        r = self._extra_info_ids.get(kwargs['requestId'])
         if r:
-            obj = r.get('obj', None)
+            obj = r.get('obj')
             if obj is False:
                 self._extra_info_ids.pop(kwargs['requestId'], None)
             elif isinstance(obj, DataPacket):
-                obj._requestExtraInfo = r.get('request', None)
+                obj._requestExtraInfo = r.get('request')
                 obj._responseExtraInfo = kwargs
                 self._extra_info_ids.pop(kwargs['requestId'], None)
             else:
@@ -326,14 +325,14 @@ class Listener(object):
                 packet._raw_body = ''
                 packet._base64_body = False
 
-            if (packet._raw_request['request'].get('hasPostData', None)
-                    and not packet._raw_request['request'].get('postData', None)):
+            if (packet._raw_request['request'].get('hasPostData')
+                    and not packet._raw_request['request'].get('postData')):
                 r = self._owner._run_cdp('Network.getRequestPostData', requestId=rid, _timeout=1)
-                packet._raw_post_data = r.get('postData', None)
+                packet._raw_post_data = r.get('postData')
 
-        r = self._extra_info_ids.get(kwargs['requestId'], None)
+        r = self._extra_info_ids.get(kwargs['requestId'])
         if r:
-            obj = r.get('obj', None)
+            obj = r.get('obj')
             if obj is False or (isinstance(obj, DataPacket) and not self._extra_info_ids.get('request')):
                 self._extra_info_ids.pop(kwargs['requestId'], None)
             elif isinstance(obj, DataPacket) and self._extra_info_ids.get('response'):
@@ -351,15 +350,15 @@ class Listener(object):
     def _loading_failed(self, **kwargs):
         self._running_requests -= 1
         r_id = kwargs['requestId']
-        data_packet = self._request_ids.get(r_id, None)
+        data_packet = self._request_ids.get(r_id)
         if data_packet:
             data_packet._raw_fail_info = kwargs
             data_packet._resource_type = kwargs['type']
             data_packet.is_failed = True
 
-        r = self._extra_info_ids.get(kwargs['requestId'], None)
+        r = self._extra_info_ids.get(kwargs['requestId'])
         if r:
-            obj = r.get('obj', None)
+            obj = r.get('obj')
             if obj is False and r.get('response'):
                 self._extra_info_ids.pop(kwargs['requestId'], None)
             elif isinstance(obj, DataPacket):
@@ -378,12 +377,12 @@ class Listener(object):
 
 class FrameListener(Listener):
     def _requestWillBeSent(self, **kwargs):
-        if not self._owner._is_diff_domain and kwargs.get('frameId', None) != self._owner._frame_id:
+        if not self._owner._is_diff_domain and kwargs.get('frameId') != self._owner._frame_id:
             return
         super()._requestWillBeSent(**kwargs)
 
     def _response_received(self, **kwargs):
-        if not self._owner._is_diff_domain and kwargs.get('frameId', None) != self._owner._frame_id:
+        if not self._owner._is_diff_domain and kwargs.get('frameId') != self._owner._frame_id:
             return
         super()._response_received(**kwargs)
 
@@ -482,7 +481,7 @@ class Request(object):
         self._headers = None
 
     def __getattr__(self, item):
-        return self._request.get(item, None)
+        return self._request.get(item)
 
     @property
     def headers(self):
@@ -505,7 +504,7 @@ class Request(object):
         if self._postData is None:
             if self._raw_post_data:
                 postData = self._raw_post_data
-            elif self._request.get('postData', None):
+            elif self._request.get('postData'):
                 postData = self._request['postData']
             else:
                 postData = False
@@ -534,7 +533,7 @@ class Response(object):
         self._headers = None
 
     def __getattr__(self, item):
-        return self._response.get(item, None) if self._response else None
+        return self._response.get(item) if self._response else None
 
     @property
     def headers(self):
@@ -579,7 +578,7 @@ class ExtraInfo(object):
         return self._extra_info
 
     def __getattr__(self, item):
-        return self._extra_info.get(item, None)
+        return self._extra_info.get(item)
 
 
 class RequestExtraInfo(ExtraInfo):
@@ -596,7 +595,7 @@ class FailInfo(object):
         self._fail_info = fail_info
 
     def __getattr__(self, item):
-        return self._fail_info.get(item, None) if self._fail_info else None
+        return self._fail_info.get(item) if self._fail_info else None
 
 
 class WebSocketConnectInfo(object):
@@ -626,7 +625,7 @@ class WebSocketPacket(object):
     @property
     def connect_info(self):
         if self._connect_info is None:
-            self._connect_info = self._listener._ws_info.get(self.request_id, None)
+            self._connect_info = self._listener._ws_info.get(self._request_id)
         return self._connect_info
 
     @property

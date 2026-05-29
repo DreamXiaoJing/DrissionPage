@@ -74,13 +74,16 @@ class Driver(object):
         self.start()
 
     def _send(self, message, timeout, ws_id):
+        if not timeout:
+            try:
+                self._ws.send(dumps(message))
+                return {'id': ws_id, 'result': {}}
+            except (OSError, WebSocketConnectionClosedException):
+                return {'error': {'message': 'connection disconnected'}}
+
         self.method_results[ws_id] = Queue()
         try:
             self._ws.send(dumps(message))
-            if not timeout:
-                self.method_results.pop(ws_id, None)
-                return {'id': ws_id, 'result': {}}
-
         except (OSError, WebSocketConnectionClosedException):
             self.method_results.pop(ws_id, None)
             return {'error': {'message': 'connection disconnected'}}
@@ -115,10 +118,10 @@ class Driver(object):
 
             if 'method' in msg:
                 if msg['method'].startswith('Page.javascriptDialog'):
-                    sid = msg.get('sessionId', None)
+                    sid = msg.get('sessionId')
                     if sid:
                         (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
-                self._session_owner.get(msg.get('sessionId', None), NoSession)._recv_event(msg)
+                self._session_owner.get(msg.get('sessionId'), NoSession)._recv_event(msg)
 
             else:
                 r = self.method_results.get(msg.get('id'))
@@ -239,10 +242,10 @@ class DebugDriver(Driver):
                 if self._debug and (self._debug is True or msg['method'].startswith(self._debug)):
                     print(f'收 {msg}')
                 if msg['method'].startswith('Page.javascriptDialog'):
-                    sid = msg.get('sessionId', None)
+                    sid = msg.get('sessionId')
                     if sid:
                         (self.alert_flag.add if msg['method'].endswith('Opening') else self.alert_flag.discard)(sid)
-                self._session_owner.get(msg.get('sessionId', None), NoSession)._debug_recv_event(msg)
+                self._session_owner.get(msg.get('sessionId'), NoSession)._debug_recv_event(msg)
 
             else:
                 r = self.method_results.get(msg.get('id'))

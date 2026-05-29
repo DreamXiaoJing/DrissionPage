@@ -26,7 +26,7 @@ def get_txt_class(lang=None):
             lang = 'zh_cn'
     else:
         lang = lang.lower()
-    lang = languages.get(lang, None)
+    lang = languages.get(lang)
     if lang is None:
         raise ValueError(f'lang must be one of {languages.keys()}')
     return lang

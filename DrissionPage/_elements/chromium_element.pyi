@@ -872,13 +872,13 @@ def find_in_chromium_ele(ele: ChromiumElement,
 
 
 def find_by_ax(page: Union[ChromiumBase, ChromiumTab, ChromiumFrame],
-               backend_id: int,
+               bid: int,
                args: dict,
                index: Optional[int],
                timeout: float) -> Union[ChromiumElement, ChromiumElementsList]:
     """执行用xpath在元素中查找元素
     :param page: 元素所在页面对象
-    :param backend_id: 在此元素中查找
+    :param bid: 在此元素中查找
     :param args: {'name': '***', 'role': '***'}
     :param index: 第几个结果，从1开始，可传入负数获取倒数第几个，为None返回所有
     :param timeout: 超时时间（秒）

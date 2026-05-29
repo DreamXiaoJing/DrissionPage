@@ -110,7 +110,7 @@ def set_tab_cookies(page, cookies):
             page._run_cdp_loaded('Network.setCookie', **cookie)
             continue  # 不用设置域名，可退出
 
-        if cookie.get('domain', None):
+        if cookie.get('domain'):
             try:
                 page._run_cdp_loaded('Network.setCookie', **cookie)
                 if not is_cookie_in_driver(page, cookie):
@@ -150,7 +150,7 @@ def is_cookie_in_driver(page, cookie):
     if 'domain' in cookie:
         for c in page.cookies(all_domains=True):
             if (cookie['name'] == c['name'] and cookie['value'] == c['value']
-                    and cookie['domain'] == c.get('domain', None)):
+                    and cookie['domain'] == c.get('domain')):
                 return True
     else:
         for c in page.cookies(all_domains=True):

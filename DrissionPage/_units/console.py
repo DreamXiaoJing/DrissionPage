@@ -91,7 +91,7 @@ class ConsoleData(object):
         self._data = data
 
     def __getattr__(self, item):
-        return self._data.get(item, None)
+        return self._data.get(item)
 
     @property
     def data(self):

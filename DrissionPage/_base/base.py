@@ -396,8 +396,8 @@ class Messenger(object):
         return r if 'error' not in r or _ignore is True else raise_error(r, self._browser, ignore=_ignore, user=_user)
 
     def _recv_event(self, msg):
-        if self._imm_events and msg.get('method', None) in self._imm_events:
-            func = self._event_handlers.get(msg['method'], None)
+        if self._imm_events and msg.get('method') in self._imm_events:
+            func = self._event_handlers.get(msg['method'])
             if func:
                 func(**msg['params'])
             return
@@ -409,7 +409,7 @@ class Messenger(object):
                 event = self._event_queue.get(timeout=1)
             except Empty:
                 continue
-            function = self._event_handlers.get(event['method'], None)
+            function = self._event_handlers.get(event['method'])
             if function:
                 function(**event['params'])
 

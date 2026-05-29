@@ -146,7 +146,7 @@ class ChromiumElement(DrissionElement):
         end_time = perf_counter() + self.timeout
         while perf_counter() < end_time:
             info = self.owner._run_cdp('DOM.describeNode', backendNodeId=self._backend_id)['node']
-            if info.get('shadowRoots', None):
+            if info.get('shadowRoots'):
                 return ShadowRoot(self, backend_id=info['shadowRoots'][0]['backendNodeId'])
         return None
 
@@ -394,7 +394,7 @@ class ChromiumElement(DrissionElement):
             return self.inner_html
 
         else:
-            return attrs.get(name, None)
+            return attrs.get(name)
 
     def remove_attr(self, name):
         self._run_js(f'this.removeAttribute("{name}");')
@@ -478,7 +478,7 @@ class ChromiumElement(DrissionElement):
                     continue
 
                 node = self.owner._run_cdp('DOM.describeNode', backendNodeId=self._backend_id)['node']
-                frame = node.get('frameId', None) or self.owner._frame_id
+                frame = node.get('frameId') or self.owner._frame_id
 
                 try:
                     result = self.owner._run_cdp('Page.getResourceContent', frameId=frame, url=src)
@@ -971,12 +971,12 @@ def find_in_chromium_ele(ele, locator, index=1, timeout=None, relative=True):
         return find_by_ax(ele.owner, ele._backend_id, loc[1], index, timeout)
 
 
-def find_by_ax(page, backend_id, args, index, timeout):
+def find_by_ax(page, bid, args, index, timeout):
     page.wait.doc_loaded()
     page._Accessibility_enable()
 
     def do_find():
-        nodes = page._run_cdp('Accessibility.queryAXTree', backendNodeId=backend_id, **args)['nodes']
+        nodes = page._run_cdp('Accessibility.queryAXTree', backendNodeId=bid, _ignore=True, **args).get('nodes')
         if not nodes or (index and len(nodes) < abs(index)):
             return None
         if index == 1:
@@ -988,7 +988,7 @@ def find_by_ax(page, backend_id, args, index, timeout):
 
     end_time = perf_counter() + timeout
     result = do_find()
-    while result is None and perf_counter() < end_time:
+    while result is None and page._messenger_running and perf_counter() < end_time:
         sleep(.01)
         result = do_find()
     if result:
@@ -1052,7 +1052,7 @@ def find_by_xpath(ele, xpath, index, timeout, relative=True):
 
     end_time = perf_counter() + timeout
     result = do_find()
-    while result is None and perf_counter() < end_time:
+    while result is None and ele.owner._messenger_running and perf_counter() < end_time:
         sleep(.01)
         result = do_find()
 
@@ -1066,7 +1066,7 @@ def find_by_css(page, nid, css, index, timeout):
     method, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
 
     def do_find():
-        r = page._run_cdp(method, nodeId=nid, selector=css)[arg]
+        r = page._run_cdp(method, nodeId=nid, selector=css, _ignore=True)[arg]
         if not r or (index and index > 1 and len(r) < abs(index)):
             return None
         r = make_chromium_eles(page, _ids=r, index=index, id_type='node_id')
@@ -1074,7 +1074,7 @@ def find_by_css(page, nid, css, index, timeout):
 
     end_time = perf_counter() + timeout
     result = do_find()
-    while result is None and perf_counter() < end_time:
+    while result is None and page._messenger_running and perf_counter() < end_time:
         sleep(.01)
         result = do_find()
     if result:
@@ -1115,7 +1115,7 @@ def find_by_css1(ele, selector, index, timeout):
 
     end_time = perf_counter() + timeout
     result = do_find()
-    while result is None and perf_counter() < end_time:
+    while result is None and ele.owner._messenger_running and perf_counter() < end_time:
         sleep(.01)
         result = do_find()
 
@@ -1310,7 +1310,7 @@ def parse_js_result(page, ele, result, end_time):
 
     the_type = result['type']
     if the_type == 'object':
-        sub_type = result.get('subtype', None)
+        sub_type = result.get('subtype')
         if sub_type == 'null':
             return None
 
@@ -1344,7 +1344,7 @@ def parse_js_result(page, ele, result, end_time):
             r = page._run_cdp('Runtime.callFunctionOn', functionDeclaration=js, objectId=result['objectId'],
                               returnByValue=False, awaitPromise=True, userGesture=True, _ignore=AlertExistsError,
                               _timeout=timeout)
-            return loads(parse_js_result(page, ele, r.get('result', None), end_time))
+            return loads(parse_js_result(page, ele, r.get('result'), end_time))
 
         else:
             return result.get('value', result)

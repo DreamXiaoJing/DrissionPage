@@ -40,7 +40,7 @@ class ChromiumOptions(object):
         om = OptionsManager(ini_path)
         options = om.chromium_options
         self._download_path = om.paths.get('download_path', '.') or '.'
-        self._tmp_path = om.paths.get('tmp_path', None) or None
+        self._tmp_path = om.paths.get('tmp_path') or None
         self._arguments = options.get('arguments', [])
         self._browser_path = options.get('browser_path', '')
         self._extensions = options.get('extensions', [])
@@ -56,7 +56,7 @@ class ChromiumOptions(object):
                 self._is_headless = True
                 break
 
-        self._proxy = om.proxies.get('http', None) or om.proxies.get('https', None)
+        self._proxy = om.proxies.get('http') or om.proxies.get('https')
         if self._proxy:
             self.set_proxy(self._proxy)
 

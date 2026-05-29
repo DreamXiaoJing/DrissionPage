@@ -371,7 +371,7 @@ class Chromium(Messenger):
             ensure_del_dir(self._chromium_options.user_data_path)
 
     def _attach(self, target_id):
-        sid = self._run_cdp('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId', None)
+        sid = self._run_cdp('Target.attachToTarget', targetId=target_id, flatten=True).get('sessionId')
         if not sid:
             raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
         return sid
@@ -445,7 +445,7 @@ class Chromium(Messenger):
             self._tabs.add_frame(tab_id, tab_id)
             sid = self._attach(tab_id)
             cid = kwargs['targetInfo'].get('browserContextId', self._context_id)
-            self._tabs.add(sid, tab_id, context_id=cid, opener=kwargs['targetInfo'].get('openerId', None))
+            self._tabs.add(sid, tab_id, context_id=cid, opener=kwargs['targetInfo'].get('openerId'))
             self._tabs._tab_first_session[tab_id] = sid
             self._tabs.set_newest_tab(cid, tab_id)
 
@@ -615,7 +615,7 @@ class Tabs(object):
         self._frames.pop(frame_id, None)
 
     def remove_session(self, session_id):
-        s = self._targets.get(self._sessions.get(session_id, None), None)
+        s = self._targets.get(self._sessions.get(session_id))
         if s:
             s.discard(session_id)
         self._objects.pop(session_id, None)
@@ -645,19 +645,19 @@ class Tabs(object):
         self._context_newest_tab[context_id] = target_id
 
     def get_newest_tab(self, context_id):
-        return self._context_newest_tab.get(context_id, None)
+        return self._context_newest_tab.get(context_id)
 
     def get_session_ids(self, target_id):
         return self._targets.get(target_id, set())
 
     def get_target_id(self, session_id):
-        return self._sessions.get(session_id, None)
+        return self._sessions.get(session_id)
 
     def get_context_id(self, target_id=None, frame_id=None):
         if frame_id:
-            return self._contexts.get(self._frames.get(frame_id, None), None)
+            return self._contexts.get(self._frames.get(frame_id))
         elif target_id:
-            return self._contexts.get(target_id, None)
+            return self._contexts.get(target_id)
         return None
 
     def get_object(self, session_id, default=None):

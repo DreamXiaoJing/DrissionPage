@@ -69,7 +69,7 @@ class DownloadManager(object):
         self._flags[tab_id] = flag
 
     def get_flag(self, tab_id):
-        return self._flags.get(tab_id, None)
+        return self._flags.get(tab_id)
 
     def get_tab_missions(self, tab_id):
         return self._tab_missions.get(tab_id, set())
@@ -117,7 +117,7 @@ class DownloadManager(object):
         context_id = self._browser._tabs.get_context_id(frame_id=kwargs['frameId'])
         tab_id = self._browser._tabs.frame_ids.get(kwargs['frameId'], 'browser')
         tab = 'browser' if tab_id in ('browser', self._page_id) or self.get_flag('browser') is not None else tab_id
-        opener = self._browser._tabs.openers.get(tab_id, None)
+        opener = self._browser._tabs.openers.get(tab_id)
         from_tab = None
         if opener and opener in self._waiting_tab:
             tab = from_tab = opener

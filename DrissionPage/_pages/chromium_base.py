@@ -186,7 +186,7 @@ class ChromiumBase(BasePage, Messenger):
             self._doc_got = False
             self._ready_state = 'loading'
             self._is_loading = True
-            if kwargs.get('type', None) == 'BackForwardCacheRestore':
+            if kwargs.get('type') == 'BackForwardCacheRestore':
                 self._get_document()
 
     def _onDomContentEventFired(self, **kwargs):
@@ -676,7 +676,7 @@ class ChromiumBase(BasePage, Messenger):
         self._alert.activated = True
         self._alert.text = kwargs['message']
         self._alert.type = kwargs['type']
-        self._alert.defaultPrompt = kwargs.get('defaultPrompt', None)
+        self._alert.defaultPrompt = kwargs.get('defaultPrompt')
         self._alert.response_accept = None
         self._alert.response_text = None
         self._has_alert = True
@@ -881,34 +881,37 @@ def find_by_xpath(page, loc, index, timeout):
     page.wait.doc_loaded()
 
     def do_find():
-        r = page._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True)
+        r = page._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True, _ignore=True)
         searchId = r['searchId']
         resultCount = r['resultCount']
         if not resultCount or (index and resultCount < abs(index)):
-            page._run_cdp('DOM.discardSearchResults', searchId=searchId)
-            return None
-        from_index = 0
-        if index is None:
-            end_index = resultCount
-        elif index < 0:
-            from_index = index + resultCount
-            end_index = from_index + 1
-        elif index == 0:
-            from_index = 0
-            end_index = 1
+            r = None
+
         else:
-            from_index = index - 1
-            end_index = from_index + 1
+            from_index = 0
+            if index is None:
+                end_index = resultCount
+            elif index < 0:
+                from_index = index + resultCount
+                end_index = from_index + 1
+            elif index == 0:
+                from_index = 0
+                end_index = 1
+            else:
+                from_index = index - 1
+                end_index = from_index + 1
 
-        r = page._run_cdp('DOM.getSearchResults', searchId=searchId,
-                          fromIndex=from_index, toIndex=end_index)['nodeIds']
+            r = make_chromium_eles(page,
+                                   _ids=page._run_cdp('DOM.getSearchResults', searchId=searchId, _ignore=True,
+                                                      fromIndex=from_index, toIndex=end_index).get('nodeIds'),
+                                   index=index, id_type='node_id') if r and r[0] else None
 
-        r = make_chromium_eles(page, _ids=r, index=index, id_type='node_id')
+        page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0)
         return None if r is False else r
 
     end_time = perf_counter() + timeout
     result = do_find()
-    while result is None and perf_counter() < end_time:
+    while result is None and page._messenger_running and perf_counter() < end_time:
         sleep(.01)
         result = do_find()
     if result:
