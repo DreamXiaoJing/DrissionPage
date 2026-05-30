@@ -15,12 +15,12 @@ from time import perf_counter, sleep
 from DrissionRecord.tools import make_valid_name
 
 from .._base.base import BasePage, Messenger
-from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax, find_by_css
+from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax, find_by_css, do_find_css, wait_for_ele
 from .._elements.none_element import NoneElement
 from .._elements.session_element import make_session_ele
 from .._functions.cookies import CookiesList
 from .._functions.elements import SessionElementsList, get_frame, ChromiumElementsList
-from .._functions.locator import get_loc
+from .._functions.locator import get_loc, quotes_escape
 from .._functions.settings import Settings as _S
 from .._functions.web import location_in_viewport
 from .._units.actions import Actions
@@ -463,7 +463,7 @@ class ChromiumBase(BasePage, Messenger):
             return find_by_css(self, self._root_nid, loc, index, timeout)
 
         else:
-            return find_by_xpath(self, loc, index, timeout)
+            return find_by_any(self, loc, index, timeout, self._root_nid)
 
     def refresh(self, ignore_cache=False):
         self._is_loading = True
@@ -877,43 +877,45 @@ class Alert(object):
         self.auto = auto
 
 
-def find_by_xpath(page, loc, index, timeout):
-    page.wait.doc_loaded()
+def do_find_xpath(page, loc, ind):
+    r = page._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True, _ignore=True)
+    searchId = r.get('searchId')
+    resultCount = r.get('resultCount')
+    if not resultCount or (ind and resultCount < abs(ind)):
+        r = None
 
-    def do_find():
-        r = page._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True, _ignore=True)
-        searchId = r['searchId']
-        resultCount = r['resultCount']
-        if not resultCount or (index and resultCount < abs(index)):
-            r = None
-
-        else:
+    else:
+        from_index = ind_arg = 0
+        if ind is None:
+            end_index = resultCount
+            ind_arg = None
+        elif ind < 0:
+            from_index = ind + resultCount
+            end_index = from_index + 1
+        elif ind == 0:
             from_index = 0
-            if index is None:
-                end_index = resultCount
-            elif index < 0:
-                from_index = index + resultCount
-                end_index = from_index + 1
-            elif index == 0:
-                from_index = 0
-                end_index = 1
-            else:
-                from_index = index - 1
-                end_index = from_index + 1
+            end_index = 1
+        else:
+            from_index = ind - 1
+            end_index = from_index + 1
 
-            r = make_chromium_eles(page,
-                                   _ids=page._run_cdp('DOM.getSearchResults', searchId=searchId, _ignore=True,
-                                                      fromIndex=from_index, toIndex=end_index).get('nodeIds'),
-                                   index=index, id_type='node_id') if r and r[0] else None
+        r = page._run_cdp('DOM.getSearchResults', searchId=searchId, _ignore=True,
+                          fromIndex=from_index, toIndex=end_index).get('nodeIds')
+        r = make_chromium_eles(page, _ids=r, index=ind_arg, id_type='node_id') if r and r[0] else None
 
-        page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0)
-        return None if r is False else r
+    page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
+    return None if r is False else r
 
-    end_time = perf_counter() + timeout
-    result = do_find()
-    while result is None and page._messenger_running and perf_counter() < end_time:
-        sleep(.01)
-        result = do_find()
-    if result:
-        return result
-    return NoneElement(page) if index is not None else ChromiumElementsList(owner=page)
+
+def find_by_any(page, loc, index, timeout, nid):
+    xpath = f'//*/text()[contains(., {quotes_escape(loc)})]/..'
+    cdp, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
+    return wait_for_ele(do_find_any, target=page, timeout=timeout, index=index, page=page, loc=loc,
+                        xpath=xpath, cdp=cdp, css=loc, arg=arg, nid=nid, ind=index)
+
+
+def do_find_any(page, loc, xpath, cdp, css, arg, nid, ind):
+    return (do_find_xpath(page, xpath, ind) or do_find_css(page, cdp, css, arg, nid, ind)
+            or do_find_xpath(page, loc, ind))
+
+

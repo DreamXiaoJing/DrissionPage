@@ -19,7 +19,7 @@ from .session_element import make_session_ele
 from .._base.base import DrissionElement, BaseElement
 from .._functions.elements import ChromiumElementsList, SessionElementsList
 from .._functions.keys import input_text_or_keys, Keys
-from .._functions.locator import get_loc, locator_to_tuple
+from .._functions.locator import get_loc, locator_to_tuple, quotes_escape
 from .._functions.settings import Settings as _S
 from .._functions.web import make_absolute_link, get_ele_txt, format_html, is_js_func, get_blob
 from .._units.clicker import Clicker
@@ -432,6 +432,7 @@ class ChromiumElement(DrissionElement):
                 if self.ele(locator, timeout=timeout) else SessionElementsList())
 
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
+        self.owner.wait.doc_loaded()
         return find_in_chromium_ele(self, locator, index, timeout, relative=relative)
 
     def style(self, style, pseudo_ele=''):
@@ -851,87 +852,20 @@ class ShadowRoot(BaseElement):
                 if self.ele(locator, timeout=timeout) else SessionElementsList())
 
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
-        loc = get_loc(locator)
-        if loc[0] == 'ax':
-            return find_by_ax(self.owner, self._backend_id, loc[1], index, timeout)
+        mode, loc = get_loc(locator)
+        if mode == 'ax':
+            return find_by_ax(self.owner, self._backend_id, loc, index, timeout)
 
-        if loc[0] == 'css selector' and str(loc[1]).startswith(':root'):
-            loc = loc[0], loc[1][5:]
+        elif mode == 'css selector':
+            if str(loc).startswith(':root'):
+                loc = loc[1][5:]
+            return find_by_css(self.owner, self._node_id, loc, index, timeout)
 
-        def do_find():
-            if loc[0] == 'css selector':
-                if index == 1:
-                    nod_id = self.owner._run_cdp('DOM.querySelector', nodeId=self._node_id, selector=loc[1])['nodeId']
-                    if nod_id:
-                        r = make_chromium_eles(self.owner, _ids=nod_id, id_type='node_id')
-                        return None if r is False else r
+        elif mode == 'xpath':
+            return find_by_sr_xpath(self.owner, index, timeout, self, loc)
 
-                else:
-                    nod_ids = self.owner._run_cdp('DOM.querySelectorAll',
-                                                  nodeId=self._node_id, selector=loc[1])['nodeIds']
-                    r = make_chromium_eles(self.owner, _ids=nod_ids, index=index, id_type='node_id')
-                    return None if r is False else r
-
-            else:
-                eles = make_session_ele(self, loc, index=None)
-                if isinstance(eles, (float, str, int)):
-                    return eles
-                elif not eles:
-                    return None
-
-                css = []
-                for i in eles:
-                    if hasattr(i, 'css_selector'):
-                        c = i.css_selector
-                        if c in ('html:nth-child(1)', 'html:nth-child(1)>body:nth-child(1)',
-                                 'html:nth-child(1)>body:nth-child(1)>shadow_root:nth-child(1)'):
-                            continue
-                        elif c.startswith('html:nth-child(1)>body:nth-child(1)>shadow_root:nth-child(1)'):
-                            c = c[61:]
-                        css.append((True, c))
-
-                    else:
-                        css.append((False, i))
-
-                if index is not None:
-                    try:
-                        c = css[index - 1]
-                        if c[0] is False:
-                            return c[1]
-                        node_id = self.owner._run_cdp('DOM.querySelector', nodeId=self._node_id,
-                                                      selector=c[1])['nodeId']
-                        r = make_chromium_eles(self.owner, _ids=node_id, id_type='node_id')
-                        return None if r is False else r
-
-                    except IndexError:
-                        return None
-
-                else:
-                    r = []
-                    for i in css:
-                        if i[0] is False:
-                            r.append(i[1])
-
-                        else:
-                            node_id = self.owner._run_cdp('DOM.querySelector', nodeId=self._node_id,
-                                                          selector=i[1])['nodeId']
-                            if node_id:
-                                e = make_chromium_eles(self.owner, _ids=node_id, id_type='node_id')
-                                if e is False:
-                                    return None
-                                r.append(e)
-
-                    return None if not r else r
-
-        end_time = perf_counter() + timeout
-        result = do_find()
-        while result is None and perf_counter() <= end_time:
-            sleep(.01)
-            result = do_find()
-
-        if result or isinstance(result, (str, float, int)):
-            return result
-        return NoneElement(self.owner) if index is not None else ChromiumElementsList(self.owner)
+        else:
+            return find_by_sr_any(self, loc, index, timeout)
 
     def _get_node_id(self, obj_id):
         return self.owner._run_cdp('DOM.requestNode', objectId=obj_id)['nodeId']
@@ -964,164 +898,198 @@ def find_in_chromium_ele(ele, locator, index=1, timeout=None, relative=True):
 
     # ---------------执行查找-----------------
     if loc[0] == 'xpath':
-        return find_by_xpath(ele, loc[1], index, timeout, relative=relative)
+        return find_by_xpath(ele, loc[1], index, timeout, relative)
+
     elif loc[0] == 'css selector':
         return find_by_css(ele.owner, ele._node_id, loc[1], index, timeout)
-    else:  # ax
+
+    elif loc[0] == 'ax':
         return find_by_ax(ele.owner, ele._backend_id, loc[1], index, timeout)
 
+    else:  # any
+        return find_by_any(ele, loc[1], index, timeout, relative)
 
-def find_by_ax(page, bid, args, index, timeout):
-    page.wait.doc_loaded()
+
+def find_by_ax(page, bid, loc, index, timeout):
     page._Accessibility_enable()
-
-    def do_find():
-        nodes = page._run_cdp('Accessibility.queryAXTree', backendNodeId=bid, _ignore=True, **args).get('nodes')
-        if not nodes or (index and len(nodes) < abs(index)):
-            return None
-        if index == 1:
-            r = make_chromium_eles(page, _ids=nodes[0]['backendDOMNodeId'], id_type='backend_id')
-            return None if r is False else r
-        else:
-            r = make_chromium_eles(page, _ids=[i['backendDOMNodeId'] for i in nodes], index=index, id_type='backend_id')
-            return None if r is False else r
-
-    end_time = perf_counter() + timeout
-    result = do_find()
-    while result is None and page._messenger_running and perf_counter() < end_time:
-        sleep(.01)
-        result = do_find()
-    if result:
-        return result
-    return NoneElement(page) if index is not None else ChromiumElementsList(owner=page)
+    return wait_for_ele(do_find_ax, target=page, timeout=timeout, index=index, page=page,
+                        bid=bid, args=loc, ind=index)
 
 
-def find_by_xpath(ele, xpath, index, timeout, relative=True):
+def find_by_xpath(ele, loc, index, timeout, relative):
     type_txt = '9' if index == 1 else '7'
     node_txt = 'this.contentDocument' if ele.tag in __FRAME_ELEMENT__ and not relative else 'this'
-    js = make_js_for_find_ele_by_xpath(xpath, type_txt, node_txt)
-    ele.owner.wait.doc_loaded()
-
-    def do_find():
-        res = ele.owner._run_cdp('Runtime.callFunctionOn', functionDeclaration=js, objectId=ele._obj_id,
-                                 returnByValue=False, awaitPromise=True, userGesture=True)
-        if res['result']['type'] == 'string':
-            return res['result']['value']
-        if 'exceptionDetails' in res:
-            if 'The result is not a node set' in res['result']['description']:
-                js1 = make_js_for_find_ele_by_xpath(xpath, '1', node_txt)
-                res = ele.owner._run_cdp('Runtime.callFunctionOn', functionDeclaration=js1, objectId=ele._obj_id,
-                                         returnByValue=False, awaitPromise=True, userGesture=True)
-                return res['result']['value']
-            elif 'is not a valid XPath expression' in res['result']['description']:
-                raise LocatorError(_S._lang.INVALID_XPATH_, xpath)
-            else:
-                raise LocatorError(_S._lang.FIND_ELE_ERR, INFO=res)
-
-        if res['result']['subtype'] == 'null' or res['result']['description'] in ('NodeList(0)', 'Array(0)'):
-            return None
-
-        if index == 1:
-            r = make_chromium_eles(ele.owner, _ids=res['result']['objectId'], id_type='obj_id')
-            return None if r is False else r
-
-        else:
-            res = ele.owner._run_cdp('Runtime.getProperties', objectId=res['result']['objectId'],
-                                     ownProperties=True)['result'][:-1]
-            if index is None:
-                r = ChromiumElementsList(owner=ele.owner)
-                for i in res:
-                    if i['value']['type'] == 'object':
-                        r.append(make_chromium_eles(ele.owner, _ids=i['value']['objectId'], id_type='obj_id'))
-                    else:
-                        r.append(i['value']['value'])
-                return None if False in r else r
-
-            else:
-                eles_count = len(res)
-                if eles_count == 0 or abs(index) > eles_count:
-                    return None
-
-                index1 = eles_count + index + 1 if index < 0 else index
-                res = res[index1 - 1]
-                if res['value']['type'] == 'object':
-                    r = make_chromium_eles(ele.owner, _ids=res['value']['objectId'], id_type='obj_id')
-                else:
-                    r = res['value']['value']
-                return None if r is False else r
-
-    end_time = perf_counter() + timeout
-    result = do_find()
-    while result is None and ele.owner._messenger_running and perf_counter() < end_time:
-        sleep(.01)
-        result = do_find()
-
-    if result:
-        return result
-    return NoneElement(ele.owner) if index is not None else ChromiumElementsList(owner=ele.owner)
+    js = make_js_for_find_ele_by_xpath(loc, type_txt, node_txt)
+    return wait_for_ele(do_find_xpath, target=ele.owner, timeout=timeout, index=index, ele=ele, js=js,
+                        xpath=loc, node_txt=node_txt, ind=index)
 
 
-def find_by_css(page, nid, css, index, timeout):
-    page.wait.doc_loaded()
-    method, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
+def find_by_css(page, nid, loc, index, timeout):
+    cdp, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
+    return wait_for_ele(do_find_css, target=page, timeout=timeout, index=index, page=page, cdp=cdp,
+                        css=loc, arg=arg, nid=nid, ind=index)
 
-    def do_find():
-        r = page._run_cdp(method, nodeId=nid, selector=css, _ignore=True)[arg]
-        if not r or (index and index > 1 and len(r) < abs(index)):
-            return None
-        r = make_chromium_eles(page, _ids=r, index=index, id_type='node_id')
+
+def find_by_any(ele, loc, index, timeout, relative):
+    xpath = f'//*/text()[contains(., {quotes_escape(loc)})]/..'
+    type_txt = '9' if index == 1 else '7'
+    node_txt = 'this.contentDocument' if ele.tag in __FRAME_ELEMENT__ and not relative else 'this'
+    js = make_js_for_find_ele_by_xpath(loc, type_txt, node_txt)
+    cdp, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
+    return wait_for_ele(do_find_any, target=ele.owner, timeout=timeout, index=index, ele=ele, loc=loc, js=js,
+                        xpath=xpath, node_txt=node_txt, cdp=cdp, css=loc, arg=arg, nid=ele._node_id, ind=index)
+
+
+def find_by_sr_any(ele, loc, index, timeout):
+    xpath = f'//*/text()[contains(., {quotes_escape(loc)})]/..'
+    cdp, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
+    return wait_for_ele(do_find_sr_any, target=ele.owner, timeout=timeout, index=index, ele=ele, loc=loc,
+                        xpath=xpath, cdp=cdp, css=loc, arg=arg, nid=ele._node_id, ind=index)
+
+
+def find_by_sr_xpath(page, index, timeout, ele, loc):
+    return wait_for_ele(do_find_sr_xpath, target=page, timeout=timeout, index=index, ele=ele, loc=loc, ind=index)
+
+
+def do_find_any(ele, loc, js, xpath, node_txt, cdp, css, arg, nid, ind):
+    return (do_find_xpath(ele, js, xpath, node_txt, ind) or do_find_css(ele.owner, cdp, css, arg, nid, ind)
+            or do_find_xpath(ele, js, loc, node_txt, ind))
+
+
+def do_find_sr_any(ele, loc, xpath, cdp, css, arg, nid, ind):
+    return (do_find_sr_xpath(ele, xpath, ind) or do_find_css(ele.owner, cdp, css, arg, nid, ind)
+            or do_find_sr_xpath(ele, loc, ind))
+
+
+def do_find_ax(page, bid, args, ind):
+    nodes = page._run_cdp('Accessibility.queryAXTree', backendNodeId=bid, _ignore=True, **args).get('nodes')
+    if not nodes or (ind and len(nodes) < abs(ind)):
+        return None
+    if ind == 1:
+        r = make_chromium_eles(page, _ids=nodes[0]['backendDOMNodeId'], id_type='backend_id')
+        return None if r is False else r
+    else:
+        r = make_chromium_eles(page, _ids=[i['backendDOMNodeId'] for i in nodes], index=ind, id_type='backend_id')
         return None if r is False else r
 
-    end_time = perf_counter() + timeout
-    result = do_find()
-    while result is None and page._messenger_running and perf_counter() < end_time:
-        sleep(.01)
-        result = do_find()
-    if result:
-        return result
-    return NoneElement(page) if index is not None else ChromiumElementsList(owner=page)
 
+def do_find_xpath(ele, js, xpath, node_txt, ind):
+    res = ele.owner._run_cdp('Runtime.callFunctionOn', functionDeclaration=js, objectId=ele._obj_id,
+                             returnByValue=False, awaitPromise=True, userGesture=True, _ignore=True)
+    if res['result']['type'] == 'string':
+        return res['result']['value']
+    if 'exceptionDetails' in res:
+        if 'The result is not a node set' in res['result']['description']:
+            js1 = make_js_for_find_ele_by_xpath(xpath, '1', node_txt)
+            res = ele.owner._run_cdp('Runtime.callFunctionOn', functionDeclaration=js1, objectId=ele._obj_id,
+                                     returnByValue=False, awaitPromise=True, userGesture=True, _ignore=True)
+            return res['result']['value']
+        elif 'is not a valid XPath expression' in res['result']['description']:
+            raise LocatorError(_S._lang.INVALID_XPATH_, xpath)
+        else:
+            raise LocatorError(_S._lang.FIND_ELE_ERR, INFO=res)
 
-def find_by_css1(ele, selector, index, timeout):
-    selector = selector.replace('"', r'\"')
-    find_all = '' if index == 1 else 'All'
-    node_txt = 'this.contentDocument' if ele.tag in ('iframe', 'frame', 'shadow-root') else 'this'
-    js = f'function(){{return {node_txt}.querySelector{find_all}("{selector}");}}'
+    if res['result']['subtype'] == 'null' or res['result']['description'] in ('NodeList(0)', 'Array(0)'):
+        return None
 
-    ele.owner.wait.doc_loaded()
+    if ind == 1:
+        r = make_chromium_eles(ele.owner, _ids=res['result']['objectId'], id_type='obj_id')
+        return None if r is False else r
 
-    def do_find():
-        res = ele.owner._run_cdp('Runtime.callFunctionOn', functionDeclaration=js, objectId=ele._obj_id,
-                                 returnByValue=False, awaitPromise=True, userGesture=True)
-
-        if 'exceptionDetails' in res:
-            if 'is not a valid selector' in res['result']['description']:
-                raise LocatorError(_S._lang.INVALID_CSS_, selector)
-            else:
-                raise LocatorError(_S._lang.FIND_ELE_ERR, INFO=res)
-        if res['result']['subtype'] == 'null' or res['result']['description'] in ('NodeList(0)', 'Array(0)'):
-            return None
-
-        if index == 1:
-            r = make_chromium_eles(ele.owner, _ids=res['result']['objectId'], id_type='obj_id')
-            return None if r is False else r
+    else:
+        res = ele.owner._run_cdp('Runtime.getProperties', objectId=res['result']['objectId'],
+                                 ownProperties=True, _ignore=True)['result'][:-1]
+        if ind is None:
+            r = ChromiumElementsList(owner=ele.owner)
+            for i in res:
+                if i['value']['type'] == 'object':
+                    r.append(make_chromium_eles(ele.owner, _ids=i['value']['objectId'], id_type='obj_id'))
+                else:
+                    r.append(i['value']['value'])
+            return None if False in r else r
 
         else:
-            obj_ids = [i['value']['objectId'] for i in ele.owner._run_cdp('Runtime.getProperties',
-                                                                          objectId=res['result']['objectId'],
-                                                                          ownProperties=True)['result']]
-            r = make_chromium_eles(ele.owner, _ids=obj_ids, index=index, id_type='obj_id')
+            eles_count = len(res)
+            if eles_count == 0 or abs(ind) > eles_count:
+                return None
+
+            ind1 = eles_count + ind + 1 if ind < 0 else ind
+            res = res[ind1 - 1]
+            if res['value']['type'] == 'object':
+                r = make_chromium_eles(ele.owner, _ids=res['value']['objectId'], id_type='obj_id')
+            else:
+                r = res['value']['value']
+        return None if r is False else r
+
+
+def do_find_css(page, cdp, css, arg, nid, ind):
+    r = page._run_cdp(cdp, nodeId=nid, selector=css, _ignore=True).get(arg)
+    if not r or (ind and ind > 1 and len(r) < abs(ind)):
+        return None
+    r = make_chromium_eles(page, _ids=r, index=ind, id_type='node_id')
+    return None if r is False else r
+
+
+def do_find_sr_xpath(ele, loc, ind):
+    eles = make_session_ele(ele, loc, index=None)
+    if isinstance(eles, (float, str, int)):
+        return eles
+    elif not eles:
+        return None
+
+    css = []
+    for i in eles:
+        if hasattr(i, 'css_selector'):
+            c = i.css_selector
+            if c in ('html:nth-child(1)', 'html:nth-child(1)>body:nth-child(1)',
+                     'html:nth-child(1)>body:nth-child(1)>shadow_root:nth-child(1)'):
+                continue
+            elif c.startswith('html:nth-child(1)>body:nth-child(1)>shadow_root:nth-child(1)'):
+                c = c[61:]
+            css.append((True, c))
+
+        else:
+            css.append((False, i))
+
+    if ind is not None:
+        try:
+            c = css[ind - 1]
+            if c[0] is False:
+                return c[1]
+            nid = ele.owner._run_cdp('DOM.querySelector', nodeId=ele._node_id, selector=c[1], _ignore=True)['nodeId']
+            r = make_chromium_eles(ele.owner, _ids=nid, id_type='node_id')
             return None if r is False else r
 
-    end_time = perf_counter() + timeout
-    result = do_find()
-    while result is None and ele.owner._messenger_running and perf_counter() < end_time:
-        sleep(.01)
-        result = do_find()
+        except IndexError:
+            return None
 
-    if result:
+    else:
+        r = []
+        for i in css:
+            if i[0] is False:
+                r.append(i[1])
+
+            else:
+                nid = ele.owner._run_cdp('DOM.querySelector', nodeId=ele._node_id, selector=i[1], _ignore=True)['nodeId']
+                if nid:
+                    e = make_chromium_eles(ele.owner, _ids=nid, id_type='node_id')
+                    if e is False:
+                        return None
+                    r.append(e)
+
+        return None if not r else r
+
+
+def wait_for_ele(method, target, timeout, index, **kwargs):
+    result = method(**kwargs)
+    if not result and timeout:
+        end_time = perf_counter() + timeout
+        while result is None and target._messenger_running and perf_counter() < end_time:
+            sleep(.01)
+            result = method(**kwargs)
+    if result or isinstance(result, (str, float, int)):
         return result
-    return NoneElement(ele.owner) if index is not None else ChromiumElementsList(owner=ele.owner)
+    return NoneElement(target) if index is not None else ChromiumElementsList(owner=target)
 
 
 def make_chromium_eles(page, _ids, index=1, id_type='obj_id', ele_only=False):
@@ -1143,7 +1111,9 @@ def make_chromium_eles(page, _ids, index=1, id_type='obj_id', ele_only=False):
             return False
 
         else:
-            _id = _ids[index - 1]
+            if index > 0:
+                index -= 1
+            _id = _ids[index]
             return get_node_func(page, _id, ele_only)
 
     else:  # 获取全部
@@ -1450,3 +1420,44 @@ def _check_ele(ele, loc_data):
                 break
 
     return ok
+
+# def find_by_css1(ele, selector, index, timeout):
+#     selector = selector.replace('"', r'\"')
+#     find_all = '' if index == 1 else 'All'
+#     node_txt = 'this.contentDocument' if ele.tag in ('iframe', 'frame', 'shadow-root') else 'this'
+#     js = f'function(){{return {node_txt}.querySelector{find_all}("{selector}");}}'
+#
+#     ele.owner.wait.doc_loaded()
+#
+#     def do_find():
+#         res = ele.owner._run_cdp('Runtime.callFunctionOn', functionDeclaration=js, objectId=ele._obj_id,
+#                                  returnByValue=False, awaitPromise=True, userGesture=True)
+#
+#         if 'exceptionDetails' in res:
+#             if 'is not a valid selector' in res['result']['description']:
+#                 raise LocatorError(_S._lang.INVALID_CSS_, selector)
+#             else:
+#                 raise LocatorError(_S._lang.FIND_ELE_ERR, INFO=res)
+#         if res['result']['subtype'] == 'null' or res['result']['description'] in ('NodeList(0)', 'Array(0)'):
+#             return None
+#
+#         if index == 1:
+#             r = make_chromium_eles(ele.owner, _ids=res['result']['objectId'], id_type='obj_id')
+#             return None if r is False else r
+#
+#         else:
+#             obj_ids = [i['value']['objectId'] for i in ele.owner._run_cdp('Runtime.getProperties',
+#                                                                           objectId=res['result']['objectId'],
+#                                                                           ownProperties=True)['result']]
+#             r = make_chromium_eles(ele.owner, _ids=obj_ids, index=index, id_type='obj_id')
+#             return None if r is False else r
+#
+#     end_time = perf_counter() + timeout
+#     result = do_find()
+#     while result is None and ele.owner._messenger_running and perf_counter() < end_time:
+#         sleep(.01)
+#         result = do_find()
+#
+#     if result:
+#         return result
+#     return NoneElement(ele.owner) if index is not None else ChromiumElementsList(owner=ele.owner)
