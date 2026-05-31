@@ -12,12 +12,12 @@ from shutil import copytree, Error as shutilError
 from subprocess import Popen, DEVNULL
 from sys import platform
 from tempfile import gettempdir
-from time import perf_counter, sleep
 
 from requests import Session
 
 from .settings import Settings as _S
 from .tools import port_is_using, PortFinder, ensure_del_dir
+from .._units.waiter import wait_something
 from ..errors import BrowserConnectError
 
 
@@ -191,24 +191,24 @@ def set_flags(opt):
 
 
 def test_connect(ip, port):
-    end_time = perf_counter() + _S.browser_connect_timeout
     s = Session()
     s.trust_env = False
     s.keep_alive = False
-    while perf_counter() < end_time:
+
+    def do():
         try:
             r = s.get(f'http://{ip}:{port}/json', timeout=10, headers={'Connection': 'close'})
             for tab in r.json():
                 if tab['type'] in ('page', 'webview'):
                     r.close()
-                    s.close()
                     return True
             r.close()
         except Exception:
-            sleep(.2)
+            return None
 
+    res = wait_something(do, timeout=_S.browser_connect_timeout)
     s.close()
-    return False
+    return True if res else False
 
 
 def _run_browser(port, path: str, args) -> Popen:

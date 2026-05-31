@@ -26,7 +26,7 @@ from .._pages.chromium_tab import ChromiumTab
 from .._units.downloader import DownloadManager
 from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
-from .._units.waiter import BrowserWaiter
+from .._units.waiter import BrowserWaiter, wait_something
 from ..errors import BrowserConnectError, PageDisconnectedError, CDPError, IncorrectURLError
 
 
@@ -341,7 +341,22 @@ class Chromium(Messenger):
         if not self.address.startswith('127.0.0.1'):
             return
 
+        def do():
+            ok = True
+            for pid in pids:
+                txt = f'tasklist | findstr {pid}' if system().lower() == 'windows' else f'ps -ef | grep {pid}'
+                p = popen(txt)
+                sleep(.05)
+                try:
+                    if f'  {pid} ' in p.read():
+                        ok = False
+                        break
+                except TypeError:
+                    pass
+            return ok if ok else None
+
         if pids:
+            print('sss')
             from psutil import Process
             for pid in pids:
                 try:
@@ -351,21 +366,7 @@ class Chromium(Messenger):
 
             from os import popen
             from platform import system
-            end_time = perf_counter() + timeout
-            while perf_counter() < end_time:
-                ok = True
-                for pid in pids:
-                    txt = f'tasklist | findstr {pid}' if system().lower() == 'windows' else f'ps -ef | grep {pid}'
-                    p = popen(txt)
-                    sleep(.05)
-                    try:
-                        if f'  {pid} ' in p.read():
-                            ok = False
-                            break
-                    except TypeError:
-                        pass
-                if ok:
-                    break
+            wait_something(do, timeout=timeout)
 
         if self._chromium_options.is_auto_port or del_data:
             ensure_del_dir(self._chromium_options.user_data_path)
@@ -688,14 +689,14 @@ def close_privacy_dialog(tab):
         sid = tab._run_cdp('DOM.performSearch', query='//*[name()="privacy-sandbox-notice-dialog-app"]',
                            includeUserAgentShadowDOM=True)['searchId']
         r = tab._run_cdp('DOM.getSearchResults', searchId=sid, fromIndex=0, toIndex=1)['nodeIds'][0]
-        end_time = perf_counter() + 3
-        while perf_counter() < end_time:
+
+        def do():
             try:
-                r = tab._run_cdp('DOM.describeNode', nodeId=r)['node']['shadowRoots'][0]['backendNodeId']
-                break
+                return tab._run_cdp('DOM.describeNode', nodeId=r)['node']['shadowRoots'][0]['backendNodeId']
             except KeyError:
-                pass
-            sleep(.05)
+                return None
+
+        wait_something(do, timeout=3)
         tab._run_cdp('DOM.discardSearchResults', searchId=sid)
         r = tab._run_cdp('DOM.resolveNode', backendNodeId=r)['object']['objectId']
         r = tab._run_cdp('Runtime.callFunctionOn', objectId=r,

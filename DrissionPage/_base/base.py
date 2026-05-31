@@ -23,7 +23,7 @@ from .._functions.locator import get_loc
 from .._functions.settings import Settings as _S
 from .._functions.tools import raise_error
 from .._functions.web import format_html
-from ..errors import ElementNotFoundError, LocatorError
+from ..errors import ElementNotFoundError, LocatorError, PageDisconnectedError
 
 
 class BaseParser(object):
@@ -381,6 +381,11 @@ class Messenger(object):
         self._recv_th.daemon = True
         self._event_handlers = {}
         self._debug = False
+        self._run_func = self._run_cdp_
+
+    @property
+    def _run_cdp(self):
+        return self._run_func
 
     def _start_messenger(self):
         self._messenger_running = True
@@ -390,8 +395,9 @@ class Messenger(object):
     def _stop_messenger(self):
         self._messenger_running = False
         self._browser._detach(self._session_id)
+        self._run_func = self._raise_stopped
 
-    def _run_cdp(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
+    def _run_cdp_(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
         r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, _debug=self._debug, **cmd_args)
         return r if 'error' not in r or _ignore is True else raise_error(r, self._browser, ignore=_ignore, user=_user)
 
@@ -431,3 +437,6 @@ class Messenger(object):
         else:
             self._event_handlers.pop(event, None)
             self._imm_events.discard(event)
+
+    def _raise_stopped(self, *arg, **kwargs):
+        raise PageDisconnectedError

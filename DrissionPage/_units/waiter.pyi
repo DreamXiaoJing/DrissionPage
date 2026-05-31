@@ -5,7 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
-from typing import Union, Tuple, Any
+from typing import Union, Tuple, Any, Callable
 
 from .downloader import DownloadMission
 from .._browsers.chromium import Chromium
@@ -164,8 +164,11 @@ class BaseWaiter(OriginWaiter):
         """
         ...
 
-    def upload_paths_inputted(self) -> bool:
-        """等待自动填写上传文件路径"""
+    def upload_paths_inputted(self, timeout=None) -> bool:
+        """等待自动填写上传文件路径
+        :param timeout: 超时时间（秒），为None时使用页面timeout属性
+        :return: 是否等待成功
+        """
         ...
 
     def download_begin(self, timeout: float = None, cancel_it: bool = False) -> Union[DownloadMission, bool, dict]:
@@ -260,7 +263,7 @@ class ChromiumTabWaiter(BaseWaiter):
         """等待所有浏览器下载任务结束
         :param timeout: 超时时间（秒），为None时无限等待
         :param cancel_if_timeout: 超时时是否取消剩余任务
-        :return: 是否等待成功
+        :return: 等待成功返回Tab对象，否则返回False
         """
         ...
 
@@ -393,11 +396,11 @@ class ElementWaiter(OriginWaiter):
         """返回超时设置"""
         ...
 
-    def deleted(self, timeout: float = None, raise_err: bool = None) -> Union[ChromiumElement, False]:
+    def deleted(self, timeout: float = None, raise_err: bool = None) -> bool:
         """等待元素从dom删除
         :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
         :param raise_err: 等待失败时是否报错，为None时根据Settings设置
-        :return: 成功返回元素对象，失败返回False
+        :return: 成功返回Tren，失败返回False
         """
         ...
 
@@ -421,7 +424,7 @@ class ElementWaiter(OriginWaiter):
         """等待当前元素被遮盖
         :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
         :param raise_err: 等待失败时是否报错，为None时根据Settings设置
-        :return: 成功返回覆盖元素id，返回False
+        :return: 成功返回覆盖元素id，失败返回False
         """
         ...
 
@@ -659,6 +662,11 @@ def wait_mission(browser: Chromium, tid: str, timeout: float = None) -> Union[Do
     :param browser: Chromium对象
     :param tid: 标签页id
     :param timeout: 超时时间
-    :return:
+    :return: 等到任务返回任务对象，否则返回False
     """
     ...
+
+
+def wait_something(func: Callable,
+                   timeout: float,
+                   gap: float = .01, **kwargs): ...

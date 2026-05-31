@@ -66,7 +66,7 @@ class Texts(object):
     GETDOCUMENTERROR = '获取文档失败。'
     WAITTIMEOUTERROR = '等待失败。'
     INCORRECTURLERROR = '无效的url。'
-    LOCATORERROR = '定位符格式不正确。',
+    LOCATORERROR = '定位符格式不正确。'
     STORAGEERROR = '无法操作当前存储数据。'
     COOKIEFORMATERROR = 'cookie格式不正确。'
     TARGETNOTFOUNDERROR = '找不到指定页面。'

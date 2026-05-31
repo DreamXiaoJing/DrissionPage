@@ -28,7 +28,7 @@ from .._units.scroller import ElementScroller
 from .._units.selector import SelectElement
 from .._units.setter import ChromiumElementSetter
 from .._units.states import ElementStates, ShadowRootStates
-from .._units.waiter import ElementWaiter
+from .._units.waiter import ElementWaiter, wait_something
 from ..errors import (ContextLostError, ElementLostError, JavaScriptError, CDPError, NoResourceError,
                       AlertExistsError, NoRectError, LocatorError)
 
@@ -143,12 +143,12 @@ class ChromiumElement(DrissionElement):
 
     @property
     def sr(self):
-        end_time = perf_counter() + self.timeout
-        while perf_counter() < end_time:
+        def do():
             info = self.owner._run_cdp('DOM.describeNode', backendNodeId=self._backend_id)['node']
-            if info.get('shadowRoots'):
-                return ShadowRoot(self, backend_id=info['shadowRoots'][0]['backendNodeId'])
-        return None
+            return (ShadowRoot(self, backend_id=info['shadowRoots'][0]['backendNodeId']) if info.get('shadowRoots')
+                    else None)
+
+        return wait_something(do, timeout=self.timeout)
 
     @property
     def shadow_root(self):
@@ -264,18 +264,8 @@ class ChromiumElement(DrissionElement):
         loc_data = locator_to_tuple(locator) if locator else None
         if timeout is None:
             timeout = self.timeout
-        end_time = perf_counter() + timeout
-        try:
-            ele = ChromiumElement(owner=self.owner,
-                                  backend_id=self.owner._run_cdp('DOM.getNodeForLocation', x=x, y=y,
-                                                                 includeUserAgentShadowDOM=True,
-                                                                 ignorePointerEventsNone=False)['backendNodeId'])
-        except CDPError:
-            ele = False
-        if ele and (loc_data is None or _check_ele(ele, loc_data)):
-            return ele
 
-        while perf_counter() < end_time:
+        def do():
             try:
                 ele = ChromiumElement(owner=self.owner,
                                       backend_id=self.owner._run_cdp('DOM.getNodeForLocation', x=x, y=y,
@@ -283,13 +273,12 @@ class ChromiumElement(DrissionElement):
                                                                      ignorePointerEventsNone=False)['backendNodeId'])
             except CDPError:
                 ele = False
+            return ele if ele and (loc_data is None or _check_ele(ele, loc_data)) else None
 
-            if ele and (loc_data is None or _check_ele(ele, loc_data)):
-                return ele
-            sleep(.01)
-
-        return NoneElement(page=self.owner, method='offset()',
-                           args={'locator': locator, 'offset_x': x, 'offset_y': y, 'timeout': timeout})
+        r = wait_something(do, timeout=timeout)
+        return r if r is not None else NoneElement(page=self.owner, method='offset()',
+                                                   args={'locator': locator, 'offset_x': x, 'offset_y': y,
+                                                         'timeout': timeout})
 
     def east(self, loc_or_pixel=None, index=1):
         return self._get_relative_eles(mode='east', locator=loc_or_pixel, index=index)
@@ -448,8 +437,11 @@ class ChromiumElement(DrissionElement):
                   '&& this.naturalWidth > 0 && typeof this.naturalHeight != "undefined" '
                   '&& this.naturalHeight > 0')
             end_time = perf_counter() + timeout
-            while not self._run_js(js) and perf_counter() < end_time:
-                sleep(.05)
+            r = self._run_js(js)
+            while not r and perf_counter() < end_time:
+                sleep(.01)
+                r = self._run_js(js)
+            timeout = end_time - perf_counter()
 
         src = self.attr('href') if self.tag == 'link' else self.attr('src')
         if not src:
@@ -462,38 +454,29 @@ class ChromiumElement(DrissionElement):
                 return src.split(',', 1)[-1]
 
         is_blob = src.startswith('blob')
-        result = None
-        end_time = perf_counter() + timeout
-        if is_blob:
-            while perf_counter() < end_time:
-                result = get_blob(self.owner, src, base64_to_bytes)
-                if result:
-                    break
-                sleep(.05)
 
-        else:
-            while perf_counter() < end_time:
-                src = self.attr('href') if self.tag == 'link' else self.property('currentSrc') or self.property('src')
-                if not src:
-                    sleep(.01)
-                    continue
+        def _get_bolb():
+            res = get_blob(self.owner, src, base64_to_bytes)
+            return res if res else None
 
-                node = self.owner._run_cdp('DOM.describeNode', backendNodeId=self._backend_id)['node']
-                frame = node.get('frameId') or self.owner._frame_id
+        def _get_src():
+            s = self.attr('href') if self.tag == 'link' else self.property('currentSrc') or self.property('s')
+            if not s:
+                return None
+            node = self.owner._run_cdp('DOM.describeNode', backendNodeId=self._backend_id)['node']
+            frame = node.get('frameId') or self.owner._frame_id
+            try:
+                return self.owner._run_cdp('Page.getResourceContent', frameId=frame, url=s)
+            except CDPError:
+                return None
 
-                try:
-                    result = self.owner._run_cdp('Page.getResourceContent', frameId=frame, url=src)
-                    break
-                except CDPError:
-                    pass
-                sleep(.05)
+        func = _get_bolb if is_blob else _get_src
+        result = wait_something(func, timeout=timeout)
 
         if not result:
             return None
-
         elif is_blob:
             return result
-
         elif result['base64Encoded'] and base64_to_bytes:
             from base64 import b64decode
             return b64decode(result['content'])
@@ -1068,9 +1051,9 @@ def do_find_sr_xpath(ele, loc, ind):
         for i in css:
             if i[0] is False:
                 r.append(i[1])
-
             else:
-                nid = ele.owner._run_cdp('DOM.querySelector', nodeId=ele._node_id, selector=i[1], _ignore=True)['nodeId']
+                nid = ele.owner._run_cdp('DOM.querySelector',
+                                         nodeId=ele._node_id, selector=i[1], _ignore=True)['nodeId']
                 if nid:
                     e = make_chromium_eles(ele.owner, _ids=nid, id_type='node_id')
                     if e is False:
@@ -1081,14 +1064,9 @@ def do_find_sr_xpath(ele, loc, ind):
 
 
 def wait_for_ele(method, target, timeout, index, **kwargs):
-    result = method(**kwargs)
-    if not result and timeout:
-        end_time = perf_counter() + timeout
-        while result is None and target._messenger_running and perf_counter() < end_time:
-            sleep(.01)
-            result = method(**kwargs)
-    if result or isinstance(result, (str, float, int)):
-        return result
+    r = wait_something(method, timeout, **kwargs)
+    if r is not None:
+        return r
     return NoneElement(target) if index is not None else ChromiumElementsList(owner=target)
 
 
@@ -1226,7 +1204,7 @@ def run_js(page_or_ele, script, as_expr, timeout, args=None):
         page = page_or_ele
         end_time = perf_counter() + 5
         while perf_counter() < end_time:
-            obj_id = page_or_ele._root_id
+            obj_id = page_or_ele._root_oid
             if obj_id is not None:
                 break
             sleep(.01)
