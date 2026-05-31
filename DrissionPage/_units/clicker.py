@@ -7,7 +7,7 @@
 """
 from pathlib import Path
 from random import randint
-from time import perf_counter, sleep
+from time import perf_counter
 
 from .waiter import wait_mission
 from .._functions.settings import Settings as _S
@@ -20,10 +20,10 @@ class Clicker(object):
     def __init__(self, ele):
         self._ele = ele
 
-    def __call__(self, by_js=False, timeout=2, wait_stop=False):
+    def __call__(self, by_js=False, timeout=2, wait_stop=None):
         return self.left(by_js, timeout, wait_stop)
 
-    def left(self, by_js=False, timeout=2, wait_stop=False):
+    def left(self, by_js=False, timeout=2, wait_stop=None):
         if self._ele.tag == 'option':
             if not self._ele.states.is_selected:
                 self._ele.parent('t:select').select.by_option(self._ele)
@@ -55,7 +55,7 @@ class Clicker(object):
                     self._ele.scroll.to_see()
                     rect = self._ele.rect.viewport_corners
                     can_click = self._ele.wait.clickable(timeout=end_time - perf_counter(),
-                                                         wait_moved=wait_stop, raise_err=False)
+                                                         wait_stop=wait_stop, raise_err=False)
 
                 elif by_js is False:
                     raise NoRectError

@@ -14,7 +14,7 @@ from lxml.html import HtmlElement, fromstring
 from .none_element import NoneElement
 from .._base.base import DrissionElement, BasePage, BaseElement
 from .._functions.elements import SessionElementsList
-from .._functions.locator import get_loc
+from .._functions.locator import get_loc, quotes_escape
 from .._functions.settings import Settings as _S
 from .._functions.web import get_ele_txt, make_absolute_link
 from ..errors import LocatorError
@@ -262,6 +262,19 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
             eles = html_or_ele.xpath(loc[1])
         elif loc[0] == 'css selector':  # 用css selector获取元素对象列表
             eles = html_or_ele.cssselect(loc[1])
+        elif loc[0] == 'any':
+            x = f'//*/text()[contains(., {quotes_escape(loc[1])})]/..'
+            eles = html_or_ele.xpath(x)
+            if not eles:
+                try:
+                    eles = html_or_ele.cssselect(loc[1])
+                except:
+                    eles = None
+            if not eles:
+                try:
+                    eles = html_or_ele.xpath(loc[1])
+                except:
+                    eles = []
         else:  # ax
             raise ValueError(_S._lang.join(_S._lang.UNSUPPORTED_AX))
 
@@ -296,5 +309,4 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
             raise LocatorError(_S._lang.INVALID_XPATH_, loc)
         elif 'Expected selector' in str(e):
             raise LocatorError(_S._lang.INVALID_CSS_, loc)
-
         raise e

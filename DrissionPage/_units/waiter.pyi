@@ -461,11 +461,11 @@ class ElementWaiter(OriginWaiter):
         ...
 
     def clickable(self,
-                  wait_moved: bool = True,
+                  wait_stop: bool = None,
                   timeout: float = None,
                   raise_err: bool = None) -> Union[ChromiumElement, False]:
         """等待当前元素可被点击
-        :param wait_moved: 是否等待元素运动结束
+        :param wait_stop: 是否等待元素运动结束，，为None时使用Settings设置
         :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
         :param raise_err: 等待失败时是否报错，为None时根据Settings设置
         :return: 成功返回元素对象，失败返回False
@@ -633,11 +633,11 @@ class FrameWaiter(BaseWaiter, ElementWaiter):
         ...
 
     def clickable(self,
-                  wait_moved: bool = True,
+                  wait_stop: bool = True,
                   timeout: float = None,
                   raise_err: bool = None) -> Union[ChromiumFrame, False]:
         """等待当前元素可被点击
-        :param wait_moved: 是否等待元素运动结束
+        :param wait_stop: 是否等待元素运动结束
         :param timeout: 超时时间（秒），为None使用元素所在页面timeout属性
         :param raise_err: 等待失败时是否报错，为None时根据Settings设置
         :return: 成功返回元素对象，失败返回False

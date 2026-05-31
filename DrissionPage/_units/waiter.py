@@ -299,12 +299,13 @@ class ElementWaiter(OriginWaiter):
         else:
             return False
 
-    def clickable(self, wait_moved=True, timeout=None, raise_err=None):
+    def clickable(self, wait_stop=None, timeout=None, raise_err=None):
         if timeout is None:
             timeout = self._timeout
         t1 = perf_counter()
         r = self._wait_state('is_clickable', True, timeout, raise_err, err_text=_S._lang.ELE_CLICKABLE)
-        r = self.stop_moving(timeout=timeout - perf_counter() + t1) if wait_moved and r else r
+        r = (self.stop_moving(timeout=timeout - perf_counter() + t1)
+             if (_S.wait_stop_before_click if wait_stop is None else wait_stop) and r else r)
         if raise_err and not r:
             raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.ELE_CLICKABLE, timeout)
         return r

@@ -541,7 +541,7 @@ class ChromiumElement(DrissionElement):
             self._run_js('this.dispatchEvent(new Event("change", {bubbles: true}));')
             return self
 
-        self.wait.clickable(wait_moved=False, timeout=.5)
+        self.wait.clickable(wait_stop=False, timeout=.5)
         if clear and vals not in ('\n', '\ue007', '\ue006'):
             self.clear(by_js=False)
         else:
