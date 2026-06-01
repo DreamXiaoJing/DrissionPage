@@ -727,11 +727,11 @@ class ShadowRoot(BaseElement):
             loc = f'xpath:./ancestor-or-self::*[{level_or_loc}]'
 
         elif isinstance(level_or_loc, (tuple, str)):
-            loc = get_loc(level_or_loc, True)
-            if loc[0] == 'css selector':
-                raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-
-            loc = f'xpath:./ancestor-or-self::{loc[1].lstrip(". / ")}[{index}]'
+            mode, loc = get_loc(level_or_loc, True)
+            if mode in ('css selector', 'ax'):
+                raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+            loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
+            loc = f'xpath:./ancestor-or-self::{loc}[{index}]'
 
         else:
             raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'level_or_loc',
@@ -743,10 +743,10 @@ class ShadowRoot(BaseElement):
         if not locator:
             loc = '*'
         else:
-            loc = get_loc(locator, True)  # 把定位符转换为xpath
-            if loc[0] == 'css selector':
-                raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-            loc = loc[1].lstrip('./')
+            mode, loc = get_loc(locator, True)  # 把定位符转换为xpath
+            if mode in ('css selector', 'ax'):
+                raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+            loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
 
         loc = f'xpath:./{loc}'
         ele = self._ele(loc, index=index, relative=True, timeout=timeout)
@@ -755,25 +755,23 @@ class ShadowRoot(BaseElement):
                                            {'locator': locator, 'index': index, 'timeout': timeout})
 
     def next(self, locator='', index=1, timeout=None):
-        loc = get_loc(locator, True)
-        if loc[0] == 'css selector':
-            raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-
-        loc = loc[1].lstrip('./')
-        xpath = f'xpath:./{loc}'
-        ele = self.parent_ele._ele(xpath, index=index, relative=True, timeout=timeout)
+        mode, loc = get_loc(locator, True)
+        if mode in ('css selector', 'ax'):
+            raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+        loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
+        loc = f'xpath:./{loc}'
+        ele = self.parent_ele._ele(loc, index=index, relative=True, timeout=timeout)
 
         return ele if ele else NoneElement(self.owner, 'next()',
                                            {'locator': locator, 'index': index, 'timeout': timeout})
 
     def before(self, locator='', index=1, timeout=None):
-        loc = get_loc(locator, True)
-        if loc[0] == 'css selector':
-            raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-
-        loc = loc[1].lstrip('./')
-        xpath = f'xpath:./preceding::{loc}'
-        ele = self.parent_ele._ele(xpath, index=index, relative=True, timeout=timeout)
+        mode, loc = get_loc(locator, True)
+        if mode in ('css selector', 'ax'):
+            raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+        loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
+        loc = f'xpath:./preceding::{loc}'
+        ele = self.parent_ele._ele(loc, index=index, relative=True, timeout=timeout)
 
         return ele if ele else NoneElement(self.owner, 'before()',
                                            {'locator': locator, 'index': index, 'timeout': timeout})
@@ -787,37 +785,34 @@ class ShadowRoot(BaseElement):
         if not locator:
             loc = '*'
         else:
-            loc = get_loc(locator, True)  # 把定位符转换为xpath
-            if loc[0] == 'css selector':
-                raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-            loc = loc[1].lstrip('./')
-
+            mode, loc = get_loc(locator, True)  # 把定位符转换为xpath
+            if mode in ('css selector', 'ax'):
+                raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+            loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
         loc = f'xpath:./{loc}'
         return self._ele(loc, index=None, relative=True, timeout=timeout)
 
     def nexts(self, locator='', timeout=None):
-        loc = get_loc(locator, True)
-        if loc[0] == 'css selector':
-            raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-
-        loc = loc[1].lstrip('./')
-        xpath = f'xpath:./{loc}'
-        return self.parent_ele._ele(xpath, index=None, relative=True, timeout=timeout)
+        mode, loc = get_loc(locator, True)
+        if mode in ('css selector', 'ax'):
+            raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+        loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
+        loc = f'xpath:./{loc}'
+        return self.parent_ele._ele(loc, index=None, relative=True, timeout=timeout)
 
     def befores(self, locator='', timeout=None):
-        loc = get_loc(locator, True)
-        if loc[0] == 'css selector':
-            raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-
-        loc = loc[1].lstrip('./')
-        xpath = f'xpath:./preceding::{loc}'
-        return self.parent_ele._ele(xpath, index=None, relative=True, timeout=timeout)
+        mode, loc = get_loc(locator, True)
+        if mode in ('css selector', 'ax'):
+            raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+        loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
+        loc = f'xpath:./preceding::{loc}'
+        return self.parent_ele._ele(loc, index=None, relative=True, timeout=timeout)
 
     def afters(self, locator='', timeout=None):
         eles1 = self.nexts(locator)
         loc = get_loc(locator, True)[1].lstrip('./')
-        xpath = f'xpath:./following::{loc}'
-        return eles1 + self.parent_ele._ele(xpath, index=None, relative=True, timeout=timeout)
+        loc = f'xpath:./following::{loc}'
+        return eles1 + self.parent_ele._ele(loc, index=None, relative=True, timeout=timeout)
 
     def ele(self, locator, index=1, timeout=None):
         return self._ele(locator, timeout, index=index, method='ele()')
@@ -841,7 +836,7 @@ class ShadowRoot(BaseElement):
 
         elif mode == 'css selector':
             if str(loc).startswith(':root'):
-                loc = loc[1][5:]
+                loc = loc[5:]
             return find_by_css(self.owner, self._node_id, loc, index, timeout)
 
         elif mode == 'xpath':
@@ -865,32 +860,27 @@ class ShadowRoot(BaseElement):
 def find_in_chromium_ele(ele, locator, index=1, timeout=None, relative=True):
     # ---------------处理定位符---------------
     if isinstance(locator, (str, tuple)):
-        loc = get_loc(locator)
+        mode, loc = get_loc(locator)
     else:
         raise LocatorError(ALLOW_TYPE=_S._lang.LOC_FORMAT, CURR_VAL=locator)
 
-    loc_str = loc[1]
-    if loc[0] == 'xpath' and loc[1].lstrip().startswith('/'):
-        loc_str = f'.{loc_str}'
-    elif loc[0] == 'css selector' and loc[1].lstrip().startswith('>'):
-        loc_str = f'{ele.css_selector}{loc[1]}'
-    loc = loc[0], loc_str
+    if mode == 'xpath' and loc.lstrip().startswith('/'):
+        loc = f'.{loc}'
+    elif mode == 'css selector' and loc.lstrip().startswith('>'):
+        loc = f'{ele.css_selector}{loc}'
 
     if timeout is None:
         timeout = ele.timeout
 
     # ---------------执行查找-----------------
-    if loc[0] == 'xpath':
-        return find_by_xpath(ele, loc[1], index, timeout, relative)
-
-    elif loc[0] == 'css selector':
-        return find_by_css(ele.owner, ele._node_id, loc[1], index, timeout)
-
-    elif loc[0] == 'ax':
-        return find_by_ax(ele.owner, ele._backend_id, loc[1], index, timeout)
-
+    if mode == 'xpath':
+        return find_by_xpath(ele, loc, index, timeout, relative)
+    elif mode == 'css selector':
+        return find_by_css(ele.owner, ele._node_id, loc, index, timeout)
+    elif mode == 'ax':
+        return find_by_ax(ele.owner, ele._backend_id, loc, index, timeout)
     else:  # any
-        return find_by_any(ele, loc[1], index, timeout, relative)
+        return find_by_any(ele, loc, index, timeout, relative)
 
 
 def find_by_ax(page, bid, loc, index, timeout):

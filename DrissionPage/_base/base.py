@@ -19,7 +19,7 @@ from requests import Session
 from .._configs.session_options import SessionOptions
 from .._elements.none_element import NoneElement
 from .._functions.elements import get_frame, get_eles
-from .._functions.locator import get_loc
+from .._functions.locator import get_loc, quotes_escape
 from .._functions.settings import Settings as _S
 from .._functions.tools import raise_error
 from .._functions.web import format_html
@@ -148,10 +148,11 @@ class DrissionElement(BaseElement):
             loc = f'xpath:./ancestor::*[{level_or_loc}]'
 
         elif isinstance(level_or_loc, (tuple, str)):
-            loc = get_loc(level_or_loc, True)
-            if loc[0] == 'css selector':
-                raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-            loc = f'xpath:./ancestor::{loc[1].lstrip(". / ")}[{index}]'
+            mode, loc = get_loc(level_or_loc, True)
+            if mode in ('css selector', 'ax'):
+                raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+            loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
+            loc = f'xpath:./ancestor::{loc}[{index}]'
 
         else:
             raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'level_or_loc', ALLOW_TYPE='tuple, int, str',
@@ -166,10 +167,10 @@ class DrissionElement(BaseElement):
         if not locator:
             loc = '*' if ele_only else 'node()'
         else:
-            loc = get_loc(locator, True)  # 把定位符转换为xpath
-            if loc[0] == 'css selector':
-                raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-            loc = loc[1].lstrip('./')
+            mode, loc = get_loc(locator, True)
+            if mode in ('css selector', 'ax'):
+                raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+            loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
 
         node = self._ele(f'xpath:./{loc}', timeout=timeout, index=index, relative=True, raise_err=False)
         return node if node else NoneElement(self.owner, 'child()',
@@ -191,10 +192,10 @@ class DrissionElement(BaseElement):
         if not locator:
             loc = '*' if ele_only else 'node()'
         else:
-            loc = get_loc(locator, True)  # 把定位符转换为xpath
-            if loc[0] == 'css selector':
-                raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-            loc = loc[1].lstrip('./')
+            mode, loc = get_loc(locator, True)  # 把定位符转换为xpath
+            if mode in ('css selector', 'ax'):
+                raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+            loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
 
         loc = f'xpath:./{loc}'
         nodes = self._ele(loc, timeout=timeout, index=None, relative=True)
@@ -224,18 +225,15 @@ class DrissionElement(BaseElement):
 
     def _get_relatives(self, index=None, locator='', direction='following', brother=True, timeout=.5, ele_only=True):
         brother = '-sibling' if brother else ''
-
         if not locator:
             loc = '*' if ele_only else 'node()'
-
         else:
-            loc = get_loc(locator, True)  # 把定位符转换为xpath
-            if loc[0] == 'css selector':
-                raise LocatorError(_S._lang.UNSUPPORTED_CSS_SYNTAX)
-            loc = loc[1].lstrip('./')
+            mode, loc = get_loc(locator, True)  # 把定位符转换为xpath
+            if mode in ('css selector', 'ax'):
+                raise LocatorError(_S._lang.UNSUPPORTED_SYNTAX)
+            loc = f'*/text()[contains(., {quotes_escape(loc)})]/..' if mode == 'any' else loc.lstrip('./')
 
         loc = f'xpath:./{direction}{brother}::{loc}'
-
         if index is not None:
             index = index if direction == 'following' else -index
         nodes = self._ele(loc, timeout=timeout, index=index, relative=True, raise_err=False)
