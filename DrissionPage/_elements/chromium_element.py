@@ -904,7 +904,7 @@ def find_by_css(page, nid, loc, index, timeout):
 
 
 def find_by_any(ele, loc, index, timeout, relative):
-    xpath = f'//*/text()[contains(., {quotes_escape(loc)})]/..'
+    xpath = f'.//*/text()[contains(., {quotes_escape(loc)})]/..'
     type_txt = '9' if index == 1 else '7'
     node_txt = 'this.contentDocument' if ele.tag in __FRAME_ELEMENT__ and not relative else 'this'
     js = make_js_for_find_ele_by_xpath(xpath, type_txt, node_txt)
@@ -915,7 +915,7 @@ def find_by_any(ele, loc, index, timeout, relative):
 
 
 def find_by_sr_any(ele, loc, index, timeout):
-    xpath = f'//*/text()[contains(., {quotes_escape(loc)})]/..'
+    xpath = f'.//*/text()[contains(., {quotes_escape(loc)})]/..'
     cdp, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
     return wait_for_ele(do_find_sr_any, target=ele.owner, timeout=timeout, index=index, ele=ele, loc=loc,
                         xpath=xpath, cdp=cdp, css=loc, arg=arg, nid=ele._node_id, ind=index)
