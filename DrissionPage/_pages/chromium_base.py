@@ -915,7 +915,14 @@ def find_by_any(page, loc, index, timeout, nid):
 
 
 def do_find_any(page, loc, xpath, cdp, css, arg, nid, ind):
-    return (do_find_xpath(page, xpath, ind) or do_find_css(page, cdp, css, arg, nid, ind)
-            or do_find_xpath(page, loc, ind))
-
-
+    r = (do_find_xpath(page, xpath, ind) or do_find_css(page, cdp, css, arg, nid, ind)
+         or do_find_xpath(page, loc, ind))
+    if ind is not None:
+        return r if not isinstance(r, str) else None
+    elif r:
+        lst = ChromiumElementsList()
+        for i in r:
+            if not isinstance(i, str):
+                lst.append(i)
+        return lst if lst else None
+    return None
