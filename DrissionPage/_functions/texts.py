@@ -35,7 +35,8 @@ def get_txt_class(lang=None):
 class Texts(object):
     # --------- 参数名 ---------
     VERSION = '版本'
-    INFO = '详情'
+    INFO = '描述'
+    DETAIL = '详情'
     METHOD = '方法'
     ARGS = '参数'
     ARG = '参数'
@@ -224,6 +225,7 @@ class English(Texts):
     # --------- 参数名 ---------
     VERSION = 'Version'
     INFO = 'Information'
+    DETAIL = 'Details'
     METHOD = 'Method'
     ARGS = 'Arguments'
     ARG = 'Argument'

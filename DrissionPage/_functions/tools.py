@@ -158,36 +158,36 @@ def raise_error(result, browser, ignore=None, user=False):
     error = result['error']
     if error in ('Cannot find context with specified id', 'Inspected target navigated or closed',
                  'No frame with given id found'):
-        r = ContextLostError()
+        r = ContextLostError(INFO=error)
     elif error in ('Could not find node with given id', 'Could not find object with given id',
                    'No node with given id found', 'Node with given id does not belong to the document',
                    'No node found for given backend id'):
-        r = ElementLostError()
+        r = ElementLostError(INFO=error)
     elif error in ('connection disconnected', 'No target with given id found', 'Session with given id not found.'):
-        r = PageDisconnectedError()
+        r = PageDisconnectedError(INFO=error)
     elif error == 'alert exists.':
-        r = AlertExistsError()
+        r = AlertExistsError(INFO=error)
     elif error in ('Node does not have a layout object', 'Could not compute box model.'):
-        r = NoRectError()
+        r = NoRectError(INFO=error)
     elif error == 'Cannot take screenshot with 0 height.':
-        r = NoRectError(_S._lang.ZERO_HEIGHT)
+        r = NoRectError(_S._lang.ZERO_HEIGHT, INFO=error)
     elif error == 'Cannot navigate to invalid URL':
-        r = IncorrectURLError(_S._lang.INVALID_URL, url=result["args"]["url"])
+        r = IncorrectURLError(_S._lang.INVALID_URL, INFO=error, url=result["args"]["url"])
     elif error == 'Frame corresponds to an opaque origin and its storage key cannot be serialized':
-        r = StorageError()
+        r = StorageError(INFO=error)
     elif error == 'Sanitizing cookie failed':
-        r = CookieFormatError(cookies=result["args"])
+        r = CookieFormatError(INFO=error, cookies=result["args"])
     elif error == 'Invalid header name':
-        r = ValueError(_S._lang.join(_S._lang.INVALID_HEADER_NAME, headers=result["args"]["headers"]))
+        r = ValueError(_S._lang.join(_S._lang.INVALID_HEADER_NAME, INFO=error, headers=result["args"]["headers"]))
     elif error == 'Given expression does not evaluate to a function':
-        r = JavaScriptError(_S._lang.NOT_A_FUNCTION, JS=result["args"]["functionDeclaration"])
+        r = JavaScriptError(_S._lang.NOT_A_FUNCTION, INFO=error, JS=result["args"]["functionDeclaration"])
     elif error.endswith("' wasn't found"):
-        r = RuntimeError(_S._lang.join(_S._lang.METHOD_NOT_FOUND, BROWSER_VER=browser.version, METHOD=result["method"]))
+        r = RuntimeError(_S._lang.join(_S._lang.METHOD_NOT_FOUND, INFO=error, BROWSER_VER=browser.version,
+                                       METHOD=result["method"]))
     elif error == 'timeout':
-        r = TimeoutError(_S._lang.join(_S._lang.NO_RESPONSE, INFO=result["error"],
-                                       METHOD=result["method"], ARGS=result["args"]))
+        r = TimeoutError(_S._lang.join(_S._lang.NO_RESPONSE, INFO=error, METHOD=result["method"], ARGS=result["args"]))
     elif user:
-        r = RuntimeError(_S._lang.join(_S._lang.UNKNOWN_ERR, INFO=result, TIP=_S._lang.FEEDBACK))
+        r = RuntimeError(_S._lang.join(_S._lang.UNKNOWN_ERR, DETAIL=result, TIP=_S._lang.FEEDBACK))
     else:
         r = CDPError(_S._lang.UNKNOWN_ERR, INFO=error, METHOD=result["method"],
                      ARGS=result["args"], TIP=_S._lang.FEEDBACK)
