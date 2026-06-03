@@ -286,8 +286,15 @@ class ChromiumOptions(object):
         """
         ...
 
-    def ignore_certificate_errors(self, on_off=True) -> ChromiumOptions:
+    def ignore_certificate_errors(self, on_off: bool = True) -> ChromiumOptions:
         """设置是否忽略证书错误
+        :param on_off: 开或关
+        :return: 当前对象
+        """
+        ...
+
+    def disable_pdf_preview(self, on_off: bool = True) -> ChromiumOptions:
+        """设置是否禁用pdf预览
         :param on_off: 开或关
         :return: 当前对象
         """

@@ -287,6 +287,13 @@ class ChromiumOptions(object):
         on_off = None if on_off else False
         return self.set_argument('--ignore-certificate-errors', on_off)
 
+    def disable_pdf_preview(self, on_off=True):
+        if on_off:
+            self.set_pref('plugins.always_open_pdf_externally', True)
+        else:
+            self.remove_pref('plugins.always_open_pdf_externally')
+        return self
+
     def set_user_agent(self, user_agent):
         return self.set_argument('--user-agent', user_agent)
 

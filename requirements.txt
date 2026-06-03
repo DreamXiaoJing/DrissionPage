@@ -1,7 +1,7 @@
 requests
 lxml
 cssselect
-DrissionGet
+DrissionGet>=1.2.0
 DrissionRecord
 websocket-client
 click

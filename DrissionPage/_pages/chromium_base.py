@@ -852,51 +852,13 @@ class ChromiumBase(BasePage, Messenger):
             if suffix:
                 download = f'{download}.{suffix.lstrip(".")}'
         else:
-            download = True
-        # e = self.new_ele(('a', {'href': url, 'target': '_blank', 'download': download}))
-        # e = self.new_ele(f'<a href="{url}" download>{url}</a>')
-        # input()
-        # m = e.click.to_download(save_path=save_path, rename=rename, suffix=suffix, timeout=timeout, by_js=True,
-        #                         new_tab=True, file_exists=file_exists)
-        # self.remove_ele(e)
-        js = f'''
-async function autoDownload() {{
-alert("aaa");
-  const fileUrl = "{url}"; 
-  const fileName = "{download}";
-
-  // 强制不缓存
-  const urlWithCacheBust = fileUrl + (fileUrl.includes("?") ? "&" : "?") + "t=" + Date.now();
-
-  try {{
-    const response = await fetch(urlWithCacheBust);
-    if (!response.ok) throw new Error("文件加载失败");
-    
-    const blob = await response.blob();
-    const blobUrl = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = blobUrl;
-    a.download = fileName;
-    document.body.appendChild(a);
-    
-    a.click();
-    
-    // 延迟清理，保证下载一定触发
-    setTimeout(() => {{
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-    }}, 150);
-    
-  }} catch (e) {{
-    console.error("下载失败", e);
-  }}
-}}
-
-// 页面打开就自动下载
-autoDownload();
-'''
-        return self.run_js(js)
+            download = ''
+        e = self.new_ele(('a', {'href': url, 'target': '_blank', 'download': download}))
+        m = e.click.to_download(save_path=save_path, rename=rename, suffix=suffix, timeout=timeout, by_js=True,
+                                new_tab=True, file_exists=file_exists)
+        self._run_cdp('Runtime.callFunctionOn', functionDeclaration='function(){arguments[0].remove();}',
+                      arguments=[{'objectId': e._obj_id}], userGesture=True, _timeout=0, _ignore=True)
+        return m
 
 
 class Timeout(object):

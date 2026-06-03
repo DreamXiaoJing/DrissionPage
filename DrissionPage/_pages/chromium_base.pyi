@@ -653,6 +653,7 @@ class ChromiumBase(BasePage, Messenger):
                              file_exists: Literal['rename', 'overwrite', 'skip', 'r', 'o', 's'] = None) -> Union[
         DownloadMission, False]:
         """触发浏览器下载
+        :param url: 下载地址
         :param save_path: 保存路径，为None保存在原来设置的，如未设置保存到当前路径
         :param rename: 重命名文件名
         :param suffix: 指定文件后缀
