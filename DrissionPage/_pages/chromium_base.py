@@ -15,7 +15,7 @@ from time import perf_counter, sleep
 from DrissionRecord.tools import make_valid_name
 
 from .._base.base import BasePage, Messenger
-from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax, find_by_css, do_find_css, wait_for_ele
+from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax, wait_for_ele
 from .._elements.none_element import NoneElement
 from .._elements.session_element import make_session_ele
 from .._functions.cookies import CookiesList
@@ -459,11 +459,8 @@ class ChromiumBase(BasePage, Messenger):
             bid = self._run_cdp('Accessibility.getRootAXNode', frameId=self._frame_id)['node']['backendDOMNodeId']
             return find_by_ax(self, bid, loc, index, timeout)
 
-        elif mode == 'css selector':
-            return find_by_css(self, self._root_nid, loc, index, timeout)
-
         else:
-            return find_by_any(self, loc, index, timeout, self._root_nid)
+            return find_by_any(self, loc, index, timeout)
 
     def refresh(self, ignore_cache=False):
         self._is_loading = True
@@ -929,52 +926,46 @@ class Alert(object):
         self.auto = auto
 
 
-def do_find_xpath(page, loc, ind):
+def do_find_syntax(page, loc, ind):
     r = page._run_cdp('DOM.performSearch', query=loc, includeUserAgentShadowDOM=True, _ignore=True)
     searchId = r.get('searchId')
     resultCount = r.get('resultCount')
     if not resultCount or (ind and resultCount < abs(ind)):
-        r = None
+        page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
+        return None
+
+    r = page._run_cdp('DOM.getSearchResults', searchId=searchId, _ignore=True,
+                      fromIndex=0, toIndex=resultCount).get('nodeIds')
+    if not r or not r[0]:
+        return None
+
+    if ind is None:
+        r = make_chromium_eles(page, _ids=r, index=None, id_type='node_id', ele_only=True)
 
     else:
-        from_index = ind_arg = 0
-        if ind is None:
-            end_index = resultCount
-            ind_arg = None
-        elif ind < 0:
-            from_index = ind + resultCount
-            end_index = from_index + 1
-        elif ind == 0:
-            from_index = 0
-            end_index = 1
-        else:
-            from_index = ind - 1
-            end_index = from_index + 1
+        eles = []
+        got = 0
+        for i in r:
+            n = page._run_cdp('DOM.describeNode', _ignore=True, nodeId=i).get('node')
+            if not n:
+                page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
+                return None
+            if n['nodeName'] not in ('#text', '#comment'):
+                eles.append(i)
+                got += 1
+                if (0 < ind == got) or (not ind and got == 1):
+                    break
 
-        r = page._run_cdp('DOM.getSearchResults', searchId=searchId, _ignore=True,
-                          fromIndex=from_index, toIndex=end_index).get('nodeIds')
-        r = make_chromium_eles(page, _ids=r, index=ind_arg, id_type='node_id') if r and r[0] else None
+        r = make_chromium_eles(page, _ids=eles, index=ind, id_type='node_id')
 
     page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
     return None if r is False else r
 
 
-def find_by_any(page, loc, index, timeout, nid):
-    xpath = f'//*/text()[contains(., {quotes_escape(loc)})]/..'
-    cdp, arg = ('DOM.querySelector', 'nodeId') if index == 1 else ('DOM.querySelectorAll', 'nodeIds')
+def find_by_any(page, loc, index, timeout):
     return wait_for_ele(do_find_any, target=page, timeout=timeout, index=index, page=page, loc=loc,
-                        xpath=xpath, cdp=cdp, css=loc, arg=arg, nid=nid, ind=index)
+                        xpath=f'//*/text()[contains(., {quotes_escape(loc)})]/..', ind=index)
 
 
-def do_find_any(page, loc, xpath, cdp, css, arg, nid, ind):
-    r = (do_find_xpath(page, xpath, ind) or do_find_css(page, cdp, css, arg, nid, ind)
-         or do_find_xpath(page, loc, ind))
-    if ind is not None:
-        return r if not isinstance(r, str) else None
-    elif r:
-        lst = ChromiumElementsList()
-        for i in r:
-            if not isinstance(i, str):
-                lst.append(i)
-        return lst if lst else None
-    return None
+def do_find_any(page, loc, xpath, ind):
+    return do_find_syntax(page, xpath, ind) or do_find_syntax(page, loc, ind)

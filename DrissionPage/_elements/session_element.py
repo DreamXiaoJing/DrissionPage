@@ -261,7 +261,7 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
         elif mode == 'css selector':  # 用css selector获取元素对象列表
             eles = html_or_ele.cssselect(loc)
         elif mode == 'any':
-            x = f'//*/text()[contains(., {quotes_escape(loc)})]/..'
+            x = f'.//*/text()[contains(., {quotes_escape(loc)})]/..'
             eles = html_or_ele.xpath(x)
             if not eles:
                 try:
