@@ -8,6 +8,7 @@
 from pathlib import Path
 from typing import Union, Tuple, Any, Optional, Literal
 
+from DrissionPage._units.downloader import DownloadMission
 from requests import Session
 
 from .._base.base import BasePage, Messenger
@@ -643,6 +644,21 @@ class ChromiumBase(BasePage, Messenger):
         :param right_bottom: 截取范围右下角角坐标
         :param ele: 为异域iframe内元素截图设置
         :return: 图片完整路径或字节文本
+        """
+        ...
+
+    def _download_by_browser(self, url: str, save_path: Union[str, Path] = None,
+                             rename: str = None, suffix: str = None,
+                             timeout: float = None,
+                             file_exists: Literal['rename', 'overwrite', 'skip', 'r', 'o', 's'] = None) -> Union[
+        DownloadMission, False]:
+        """触发浏览器下载
+        :param save_path: 保存路径，为None保存在原来设置的，如未设置保存到当前路径
+        :param rename: 重命名文件名
+        :param suffix: 指定文件后缀
+        :param timeout: 等待下载触发的超时时间，为None则使用页面对象设置
+        :param file_exists: 可在 'rename', 'overwrite', 'skip', 'r', 'o', 's'中选择
+        :return: DownloadMission对象，任务无触发时返回False
         """
         ...
 

@@ -117,13 +117,14 @@ class Clicker(object):
     def multi(self, times=2):
         return self.at(count=times)
 
-    def to_download(self, save_path=None, rename=None, suffix=None, new_tab=None, by_js=False, timeout=None):
+    def to_download(self, save_path=None, rename=None, suffix=None, new_tab=None, by_js=False, timeout=None,
+                    file_exists=None):
         if not self._ele.tab._browser._dl_mgr._running:
             self._ele.tab._browser.set.download_path('.')
 
         when_file_exists = None
         tmp_path = None
-        if self._ele.tab._type.endswith('Page'):
+        if self._ele.tab._type.endswith('Page'):  # 即将废弃
             obj = browser = self._ele.owner._browser
             tid = 'browser'
 
@@ -160,7 +161,10 @@ class Clicker(object):
         browser._dl_mgr.set_flag(tid, True)
         self.left(by_js=by_js)
         m = wait_mission(browser, tid, timeout)
-
+        types = {'rename': 'rename', 'overwrite': 'overwrite', 'skip': 'skip',
+                 'r': 'rename', 'o': 'overwrite', 's': 'skip'}
+        if file_exists in types:
+            m._when_file_exists = types[file_exists]
         if tmp_path:
             TabDownloadSettings(tid).path = tmp_path
         if when_file_exists:

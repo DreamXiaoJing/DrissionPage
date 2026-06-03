@@ -387,6 +387,12 @@ def wait_mission(browser, tid, timeout):
 
 
 def wait_something(func, timeout, gap=.01, **kwargs):
+    if timeout is None:
+        r = func(**kwargs)
+        while r is None:
+            sleep(gap)
+            r = func(**kwargs)
+        return r
     end_time = perf_counter() + timeout
     r = func(**kwargs)
     if r is None and timeout:

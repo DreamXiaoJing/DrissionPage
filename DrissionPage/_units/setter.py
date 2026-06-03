@@ -518,7 +518,7 @@ class LoadMode(object):
             raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'value',
                                            ALLOW_VAL="'normal', 'eager', 'none'", CURR_VAL=value))
         self._owner._load_mode = value
-        if self._owner._type == 'ChromiumPage':
+        if self._owner._type == 'ChromiumPage':  # 即将废弃
             self._owner.browser._load_mode = value
 
     def normal(self):
