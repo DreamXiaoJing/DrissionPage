@@ -73,9 +73,9 @@ class Chromium(Messenger):
         self.address = self._chromium_options.address
         self._ws_address = self._driver.address
         self._disconnect_flag = False
-        self._event_handlers = {'Target.targetDestroyed': self._onTargetDestroyed,
-                                'Target.targetCreated': self._onTargetCreated,
-                                'Target.detachedFromTarget': self._onDetachedFromTarget}
+        self._event_handlers = {'Target.targetDestroyed': [self._onTargetDestroyed],
+                                'Target.targetCreated': [self._onTargetCreated],
+                                'Target.detachedFromTarget': [self._onDetachedFromTarget]}
         self._context = None
         self._tabs = Tabs()
         self._driver.owner = self

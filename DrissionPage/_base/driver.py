@@ -102,7 +102,7 @@ class Driver(object):
 
                 if timeout is not None and perf_counter() > end_time:
                     self.method_results.pop(ws_id, None)
-                    return {'error': {'message': 'timeout'}}
+                    return {'id': ws_id, 'error': {'message': 'timeout'}}
 
         return {'error': {'message': 'connection disconnected'}}
 

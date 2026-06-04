@@ -401,9 +401,10 @@ class Messenger(object):
 
     def _recv_event(self, msg):
         if self._imm_events and msg.get('method') in self._imm_events:
-            func = self._event_handlers.get(msg['method'])
-            if func:
-                func(**msg['params'])
+            functions = self._event_handlers.get(msg['method'])
+            if functions:
+                for func in functions:
+                    func(**msg['params'])
             return
         self._event_queue.put(msg)
 
@@ -413,10 +414,10 @@ class Messenger(object):
                 event = self._event_queue.get(timeout=1)
             except Empty:
                 continue
-            function = self._event_handlers.get(event['method'])
-            if function:
-                function(**event['params'])
-
+            functions = self._event_handlers.get(event['method'])
+            if functions:
+                for func in functions:
+                    func(**event['params'])
             self._event_queue.task_done()
 
     def _debug_recv_event(self, msg):
@@ -429,12 +430,19 @@ class Messenger(object):
 
     def _set_callback(self, event, callback, immediate=False):
         if callback:
-            self._event_handlers[event] = callback
+            self._event_handlers.setdefault(event, []).append(callback)
             if immediate:
                 self._imm_events.add(event)
         else:
             self._event_handlers.pop(event, None)
             self._imm_events.discard(event)
+
+    def _remove_callback(self, event, callback):
+        functions = self._event_handlers.get(event)
+        try:
+            functions.remove(callback)
+        except (ValueError, AttributeError):
+            pass
 
     def _raise_stopped(self, *arg, **kwargs):
         raise PageDisconnectedError

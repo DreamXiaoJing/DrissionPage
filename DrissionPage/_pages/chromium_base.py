@@ -72,15 +72,15 @@ class ChromiumBase(BasePage, Messenger):
             self._listener = None
 
         self._event_handlers = {
-            'Page.javascriptDialogOpening': self._on_alert_open,
-            'Page.javascriptDialogClosed': self._on_alert_close,
-            'Page.frameStartedLoading': self._onFrameStartedLoading,
-            'Page.frameNavigated': self._onFrameNavigated,
-            'Page.domContentEventFired': self._onDomContentEventFired,
-            'Page.loadEventFired': self._onLoadEventFired,
-            'Page.frameStoppedLoading': self._onFrameStoppedLoading,
-            'Page.frameAttached': self._onFrameAttached,
-            'Page.frameDetached': self._onFrameDetached,
+            'Page.javascriptDialogOpening': [self._on_alert_open],
+            'Page.javascriptDialogClosed': [self._on_alert_close],
+            'Page.frameStartedLoading': [self._onFrameStartedLoading],
+            'Page.frameNavigated': [self._onFrameNavigated],
+            'Page.domContentEventFired': [self._onDomContentEventFired],
+            'Page.loadEventFired': [self._onLoadEventFired],
+            'Page.frameStoppedLoading': [self._onFrameStoppedLoading],
+            'Page.frameAttached': [self._onFrameAttached],
+            'Page.frameDetached': [self._onFrameDetached],
         }
         self._imm_events = {'Page.javascriptDialogOpening'}
         self._d_set_runtime_settings()
@@ -720,10 +720,16 @@ class ChromiumBase(BasePage, Messenger):
             self._run_cdp('Accessibility.enable')
             self._Accessibility_enabled = True
 
+    def _get_status_code(self, **kwargs):
+        if kwargs['frameId'] == self._frame_id and kwargs['type'] == 'Document':
+            print(kwargs['response']['status'])
+
     def _d_connect(self, to_url, times=0, interval=1, show_errmsg=False, timeout=None):
         err = None
         self._is_loading = True
         timeout = timeout if timeout is not None else self.timeouts.page_load
+        self._run_cdp('Network.enable')
+        self._set_callback('Network.responseReceived', self._get_status_code)
         for t in range(times + 1):
             err = None
             end_time = perf_counter() + timeout
