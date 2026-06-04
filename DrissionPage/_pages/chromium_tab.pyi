@@ -21,6 +21,7 @@ from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList
 from .._functions.elements import SessionElementsList, ChromiumElementsList
+from .._functions.web import NavResult
 from .._units.rect import TabRect
 from .._units.setter import ChromiumTabSetter
 from .._units.waiter import ChromiumTabWaiter
@@ -169,7 +170,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
             hooks: Optional[Any] = None,
             stream: bool = None,
             verify: Union[bool, str] = None,
-            cert: Union[str, Tuple[str, str]] = None) -> Union[bool, None]:
+            cert: Union[str, Tuple[str, str]] = None) -> NavResult:
         """跳转到一个url
         :param url: 目标url
         :param show_errmsg: 是否显示和抛出异常
@@ -189,7 +190,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         :param stream: 是否使用流式传输
         :param verify: 是否验证 SSL 证书
         :param cert: SSL客户端证书文件的路径(.pem格式)，或('cert', 'key')元组
-        :return: s模式时返回url是否可用，d模式时返回获取到的Response对象
+        :return: NavResult对象
         """
         ...
 

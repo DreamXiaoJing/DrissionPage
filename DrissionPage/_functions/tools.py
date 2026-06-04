@@ -150,7 +150,7 @@ def wait_until(func, timeout, gap=.01, err_txt=None, **kwargs):
         while r is None and perf_counter() < end_time:
             sleep(gap)
             r = func(**kwargs)
-    if r:
+    if r is not None:
         return r
     elif err_txt is not None:
         raise WaitTimeoutError(err_txt)

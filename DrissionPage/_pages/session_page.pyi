@@ -16,6 +16,7 @@ from .._configs.session_options import SessionOptions
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList
 from .._functions.elements import SessionElementsList
+from .._functions.web import NavResult
 from .._units.setter import SessionPageSetter
 
 
@@ -133,7 +134,7 @@ class SessionPage(BasePage):
             hooks: Any | None = ...,
             stream: Any | None = ...,
             verify: Any | None = ...,
-            cert: Any | None = ...) -> bool:
+            cert: Any | None = ...) -> NavResult:
         """用get方式跳转到url
         :param url: 目标url
         :param show_errmsg: 是否显示和抛出异常
@@ -153,7 +154,7 @@ class SessionPage(BasePage):
         :param stream: 是否使用流式传输
         :param verify: 是否验证 SSL 证书
         :param cert: SSL客户端证书文件的路径(.pem格式)，或('cert', 'key')元组
-        :return: s模式时返回url是否可用，d模式时返回获取到的Response对象
+        :return: NavResult对象
         """
         ...
 

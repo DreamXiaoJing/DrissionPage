@@ -278,6 +278,7 @@ class BasePage(BaseParser):
         self._session = None
         self._headers = None
         self._session_options = None
+        self._nav_result = None
         self._type = 'BasePage'
 
     @property

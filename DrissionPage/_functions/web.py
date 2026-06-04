@@ -346,3 +346,23 @@ def get_proxy_info(proxy_str):
         url = proxy_str
 
     return url, user, pwd
+
+
+class NavResult(object):
+    def __init__(self):
+        self.url = None
+        self.status = None
+        self.headers = None
+        self.request = None
+
+    @property
+    def ok(self):
+        if self.status is None:
+            return None
+        elif isinstance(self.status, str):
+            return False
+        return 200 <= self.status <= 299
+
+    def __bool__(self):
+        return self.ok
+

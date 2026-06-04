@@ -18,6 +18,7 @@ from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList
 from .._functions.elements import SessionElementsList, ChromiumElementsList
+from .._functions.web import NavResult
 from .._pages.chromium_frame import ChromiumFrame
 from .._units.actions import Actions
 from .._units.console import Console
@@ -151,6 +152,10 @@ class ChromiumBase(BasePage, Messenger):
     def _onRequestPaused(self, **kwargs):
         """"""
         ...
+
+    def _get_status_code(self, **kwargs): ...
+
+    def _get_request(self, **kwargs): ...
 
     def _wait_to_stop(self):
         """eager策略超时时使页面停止加载"""
@@ -360,14 +365,14 @@ class ChromiumBase(BasePage, Messenger):
         ...
 
     def get(self, url: str, show_errmsg: bool = False, retry: int = None,
-            interval: float = None, timeout: float = None) -> Union[None, bool]:
+            interval: float = None, timeout: float = None) -> NavResult:
         """访问url
         :param url: 目标url
         :param show_errmsg: 是否显示和抛出异常
         :param retry: 重试次数，为None时使用页面对象retry_times属性值
         :param interval: 重试间隔（秒），为None时使用页面对象retry_interval属性值
         :param timeout: 连接超时时间（秒），为None时使用页面对象timeouts.page_load属性值
-        :return: 目标url是否可用
+        :return: NavResult对象
         """
         ...
 
@@ -620,7 +625,7 @@ class ChromiumBase(BasePage, Messenger):
     def _Accessibility_enable(self) -> None: ...
 
     def _d_connect(self, to_url: str, times: int = 0, interval: float = 1, show_errmsg: bool = False,
-                   timeout: float = None) -> Union[bool, None]:
+                   timeout: float = None) -> NavResult:
         """尝试连接，重试若干次
         :param to_url: 要访问的url
         :param times: 重试次数

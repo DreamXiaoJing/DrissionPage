@@ -23,7 +23,7 @@ from .._functions.elements import SessionElementsList, get_frame, ChromiumElemen
 from .._functions.locator import get_loc, quotes_escape
 from .._functions.settings import Settings as _S
 from .._functions.tools import wait_until
-from .._functions.web import location_in_viewport
+from .._functions.web import location_in_viewport, NavResult
 from .._units.actions import Actions
 from .._units.console import Console
 from .._units.listener import Listener
@@ -407,9 +407,9 @@ class ChromiumBase(BasePage, Messenger):
 
     def get(self, url, show_errmsg=False, retry=None, interval=None, timeout=None):
         retry, interval, is_file = self._before_connect(url, retry, interval)
-        self._url_available = self._d_connect(self._url, times=retry, interval=interval,
-                                              show_errmsg=show_errmsg, timeout=timeout)
-        return self._url_available
+        r = self._d_connect(self._url, times=retry, interval=interval, show_errmsg=show_errmsg, timeout=timeout)
+        self._url_available = r.ok
+        return r
 
     def cookies(self, all_domains=False, all_info=False):
         self.wait.doc_loaded()
@@ -722,22 +722,32 @@ class ChromiumBase(BasePage, Messenger):
 
     def _get_status_code(self, **kwargs):
         if kwargs['frameId'] == self._frame_id and kwargs['type'] == 'Document':
-            print(kwargs['response']['status'])
+            self._nav_result.status = kwargs['response']['status']
+            self._nav_result.url = kwargs['response']['url']
+            self._nav_result.headers = kwargs['response']['headers']
+
+    def _get_request(self, **kwargs):
+        if kwargs.get('frameId') == self._frame_id and kwargs.get('type') == 'Document':
+            self._nav_result.request = kwargs['request']
 
     def _d_connect(self, to_url, times=0, interval=1, show_errmsg=False, timeout=None):
         err = None
         self._is_loading = True
         timeout = timeout if timeout is not None else self.timeouts.page_load
         self._run_cdp('Network.enable')
+        self._nav_result = NavResult()
         self._set_callback('Network.responseReceived', self._get_status_code)
+        self._set_callback('Network.requestWillBeSent', self._get_request)
         for t in range(times + 1):
             err = None
             end_time = perf_counter() + timeout
             try:
                 result = self._run_cdp('Page.navigate', frameId=self._frame_id, url=to_url, _timeout=timeout)
                 if 'errorText' in result:
+                    self._nav_result.status = result['errorText']
                     err = ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR, INFO=result['errorText']))
             except TimeoutError:
+                self._nav_result.status = 'net::ERR_TIMED_OUT'
                 err = TimeoutError(_S._lang.joinn(_S._lang.TIMEOUT_, _S._lang.PAGE_CONNECT, timeout))
 
             if err:
@@ -752,7 +762,9 @@ class ChromiumBase(BasePage, Messenger):
                 continue
 
             if self._load_mode == 'none':
-                return True
+                self._remove_callback('Network.responseReceived', self._get_status_code)
+                self._remove_callback('Network.requestWillBeSent', self._get_request)
+                return self._nav_result
 
             yu = end_time - perf_counter()
             ok = self._wait_loaded(1 if yu <= 0 else yu)
@@ -770,9 +782,10 @@ class ChromiumBase(BasePage, Messenger):
         if err:
             if show_errmsg:
                 raise err if err is not None else ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR))
-            return False
 
-        return True
+        self._remove_callback('Network.responseReceived', self._get_status_code)
+        self._remove_callback('Network.requestWillBeSent', self._get_request)
+        return self._nav_result
 
     def _get_screenshot(self, path=None, name=None, as_bytes=None, as_base64=None,
                         full_page=False, left_top=None, right_bottom=None, ele=None):

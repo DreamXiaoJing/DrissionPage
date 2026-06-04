@@ -8,6 +8,9 @@
 from pathlib import Path
 from typing import Union, Optional, Tuple
 
+from requests.sessions import PreparedRequest
+from requests.utils import CaseInsensitiveDict
+
 from .._base.base import DrissionElement, BaseParser
 from .._elements.chromium_element import ChromiumElement
 from .._pages.chromium_base import ChromiumBase
@@ -145,3 +148,14 @@ def get_proxy_info(proxy_str: str) -> Tuple[str, Optional[str], Optional[str]]:
     :return: url、用户名、密码组成的tuple
     """
     ...
+
+
+class NavResult(object):
+    url: Optional[str] = ...
+    status: Union[str, int, None] = ...
+    headers: Union[CaseInsensitiveDict, dict, None] = ...
+    request: Union[PreparedRequest, dict, None] = ...
+
+    @property
+    def ok(self) -> Optional[bool]:
+        ...

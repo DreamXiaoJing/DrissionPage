@@ -129,7 +129,7 @@ class BaseWaiter(OriginWaiter):
 
         err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.ELE_LOADED, timeout, LOCATOR=locators)
                    if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None) else None)
-        r = wait_until(func, timeout=timeout, err_txt=err_txt)
+        r = wait_until(func, timeout=timeout, err_txt=err_txt, locs=locators, owner=self._owner)
         return r if r is not None else False
 
     def load_start(self, timeout=None, raise_err=None):
