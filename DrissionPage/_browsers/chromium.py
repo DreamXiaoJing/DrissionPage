@@ -8,7 +8,7 @@
 from pathlib import Path
 from re import match
 from threading import Lock
-from time import sleep, perf_counter
+from time import sleep
 
 from requests import Session
 
@@ -19,14 +19,14 @@ from .._configs.chromium_options import ChromiumOptions
 from .._functions.browser import connect_browser
 from .._functions.cookies import CookiesList
 from .._functions.settings import Settings as _S
-from .._functions.tools import ensure_del_dir
+from .._functions.tools import ensure_del_dir, wait_until
 from .._functions.web import get_proxy_info
 from .._pages.chromium_base import Timeout
 from .._pages.chromium_tab import ChromiumTab
 from .._units.downloader import DownloadManager
 from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
-from .._units.waiter import BrowserWaiter, wait_something
+from .._units.waiter import BrowserWaiter
 from ..errors import BrowserConnectError, PageDisconnectedError, CDPError, IncorrectURLError
 
 
@@ -283,8 +283,8 @@ class Chromium(Messenger):
         elif isinstance(tabs_or_ids, (list, tuple)):
             tabs = set(i.tab_id if isinstance(i, ChromiumTab) else i for i in tabs_or_ids)
         else:
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'tabs_or_ids',
-                                           ALLOW_TYPE=_S._lang.TAB_OR_ID, CURR_VAL=tabs_or_ids))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'tabs_or_ids',
+                                            ALLOW_TYPE=_S._lang.TAB_OR_ID, CURR_VAL=tabs_or_ids))
 
         all_tabs = set(self.tab_ids)
         if others:
@@ -366,7 +366,7 @@ class Chromium(Messenger):
 
             from os import popen
             from platform import system
-            wait_something(do, timeout=timeout)
+            wait_until(do, timeout=timeout)
 
         if self._chromium_options.is_auto_port or del_data:
             ensure_del_dir(self._chromium_options.user_data_path)
@@ -401,7 +401,7 @@ class Chromium(Messenger):
             else:
                 j = self._run_cdp('Target.getTargets')['targetInfos']
                 if id_or_num not in [i['targetId'] for i in j if i['browserContextId'] == context_id]:
-                    raise RuntimeError(_S._lang.join(_S._lang.NO_SUCH_TAB, ARG=id_or_num, ALL_TABS=self.tab_ids))
+                    raise RuntimeError(_S._lang.joinn(_S._lang.NO_SUCH_TAB, ARG=id_or_num, ALL_TABS=self.tab_ids))
 
         elif title == url is None and tab_type == 'page':
             id_or_num = self.tab_ids[0]
@@ -411,9 +411,9 @@ class Chromium(Messenger):
             if tabs:
                 id_or_num = tabs[0]
             else:
-                raise RuntimeError(_S._lang.join(_S._lang.NO_SUCH_TAB,
-                                                 ARGS={'id_or_num': id_or_num, 'title': title, 'url': url,
-                                                       'tab_type': tab_type}))
+                raise RuntimeError(_S._lang.joinn(_S._lang.NO_SUCH_TAB,
+                                                  ARGS={'id_or_num': id_or_num, 'title': title, 'url': url,
+                                                        'tab_type': tab_type}))
 
         return id_or_num if as_id else ChromiumTab(self, id_or_num, context_id)
 
@@ -431,8 +431,8 @@ class Chromium(Messenger):
         elif isinstance(tab_type, (list, tuple, set)):
             tab_type = set(tab_type)
         elif tab_type is not None:
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'tab_type',
-                                           ALLOW_TYPE='set, list, tuple, str, None', CURR_VAL=tab_type))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'tab_type',
+                                            ALLOW_TYPE='set, list, tuple, str, None', CURR_VAL=tab_type))
 
         tabs = [i for i in tabs if ((title is None or title in i['title']) and (url is None or url in i['url'])
                                     and (tab_type is None or i['type'] in tab_type)
@@ -485,8 +485,8 @@ def handle_options(addr_or_opts):
         return ChromiumOptions().set_local_port(addr_or_opts)
 
     else:
-        raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'addr_or_opts',
-                                       ALLOW_TYPE=_S._lang.IP_OR_OPTIONS, CURR_VAL=addr_or_opts))
+        raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'addr_or_opts',
+                                        ALLOW_TYPE=_S._lang.IP_OR_OPTIONS, CURR_VAL=addr_or_opts))
 
 
 def run_browser(options):
@@ -497,7 +497,7 @@ def run_browser(options):
         except EnvironmentError:
             raise
         except Exception as e:
-            raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=str(e)))
+            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, INFO=str(e))
         incognito = "'Browser.WindowCount.Incognito'" in str(driver.run('Browser.getHistograms'))
         browser_id = _get_browser_id(driver, incognito)
         is_headless = 'headless' in driver.run('Browser.getVersion', _debug=_S._debug)['userAgent'].lower()
@@ -547,18 +547,18 @@ def _get_browser_id(driver, incognito):
     if incognito:
         browser_id = driver.run('Target.getTargets', _debug=_S._debug)
         if 'error' in browser_id:
-            raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
+            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error'])
         return browser_id['targetInfos'][0]['browserContextId']
 
     browser_id = driver.run('Target.getBrowserContexts', _debug=_S._debug)
     if 'error' in browser_id:
-        raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
+        raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error'])
     if 'defaultBrowserContextId' in browser_id:
         browser_id = browser_id['defaultBrowserContextId']
     else:
         browser_id = driver.run('Target.getTargets', _debug=_S._debug)
         if 'error' in browser_id:
-            raise BrowserConnectError(_S._lang.join(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error']))
+            raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2, INFO=browser_id['error'])
         browser_id = browser_id['targetInfos'][0]['browserContextId']
     return browser_id
 
@@ -696,7 +696,7 @@ def close_privacy_dialog(tab):
             except KeyError:
                 return None
 
-        wait_something(do, timeout=3)
+        wait_until(do, timeout=3)
         tab._run_cdp('DOM.discardSearchResults', searchId=sid)
         r = tab._run_cdp('DOM.resolveNode', backendNodeId=r)['object']['objectId']
         r = tab._run_cdp('Runtime.callFunctionOn', objectId=r,

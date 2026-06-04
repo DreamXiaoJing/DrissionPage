@@ -74,8 +74,8 @@ class BaseElement(BaseParser):
 
     def get_frame(self, loc_or_ind, timeout=None):
         if not isinstance(loc_or_ind, (int, str, tuple)):
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'loc_or_ind',
-                                           ALLOW_TYPE=_S._lang.LOC_OR_IND, CURR_VAL=loc_or_ind))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'loc_or_ind',
+                                            ALLOW_TYPE=_S._lang.LOC_OR_IND, CURR_VAL=loc_or_ind))
         return get_frame(self, loc_ind_ele=loc_or_ind, timeout=timeout)
 
     def _ele(self, locator, timeout=None, index=1, relative=False, raise_err=None, method=None):
@@ -155,8 +155,8 @@ class DrissionElement(BaseElement):
             loc = f'xpath:./ancestor::{loc}[{index}]'
 
         else:
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'level_or_loc', ALLOW_TYPE='tuple, int, str',
-                                           CURR_VAL=level_or_loc))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'level_or_loc', ALLOW_TYPE='tuple, int, str',
+                                            CURR_VAL=level_or_loc))
 
         return self._ele(loc, timeout=timeout, relative=True, raise_err=False, method='parent()')
 

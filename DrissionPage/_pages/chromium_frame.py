@@ -413,8 +413,8 @@ class ChromiumFrame(ChromiumBase):
                 pic_type = 'png'
             else:
                 if as_bytes not in ('jpg', 'jpeg', 'png', 'webp'):
-                    raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'as_bytes',
-                                                   ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_bytes))
+                    raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'as_bytes',
+                                                    ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_bytes))
                 pic_type = 'jpeg' if as_bytes == 'jpg' else as_bytes
 
         elif as_base64:
@@ -422,8 +422,8 @@ class ChromiumFrame(ChromiumBase):
                 pic_type = 'png'
             else:
                 if as_base64 not in ('jpg', 'jpeg', 'png', 'webp'):
-                    raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'as_base64',
-                                                   ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_base64))
+                    raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'as_base64',
+                                                    ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_base64))
                 pic_type = 'jpeg' if as_base64 == 'jpg' else as_base64
 
         else:
@@ -478,7 +478,7 @@ class ChromiumFrame(ChromiumBase):
         end_time = now + timeout
         while now <= end_time:
             try:
-                return self.doc_ele._ele(locator, index=index, timeout=end_time-now, raise_err=raise_err)
+                return self.doc_ele._ele(locator, index=index, timeout=end_time - now, raise_err=raise_err)
             except ContextLostError:
                 now = perf_counter()
         return self.doc_ele._ele(locator, index=index, timeout=0, raise_err=raise_err)

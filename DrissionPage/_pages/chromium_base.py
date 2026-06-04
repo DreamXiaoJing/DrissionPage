@@ -22,6 +22,7 @@ from .._functions.cookies import CookiesList
 from .._functions.elements import SessionElementsList, get_frame, ChromiumElementsList
 from .._functions.locator import get_loc, quotes_escape
 from .._functions.settings import Settings as _S
+from .._functions.tools import wait_until
 from .._functions.web import location_in_viewport
 from .._units.actions import Actions
 from .._units.console import Console
@@ -31,7 +32,7 @@ from .._units.screencast import Screencast
 from .._units.scroller import PageScroller
 from .._units.setter import ChromiumBaseSetter
 from .._units.states import PageStates
-from .._units.waiter import BaseWaiter, wait_something
+from .._units.waiter import BaseWaiter
 from ..errors import (ContextLostError, CDPError, PageDisconnectedError, ElementLostError, JavaScriptError,
                       BrowserConnectError, LocatorError)
 
@@ -211,7 +212,7 @@ class ChromiumBase(BasePage, Messenger):
     def _onFileChooserOpened(self, **kwargs):
         if self._upload_list:
             if 'backendNodeId' not in kwargs:
-                raise RuntimeError(_S._lang.join(_S._lang.CANNOT_INPUT_FILE))
+                raise RuntimeError(_S._lang.joinn(_S._lang.CANNOT_INPUT_FILE))
             files = self._upload_list if kwargs['mode'] == 'selectMultiple' else self._upload_list[:1]
             self._run_cdp('DOM.setFileInputFiles', files=files, backendNodeId=kwargs['backendNodeId'])
 
@@ -451,7 +452,7 @@ class ChromiumBase(BasePage, Messenger):
         elif locator._type in ('ChromiumElement', 'ChromiumFrame'):
             return locator
         else:
-            raise LocatorError(_S._lang.join(ALLOW_TYPE=_S._lang.ELE_OR_LOC, CURR_VAL=locator))
+            raise LocatorError(ALLOW_TYPE=_S._lang.ELE_OR_LOC, CURR_VAL=locator)
         self.wait.doc_loaded()
 
         if mode == 'ax':
@@ -562,13 +563,13 @@ class ChromiumBase(BasePage, Messenger):
                      '''
 
         else:
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'html_or_info', ALLOW_TYPE='html, tuple',
-                                           TIP=_S._lang.NEW_ELE_INFO, CURR_VAL=html_or_info))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'html_or_info', ALLOW_TYPE='html, tuple',
+                                            TIP=_S._lang.NEW_ELE_INFO, CURR_VAL=html_or_info))
 
         try:
             ele = self._run_js(js, *args)
         except JavaScriptError:
-            raise RuntimeError(_S._lang.join(_S._lang.DICT_TO_NEW_ELE))
+            raise RuntimeError(_S._lang.joinn(_S._lang.DICT_TO_NEW_ELE))
         return ele
 
     def get_frame(self, loc_ind_ele, timeout=None):
@@ -704,7 +705,7 @@ class ChromiumBase(BasePage, Messenger):
 
         if timeout is None:
             timeout = self.timeouts.page_load
-        r = wait_something(do, timeout=timeout)
+        r = wait_until(do, timeout=timeout)
         if r is not None:
             return r
 
@@ -729,9 +730,9 @@ class ChromiumBase(BasePage, Messenger):
             try:
                 result = self._run_cdp('Page.navigate', frameId=self._frame_id, url=to_url, _timeout=timeout)
                 if 'errorText' in result:
-                    err = ConnectionError(_S._lang.join(_S._lang.CONNECT_ERR, INFO=result['errorText']))
+                    err = ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR, INFO=result['errorText']))
             except TimeoutError:
-                err = TimeoutError(_S._lang.join(_S._lang.TIMEOUT_, _S._lang.PAGE_CONNECT, timeout))
+                err = TimeoutError(_S._lang.joinn(_S._lang.TIMEOUT_, _S._lang.PAGE_CONNECT, timeout))
 
             if err:
                 if t < times:
@@ -750,7 +751,7 @@ class ChromiumBase(BasePage, Messenger):
             yu = end_time - perf_counter()
             ok = self._wait_loaded(1 if yu <= 0 else yu)
             if not ok:
-                err = TimeoutError(_S._lang.join(_S._lang.TIMEOUT_, _S._lang.PAGE_CONNECT, timeout))
+                err = TimeoutError(_S._lang.joinn(_S._lang.TIMEOUT_, _S._lang.PAGE_CONNECT, timeout))
                 if t < times:
                     sleep(interval)
                     if show_errmsg:
@@ -762,7 +763,7 @@ class ChromiumBase(BasePage, Messenger):
 
         if err:
             if show_errmsg:
-                raise err if err is not None else ConnectionError(_S._lang.join(_S._lang.CONNECT_ERR))
+                raise err if err is not None else ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR))
             return False
 
         return True
@@ -774,8 +775,8 @@ class ChromiumBase(BasePage, Messenger):
                 pic_type = 'png'
             else:
                 if as_bytes not in ('jpg', 'jpeg', 'png', 'webp'):
-                    raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'as_bytes',
-                                                   ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_bytes))
+                    raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'as_bytes',
+                                                    ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_bytes))
                 pic_type = 'jpeg' if as_bytes == 'jpg' else as_bytes
 
         elif as_base64:
@@ -783,8 +784,8 @@ class ChromiumBase(BasePage, Messenger):
                 pic_type = 'png'
             else:
                 if as_base64 not in ('jpg', 'jpeg', 'png', 'webp'):
-                    raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'as_base64',
-                                                   ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_base64))
+                    raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'as_base64',
+                                                    ALLOW_VAL='"jpg", "jpeg", "png", "webp"', CURR_VAL=as_base64))
                 pic_type = 'jpeg' if as_base64 == 'jpg' else as_base64
 
         else:
@@ -803,7 +804,7 @@ class ChromiumBase(BasePage, Messenger):
         if full_page:
             width, height = self.rect.size
             if width == 0 or height == 0:
-                raise RuntimeError(_S._lang.join(_S._lang.ZERO_PAGE_SIZE))
+                raise RuntimeError(_S._lang.joinn(_S._lang.ZERO_PAGE_SIZE))
             vp = {'x': 0, 'y': 0, 'width': width, 'height': height, 'scale': 1}
             args = {'format': pic_type, 'captureBeyondViewport': True, 'clip': vp}
         else:

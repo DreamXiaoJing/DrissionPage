@@ -180,7 +180,7 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
         raise LocatorError(ALLOW_VAL=_S._lang.LOC_FORMAT, CURR_VAL=loc)
 
     if mode == 'ax':
-        raise ValueError(_S._lang.join(_S._lang.UNSUPPORTED_AX))
+        raise ValueError(_S._lang.joinn(_S._lang.UNSUPPORTED_AX))
 
     # ---------------根据传入对象类型获取页面对象和lxml元素对象---------------
     the_type = getattr(html_or_ele, '_type', None)
@@ -251,8 +251,8 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
         html_or_ele = fromstring(html)
 
     else:
-        raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'html_or_ele',
-                                       ALLOW_TYPE=_S._lang.HTML_ELE_TYPE, CURR_VAL=html_or_ele))
+        raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'html_or_ele',
+                                        ALLOW_TYPE=_S._lang.HTML_ELE_TYPE, CURR_VAL=html_or_ele))
 
     # ---------------执行查找-----------------
     try:
@@ -274,7 +274,7 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
                 except:
                     eles = []
         else:  # ax
-            raise ValueError(_S._lang.join(_S._lang.UNSUPPORTED_AX))
+            raise ValueError(_S._lang.joinn(_S._lang.UNSUPPORTED_AX))
 
         if not isinstance(eles, list):  # 结果不是列表，如数字
             return eles

@@ -23,7 +23,7 @@ setup(
         'lxml',
         'requests',
         'cssselect',
-        'DrissionGet>=1.2.0',
+        'DrissionGet>=1.2.1',
         'DrissionRecord',
         'websocket-client',
         'click',

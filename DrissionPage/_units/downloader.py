@@ -12,8 +12,8 @@ from time import sleep, perf_counter
 
 from DrissionRecord.tools import get_usable_path
 
-from .waiter import wait_something
 from .._functions.settings import Settings as _S
+from .._functions.tools import wait_until
 
 
 class DownloadManager(object):
@@ -286,7 +286,7 @@ class DownloadMission(object):
             if timeout is not None:
                 timeout = max(1, timeout - perf_counter())
 
-        r = wait_something(do, timeout=timeout, gap=.2)
+        r = wait_until(do, timeout=timeout, gap=.2)
         if r is None and not self.is_done and cancel_if_timeout:
             self.cancel()
 

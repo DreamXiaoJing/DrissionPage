@@ -214,11 +214,22 @@ class Texts(object):
         return getattr(cls, item, item) if isinstance(item, str) and item.isupper() else item
 
     @classmethod
-    def join(cls, *args, **kwargs):
+    def join(cls, *args, **kwargs):  # dp自带异常使用
+        txt = []
+        if args:
+            txt.append(args[0].format(*[i for i in args[1:]]))
+        if kwargs:
+            txt.append('\n'.join([f'{cls.get(k)}: {v}' for k, v in kwargs.items()]))
+        return '\n'.join(txt)
+
+    @classmethod
+    def joinn(cls, *args, **kwargs):  # 外部异常使用
+        return '\n' + cls._joinv(*args, **kwargs)
+
+    @classmethod
+    def _joinv(cls, *args, **kwargs):
         kwargs['VERSION'] = __version__
-        main = ('\n' + args[0].format(*[i for i in args[1:]])) if args else ''
-        msg = ('\n' + '\n'.join([f'{cls.get(k)}: {v}' for k, v in kwargs.items()]))
-        return f'{main}{msg}'
+        return cls.join(*args, **kwargs)
 
 
 class English(Texts):

@@ -13,8 +13,8 @@ from time import perf_counter, sleep
 
 from requests.structures import CaseInsensitiveDict
 
-from .waiter import wait_something
 from .._functions.settings import Settings as _S
+from .._functions.tools import wait_until
 from ..errors import WaitTimeoutError
 
 
@@ -45,8 +45,8 @@ class Listener(object):
     def set_targets(self, targets=True, is_regex=False, method=('GET', 'POST'), res_type=True):
         if targets is not None:
             if not isinstance(targets, (str, list, tuple, set)) and targets is not True:
-                raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'targets',
-                                               ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(targets)))
+                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'targets',
+                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(targets)))
             if targets is True:
                 self._targets = True
             else:
@@ -63,8 +63,8 @@ class Listener(object):
             elif method is True:
                 self._method = True
             else:
-                raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'method',
-                                               ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(method)))
+                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'method',
+                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(method)))
 
         if res_type is not None:
             if isinstance(res_type, str):
@@ -74,8 +74,8 @@ class Listener(object):
             elif res_type is True:
                 self._res_type = True
             else:
-                raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'res_type',
-                                               ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(res_type)))
+                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'res_type',
+                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(res_type)))
 
     def set_get_ws(self, on_off=True, ws_only=False):
         if ws_only:
@@ -96,7 +96,7 @@ class Listener(object):
 
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self.listening:
-            raise RuntimeError(_S._lang.join(_S._lang.NOT_LISTENING))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NOT_LISTENING))
         success = False
         if not timeout:
             while self._owner._messenger_running and self.listening and self._caught.qsize() < count:
@@ -118,7 +118,7 @@ class Listener(object):
 
         if fit_count or not self._caught.qsize():
             if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-                raise WaitTimeoutError(_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.DATA_PACKET, timeout))
+                raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.DATA_PACKET, timeout)
             else:
                 return False
         else:
@@ -126,7 +126,7 @@ class Listener(object):
 
     def steps(self, count=None, timeout=None, gap=1):
         if not self.listening:
-            raise RuntimeError(_S._lang.join(_S._lang.NOT_LISTENING))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NOT_LISTENING))
         caught = 0
         if timeout is None:
             while self._owner._messenger_running and self.listening:
@@ -190,7 +190,7 @@ class Listener(object):
 
     def wait_silent(self, timeout=None, targets_only=False, limit=0):
         if not self.listening:
-            raise RuntimeError(_S._lang.join(_S._lang.NOT_LISTENING))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NOT_LISTENING))
         if timeout is None:
             while ((not targets_only and self._running_requests > limit)
                    or (targets_only and self._running_targets > limit)):
@@ -466,7 +466,7 @@ class DataPacket(object):
 
         if timeout is None:
             timeout = self.tab.timeout
-        return wait_something(do, timeout=timeout)
+        return wait_until(do, timeout=timeout)
 
 
 class Request(object):

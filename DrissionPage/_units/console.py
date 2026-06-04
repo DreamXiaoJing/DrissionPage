@@ -8,8 +8,8 @@
 from queue import Queue
 from time import perf_counter, sleep
 
-from .waiter import wait_something
 from .._functions.settings import Settings as _S
+from .._functions.tools import wait_until
 
 
 class Console(object):
@@ -51,14 +51,14 @@ class Console(object):
 
     def wait(self, timeout=None):
         if not self.listening:
-            raise RuntimeError(_S._lang.join(_S._lang.NOT_LISTENING))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NOT_LISTENING))
 
         def do():
             if not self._owner._messenger_running or not self.listening:
                 return False
             return self._caught.get_nowait() if self._caught.qsize() else None
 
-        r = wait_something(do, timeout=timeout)
+        r = wait_until(do, timeout=timeout)
         return r if r is not None else False
 
     def steps(self, timeout=None):

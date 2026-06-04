@@ -21,6 +21,7 @@ from .._functions.elements import ChromiumElementsList, SessionElementsList
 from .._functions.keys import input_text_or_keys, Keys
 from .._functions.locator import get_loc, locator_to_tuple, quotes_escape
 from .._functions.settings import Settings as _S
+from .._functions.tools import wait_until
 from .._functions.web import make_absolute_link, get_ele_txt, format_html, is_js_func, get_blob
 from .._units.clicker import Clicker
 from .._units.rect import ElementRect
@@ -28,7 +29,7 @@ from .._units.scroller import ElementScroller
 from .._units.selector import SelectElement
 from .._units.setter import ChromiumElementSetter
 from .._units.states import ElementStates, ShadowRootStates
-from .._units.waiter import ElementWaiter, wait_something
+from .._units.waiter import ElementWaiter
 from ..errors import (ContextLostError, ElementLostError, JavaScriptError, CDPError, NoResourceError,
                       AlertExistsError, NoRectError, LocatorError)
 
@@ -148,7 +149,7 @@ class ChromiumElement(DrissionElement):
             return (ShadowRoot(self, backend_id=info['shadowRoots'][0]['backendNodeId']) if info.get('shadowRoots')
                     else None)
 
-        return wait_something(do, timeout=self.timeout)
+        return wait_until(do, timeout=self.timeout)
 
     @property
     def shadow_root(self):
@@ -275,7 +276,7 @@ class ChromiumElement(DrissionElement):
                 ele = False
             return ele if ele and (loc_data is None or _check_ele(ele, loc_data)) else None
 
-        r = wait_something(do, timeout=timeout)
+        r = wait_until(do, timeout=timeout)
         return r if r is not None else NoneElement(page=self.owner, method='offset()',
                                                    args={'locator': locator, 'offset_x': x, 'offset_y': y,
                                                          'timeout': timeout})
@@ -445,7 +446,7 @@ class ChromiumElement(DrissionElement):
 
         src = self.attr('href') if self.tag == 'link' else self.attr('src')
         if not src:
-            raise RuntimeError(_S._lang.join(_S._lang.NO_SRC_ATTR))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NO_SRC_ATTR))
         if src.lower().startswith('data:image'):
             if base64_to_bytes:
                 from base64 import b64decode
@@ -471,7 +472,7 @@ class ChromiumElement(DrissionElement):
                 return None
 
         func = _get_bolb if is_blob else _get_src
-        result = wait_something(func, timeout=timeout)
+        result = wait_until(func, timeout=timeout)
 
         if not result:
             return None
@@ -593,8 +594,8 @@ class ChromiumElement(DrissionElement):
         if isinstance(ele_or_loc, ChromiumElement):
             ele_or_loc = ele_or_loc.rect.midpoint
         elif not isinstance(ele_or_loc, (list, tuple)):
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'ele_or_loc',
-                                           ALLOW_TYPE=_S._lang.ELE_LOC_FORMAT, CURR_VAL=ele_or_loc))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'ele_or_loc',
+                                            ALLOW_TYPE=_S._lang.ELE_LOC_FORMAT, CURR_VAL=ele_or_loc))
         self.owner.actions.hold(self).move_to(ele_or_loc, duration=duration).release()
         return self
 
@@ -734,8 +735,8 @@ class ShadowRoot(BaseElement):
             loc = f'xpath:./ancestor-or-self::{loc}[{index}]'
 
         else:
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_TYPE_, 'level_or_loc',
-                                           ALLOW_TYPE=_S._lang.LOC_OR_IND, CURR_VAL=level_or_loc))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'level_or_loc',
+                                            ALLOW_TYPE=_S._lang.LOC_OR_IND, CURR_VAL=level_or_loc))
 
         return self.parent_ele._ele(loc, timeout=timeout, relative=True, raise_err=False, method='parent()')
 
@@ -1055,7 +1056,7 @@ def do_find_sr_xpath(ele, loc, ind):
 
 
 def wait_for_ele(method, target, timeout, index, **kwargs):
-    r = wait_something(method, timeout, **kwargs)
+    r = wait_until(method, timeout, **kwargs)
     if r is not None:
         return r
     return NoneElement(target) if index is not None else ChromiumElementsList(owner=target)
@@ -1200,7 +1201,7 @@ def run_js(page_or_ele, script, as_expr, timeout, args=None):
                 break
             sleep(.01)
         else:
-            raise RuntimeError(_S._lang.join(_S._lang.JS_RUNTIME_ERR))
+            raise RuntimeError(_S._lang.joinn(_S._lang.JS_RUNTIME_ERR))
 
     if page.states.has_alert:
         raise AlertExistsError
@@ -1226,7 +1227,7 @@ def run_js(page_or_ele, script, as_expr, timeout, args=None):
                                 arguments=[convert_argument(arg) for arg in args], returnByValue=False,
                                 awaitPromise=True, userGesture=True, _timeout=timeout, _ignore=AlertExistsError)
     except TimeoutError:
-        raise TimeoutError(_S._lang.join(_S._lang.TIMEOUT_, _S._lang.RUN_JS, timeout))
+        raise TimeoutError(_S._lang.joinn(_S._lang.TIMEOUT_, _S._lang.RUN_JS, timeout))
     except ContextLostError:
         raise ContextLostError() if is_page else ElementLostError()
 
@@ -1240,7 +1241,7 @@ def run_js(page_or_ele, script, as_expr, timeout, args=None):
     try:
         return parse_js_result(page, page_or_ele, res.get('result'), end_time)
     except Exception:
-        raise RuntimeError(_S._lang.join(_S._lang.JS_RESULT_ERR, INFO=res, JS=script, TIP=_S._lang.FEEDBACK))
+        raise RuntimeError(_S._lang.joinn(_S._lang.JS_RESULT_ERR, INFO=res, JS=script, TIP=_S._lang.FEEDBACK))
 
 
 def parse_js_result(page, ele, result, end_time):
@@ -1311,7 +1312,7 @@ def convert_argument(arg):
     elif arg == -inf:
         return {'unserializableValue': '-Infinity'}
 
-    raise TypeError(_S._lang.join(_S._lang.UNSUPPORTED_ARG_TYPE_, arg, type(arg)))
+    raise TypeError(_S._lang.joinn(_S._lang.UNSUPPORTED_ARG_TYPE_, arg, type(arg)))
 
 
 class Pseudo(object):

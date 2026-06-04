@@ -16,8 +16,7 @@ from tempfile import gettempdir
 from requests import Session
 
 from .settings import Settings as _S
-from .tools import port_is_using, PortFinder, ensure_del_dir
-from .._units.waiter import wait_something
+from .tools import port_is_using, PortFinder, ensure_del_dir, wait_until
 from ..errors import BrowserConnectError
 
 
@@ -62,7 +61,7 @@ def connect_browser(opt):
                 copytree(src_path, user_path)
             except shutilError:
                 ensure_del_dir(user_path)
-                raise RuntimeError(_S._lang.join(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
+                raise RuntimeError(_S._lang.joinn(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
 
         elif opt.is_auto_port or opt._new_env:
             if not ensure_del_dir(user_path):
@@ -108,9 +107,9 @@ def get_launch_args(opt):
     if ext:
         for e in ext:
             if e.is_file():
-                raise ValueError(_S._lang.join(_S._lang.PLUGIN_NEED_FOLDER, str(e.resolve())))
+                raise ValueError(_S._lang.joinn(_S._lang.PLUGIN_NEED_FOLDER, str(e.resolve())))
             elif not e.exists():
-                raise FileNotFoundError(_S._lang.join(_S._lang.EXT_NOT_FOUND, PATH=e))
+                raise FileNotFoundError(_S._lang.joinn(_S._lang.EXT_NOT_FOUND, PATH=e))
             else:
                 exts.append(str(e.resolve()))
         ext = ','.join(set(exts))
@@ -206,7 +205,7 @@ def test_connect(ip, port):
         except Exception:
             return None
 
-    res = wait_something(do, timeout=_S.browser_connect_timeout)
+    res = wait_until(do, timeout=_S.browser_connect_timeout)
     s.close()
     return True if res else False
 
@@ -225,7 +224,7 @@ def _run_browser(port, path: str, args) -> Popen:
     try:
         return Popen(arguments, shell=False, stdout=DEVNULL, stderr=DEVNULL)
     except FileNotFoundError:
-        raise FileNotFoundError(_S._lang.join(_S._lang.BROWSER_NOT_FOUND))
+        raise FileNotFoundError(_S._lang.joinn(_S._lang.BROWSER_NOT_FOUND))
 
 
 def _make_leave_in_dict(target_dict: dict, src: list, num: int, end: int) -> None:
@@ -393,7 +392,7 @@ def get_sys_Chrome_user_data_dir():
     if system.startswith("win"):
         local_appdata = environ.get("LOCALAPPDATA")
         if not local_appdata:
-            raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
+            raise RuntimeError(_S._lang.joinn(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
         src_path = os_path.join(local_appdata, "Google", "Chrome", "User Data")
 
     elif system in ('macos', 'darwin'):
@@ -405,10 +404,10 @@ def get_sys_Chrome_user_data_dir():
         src_path = os_path.join(home, ".config", "google-chrome")
 
     else:
-        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
+        raise RuntimeError(_S._lang.joinn(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
 
     if not os_path.exists(src_path):
-        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
+        raise RuntimeError(_S._lang.joinn(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'Chrome'))
 
     return Path(src_path)
 
@@ -419,7 +418,7 @@ def get_edge_user_data_dir():
     if system.startswith("win"):
         local_appdata = environ.get("LOCALAPPDATA")
         if not local_appdata:
-            raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
+            raise RuntimeError(_S._lang.joinn(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
         src_path = os_path.join(local_appdata, "Microsoft", "Edge", "User Data")
 
     elif system in ('macos', 'darwin'):
@@ -431,9 +430,9 @@ def get_edge_user_data_dir():
         src_path = os_path.join(home, ".config", "microsoft-edge")
 
     else:
-        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
+        raise RuntimeError(_S._lang.joinn(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
 
     if not os_path.exists(src_path):
-        raise RuntimeError(_S._lang.join(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
+        raise RuntimeError(_S._lang.joinn(_S._lang.FAILED_TO_GET_SYS_USER_DATA, 'edge'))
 
     return Path(src_path)

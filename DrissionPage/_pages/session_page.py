@@ -190,7 +190,7 @@ class SessionPage(BasePage):
 
             else:
                 if show_errmsg:
-                    raise ConnectionError(_S._lang.join(_S._lang.STATUS_CODE_, self._response.status_code))
+                    raise ConnectionError(_S._lang.joinn(_S._lang.STATUS_CODE_, self._response.status_code))
                 self._url_available = False
 
         return self._url_available
@@ -253,10 +253,10 @@ class SessionPage(BasePage):
             if err:
                 raise err
             elif r is not None:
-                raise (ConnectionError(_S._lang.join(_S._lang.STATUS_CODE_, r.status_code)) if r.content
-                       else ConnectionError(_S._lang.join(_S._lang.CONTENT_IS_EMPTY)))
+                raise (ConnectionError(_S._lang.joinn(_S._lang.STATUS_CODE_, r.status_code)) if r.content
+                       else ConnectionError(_S._lang.joinn(_S._lang.CONTENT_IS_EMPTY)))
             else:
-                raise ConnectionError(_S._lang.join(_S._lang.CONNECT_ERR))
+                raise ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR))
 
         else:
             if r is not None:

@@ -32,7 +32,7 @@ class ChromiumOptions(object):
         elif ini_path:
             ini_path = Path(ini_path).resolve()
             if not ini_path.exists():
-                raise FileNotFoundError(_S._lang.join(_S._lang.INI_NOT_FOUND, PATH=ini_path))
+                raise FileNotFoundError(_S._lang.joinn(_S._lang.INI_NOT_FOUND, PATH=ini_path))
             self.ini_path = str(ini_path)
         else:
             self.ini_path = str(Path(__file__).parent / 'configs.ini')
@@ -304,8 +304,8 @@ class ChromiumOptions(object):
 
     def set_load_mode(self, value):
         if value not in ('normal', 'eager', 'none'):
-            raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'value',
-                                           ALLOW_VAL="'normal', 'eager', 'none'", CURR_VAL=value))
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'value',
+                                            ALLOW_VAL="'normal', 'eager', 'none'", CURR_VAL=value))
         self._load_mode = value.lower()
         return self
 

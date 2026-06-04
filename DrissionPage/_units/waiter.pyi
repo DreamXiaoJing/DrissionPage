@@ -5,7 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
-from typing import Union, Tuple, Any, Callable
+from typing import Union, Tuple, Any
 
 from .downloader import DownloadMission
 from .._browsers.chromium import Chromium
@@ -665,8 +665,3 @@ def wait_mission(browser: Chromium, tid: str, timeout: float = None) -> Union[Do
     :return: 等到任务返回任务对象，否则返回False
     """
     ...
-
-
-def wait_something(func: Callable,
-                   timeout: float,
-                   gap: float = .01, **kwargs): ...

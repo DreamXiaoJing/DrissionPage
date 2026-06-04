@@ -158,7 +158,7 @@ class Driver(object):
             self._ws = create_connection(self.address, enable_multithread=True, suppress_origin=True)
         except WebSocketBadStatusException as e:
             if 'Handshake status 403 Forbidden' in str(e):
-                raise EnvironmentError(_S._lang.join(_S._lang.UPGRADE_WS))
+                raise EnvironmentError(_S._lang.joinn(_S._lang.UPGRADE_WS))
             else:
                 raise
         except ConnectionRefusedError:

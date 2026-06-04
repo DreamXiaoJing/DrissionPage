@@ -103,7 +103,7 @@ class Clicker(object):
         if get_tab:
             tid = self._ele.tab.browser.wait._new_tab(self._ele.tab._context_id, curr_tab=curr_tid)
             if not tid:
-                raise RuntimeError(_S._lang.join(_S._lang.NO_NEW_TAB))
+                raise RuntimeError(_S._lang.joinn(_S._lang.NO_NEW_TAB))
             return self._ele.tab.browser._get_tab(self._ele.tab._context_id, tid)
 
     def at(self, offset_x=None, offset_y=None, button='left', count=1):
@@ -185,7 +185,7 @@ class Clicker(object):
         self.left(by_js=by_js)
         tid = self._ele.tab.browser.wait._new_tab(self._ele.tab._context_id, timeout=timeout, curr_tab=curr_tid)
         if not tid:
-            raise RuntimeError(_S._lang.join(_S._lang.NO_NEW_TAB))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NO_NEW_TAB))
         return self._ele.tab.browser._get_tab(self._ele.tab._context_id, tid)
 
     def for_url_change(self, text=None, exclude=False, by_js=False, timeout=None):

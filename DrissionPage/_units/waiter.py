@@ -9,6 +9,7 @@ from time import sleep, perf_counter
 
 from .._functions.locator import is_selenium_loc
 from .._functions.settings import Settings as _S
+from .._functions.tools import wait_until
 from ..errors import WaitTimeoutError, NoRectError
 
 
@@ -43,19 +44,16 @@ class BrowserContextWaiter(OriginWaiter):
         if timeout is None:
             timeout = self._owner._browser.timeout
 
-        r = wait_something(do, timeout=timeout)
-        if r is not None:
-            return r
-        if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-            raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.NEW_TAB, timeout)
-        else:
-            return False
+        err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.NEW_TAB, timeout)
+                   if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None) else None)
+        r = wait_until(do, timeout=timeout, err_txt=err_txt)
+        return r if r is not None else False
 
 
 class BrowserWaiter(BrowserContextWaiter):
     def download_begin(self, timeout=None, cancel_it=False):
         if not self._owner._dl_mgr._running:
-            raise RuntimeError(_S._lang.join(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
         self._owner._dl_mgr.set_flag('browser', False if cancel_it else True)
         if timeout is None:
             timeout = self._owner.timeout
@@ -63,14 +61,14 @@ class BrowserWaiter(BrowserContextWaiter):
 
     def downloads_done(self, timeout=None, cancel_if_timeout=True):
         if not self._owner._dl_mgr._running:
-            raise RuntimeError(_S._lang.join(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
 
         def do():
             if self._owner._messenger_running:
                 return True if not self._owner._dl_mgr._missions else None
             return False
 
-        r = wait_something(do, timeout=timeout, gap=.5)
+        r = wait_until(do, timeout=timeout, gap=.5)
         if r is not None:
             return r
         if cancel_if_timeout:
@@ -128,13 +126,11 @@ class BaseWaiter(OriginWaiter):
 
         if timeout is None:
             timeout = self._owner.timeout
-        r = wait_something(func, timeout=timeout, locs=locators, owner=self._owner)
-        if r is not None:
-            return r
-        if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-            raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.ELE_LOADED, timeout, LOCATOR=locators)
-        else:
-            return False
+
+        err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.ELE_LOADED, timeout, LOCATOR=locators)
+                   if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None) else None)
+        r = wait_until(func, timeout=timeout, err_txt=err_txt)
+        return r if r is not None else False
 
     def load_start(self, timeout=None, raise_err=None):
         return self._loading(timeout=timeout, gap=.002, raise_err=raise_err)
@@ -150,12 +146,12 @@ class BaseWaiter(OriginWaiter):
 
         if timeout is None:
             timeout = self._owner.timeout
-        r = wait_something(do, timeout=timeout)
+        r = wait_until(do, timeout=timeout)
         return r if r is not None else False
 
     def download_begin(self, timeout=None, cancel_it=False):
         if not self._owner.browser._dl_mgr._running:
-            raise RuntimeError(_S._lang.join(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
         self._owner.browser._dl_mgr.set_flag(self._owner.tab_id, False if cancel_it else True)
         if timeout is None:
             timeout = self._owner.timeout
@@ -179,13 +175,11 @@ class BaseWaiter(OriginWaiter):
 
         if timeout is None:
             timeout = self._owner.timeout
-        r = wait_something(do, timeout=timeout)
-        if r is not None:
-            return r
-        if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-            raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.ARG, timeout, ARG=arg)
-        else:
-            return False
+
+        err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.ARG, timeout, ARG=arg)
+                   if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None) else None)
+        r = wait_until(do, timeout=timeout, err_txt=err_txt)
+        return r if r is not None else False
 
     def _loading(self, timeout=None, start=True, gap=.01, raise_err=None):
         def do():
@@ -193,19 +187,17 @@ class BaseWaiter(OriginWaiter):
 
         if timeout is None:
             timeout = self._owner.timeout
-        r = wait_something(do, timeout=timeout, gap=gap)
-        if r is not None:
-            return r
-        if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-            raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.PAGE_LOADED, timeout)
-        else:
-            return False
+
+        err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.PAGE_LOADED, timeout)
+                   if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None) else None)
+        r = wait_until(do, timeout=timeout, err_txt=err_txt)
+        return r if r is not None else False
 
 
 class ChromiumTabWaiter(BaseWaiter):
     def downloads_done(self, timeout=None, cancel_if_timeout=True):
         if not self._owner.browser._dl_mgr._running:
-            raise RuntimeError(_S._lang.join(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
+            raise RuntimeError(_S._lang.joinn(_S._lang.NEED_DOWNLOAD_PATH, TIP=_S._lang.SET_DOWNLOAD_PATH))
         if not timeout:
             while self._owner.browser._dl_mgr.get_tab_missions(self._owner.tab_id):
                 sleep(.5)
@@ -214,7 +206,7 @@ class ChromiumTabWaiter(BaseWaiter):
         def do():
             return self._owner if not self._owner.browser._dl_mgr.get_tab_missions(self._owner.tab_id) else None
 
-        r = wait_something(do, timeout=timeout, gap=.5)
+        r = wait_until(do, timeout=timeout, gap=.5)
         if r is not None:
             return r
         if cancel_if_timeout:
@@ -286,13 +278,11 @@ class ElementWaiter(OriginWaiter):
 
         if timeout is None:
             timeout = self._timeout
-        r = wait_something(do, timeout=timeout)
-        if r is not None:
-            return r
-        if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
-            raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.ELE_HIDDEN_DEL, timeout)
-        else:
-            return False
+
+        err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.ELE_HIDDEN_DEL, timeout)
+                   if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None) else None)
+        r = wait_until(do, timeout=timeout, err_txt=err_txt)
+        return r if r is not None else False
 
     def clickable(self, wait_stop=None, timeout=None, raise_err=None):
         if timeout is None:
@@ -321,7 +311,7 @@ class ElementWaiter(OriginWaiter):
             except NoRectError:
                 return None
 
-        r = wait_something(do, timeout=timeout)
+        r = wait_until(do, timeout=timeout)
         if r is None:
             raise NoRectError
         else:
@@ -349,7 +339,7 @@ class ElementWaiter(OriginWaiter):
 
         if timeout is None:
             timeout = self._timeout
-        r = wait_something(do, timeout=timeout)
+        r = wait_until(do, timeout=timeout)
         if r is not None:
             return r
         err_text = err_text or _S._lang.ELE_STATE_CHANGED_
@@ -376,22 +366,6 @@ def wait_mission(browser, tid, timeout):
             return v if not isinstance(v, bool) else None
         return False
 
-    r = wait_something(do, timeout, gap=.005)
+    r = wait_until(do, timeout, gap=.005)
     browser._dl_mgr.set_flag(tid, None)
     return r if r is not None else False
-
-
-def wait_something(func, timeout, gap=.01, **kwargs):
-    if timeout is None:
-        r = func(**kwargs)
-        while r is None:
-            sleep(gap)
-            r = func(**kwargs)
-        return r
-    end_time = perf_counter() + timeout
-    r = func(**kwargs)
-    if r is None and timeout:
-        while r is None and perf_counter() < end_time:
-            sleep(gap)
-            r = func(**kwargs)
-    return r

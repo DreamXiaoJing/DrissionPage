@@ -8,7 +8,7 @@
 from .locator import is_str_loc, is_selenium_loc
 from .._elements.none_element import NoneElement
 from .._functions.settings import Settings as _S
-from .._units.waiter import wait_something
+from .._functions.tools import wait_until
 from ..errors import LocatorError
 
 
@@ -24,7 +24,7 @@ class SessionElementsList(list):
         elif isinstance(item, int):
             return super().__getitem__(item)
         else:
-            raise ValueError(_S._lang.join(_S._lang.INDEX_FORMAT, CURR_VAL=item))
+            raise ValueError(_S._lang.joinn(_S._lang.INDEX_FORMAT, CURR_VAL=item))
 
     @property
     def get(self):
@@ -286,7 +286,7 @@ def get_eles(locators, owner, any_one=False, first_ele=True, timeout=10):
     if is_selenium_loc(locators):
         locators = (locators,)
     res = {loc: None for loc in locators}
-    wait_something(do, timeout=timeout)
+    wait_until(do, timeout=timeout)
     return res
 
 
@@ -317,8 +317,8 @@ def get_frame(owner, loc_ind_ele, timeout=None):
         r = loc_ind_ele
 
     else:
-        raise ValueError(_S._lang.join(_S._lang.INCORRECT_VAL_, 'loc_ind_ele',
-                                       ALLOW_VAL=_S._lang.FRAME_LOC_FORMAT, CURR_VAL=loc_ind_ele))
+        raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'loc_ind_ele',
+                                        ALLOW_VAL=_S._lang.FRAME_LOC_FORMAT, CURR_VAL=loc_ind_ele))
 
     if isinstance(r, NoneElement):
         r.method = 'get_frame()'

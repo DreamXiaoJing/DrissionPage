@@ -31,7 +31,7 @@ class SessionOptions(object):
         elif ini_path:
             ini_path = Path(ini_path).resolve()
             if not ini_path.exists():
-                raise FileNotFoundError(_S._lang.join(_S._lang.INI_NOT_FOUND, PATH=ini_path))
+                raise FileNotFoundError(_S._lang.joinn(_S._lang.INI_NOT_FOUND, PATH=ini_path))
             self.ini_path = str(ini_path)
         else:
             self.ini_path = str(Path(__file__).parent / 'configs.ini')

@@ -124,7 +124,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
     def get(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
         if self._d_mode:
             if kwargs:
-                raise ValueError(_S._lang.join(_S._lang.S_MODE_ONLY, ARGS=", ".join(kwargs.keys())))
+                raise ValueError(_S._lang.joinn(_S._lang.S_MODE_ONLY, ARGS=", ".join(kwargs.keys())))
             return self._mode_obj.get(url, show_errmsg, retry, interval, timeout)
 
         if timeout is None:
