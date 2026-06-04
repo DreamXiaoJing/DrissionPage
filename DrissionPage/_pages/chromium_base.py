@@ -31,7 +31,7 @@ from .._units.screencast import Screencast
 from .._units.scroller import PageScroller
 from .._units.setter import ChromiumBaseSetter
 from .._units.states import PageStates
-from .._units.waiter import BaseWaiter
+from .._units.waiter import BaseWaiter, wait_something
 from ..errors import (ContextLostError, CDPError, PageDisconnectedError, ElementLostError, JavaScriptError,
                       BrowserConnectError, LocatorError)
 
@@ -697,16 +697,16 @@ class ChromiumBase(BasePage, Messenger):
         self._has_alert = False
 
     def _wait_loaded(self, timeout=None):
+        def do():
+            return True if (self._ready_state == 'complete' or (self._load_mode == 'eager'
+                                                                and self._ready_state in ('interactive', 'complete')
+                                                                and not self._is_loading)) else None
+
         if timeout is None:
             timeout = self.timeouts.page_load
-        end_time = perf_counter() + timeout
-        while perf_counter() < end_time:
-            if (self._ready_state == 'complete'
-                    or (self._load_mode == 'eager'
-                        and self._ready_state in ('interactive', 'complete') and not self._is_loading)):
-                return True
-
-            sleep(.01)
+        r = wait_something(do, timeout=timeout)
+        if r is not None:
+            return r
 
         try:
             self.stop_loading()

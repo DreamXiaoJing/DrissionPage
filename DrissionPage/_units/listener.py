@@ -13,6 +13,7 @@ from time import perf_counter, sleep
 
 from requests.structures import CaseInsensitiveDict
 
+from .waiter import wait_something
 from .._functions.settings import Settings as _S
 from ..errors import WaitTimeoutError
 
@@ -269,7 +270,7 @@ class Listener(object):
                     and (self._res_type is True or kwargs.get('type', '').upper() in self._res_type)):
                 self._running_targets += 1
                 rid = kwargs['requestId']
-                p = self._request_ids.setdefault(rid, DataPacket(self._owner.tab_id, True))
+                p = self._request_ids.setdefault(rid, DataPacket(self._owner, True))
                 p._raw_request = kwargs
                 if kwargs['request'].get('hasPostData') and not kwargs['request'].get('postData'):
                     p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData', requestId=rid).get('postData')
@@ -282,7 +283,7 @@ class Listener(object):
                         and (self._method is True or kwargs['request']['method'] in self._method)
                         and (self._res_type is True or kwargs.get('type', '').upper() in self._res_type)):
                     self._running_targets += 1
-                    p = self._request_ids.setdefault(rid, DataPacket(self._owner.tab_id, target))
+                    p = self._request_ids.setdefault(rid, DataPacket(self._owner, target))
                     p._raw_request = kwargs
                     break
 
@@ -390,8 +391,9 @@ class FrameListener(Listener):
 class DataPacket(object):
     type = 'DataPacket'
 
-    def __init__(self, tab_id, target):
-        self.tab_id = tab_id
+    def __init__(self, tab, target):
+        self.tab = tab
+        self.tab_id = tab.tab_id
         self.target = target
         self.is_failed = False
 
@@ -457,19 +459,14 @@ class DataPacket(object):
         return self._fail_info
 
     def wait_extra_info(self, timeout=None):
-        if timeout is None:
-            while self._responseExtraInfo is None:
-                sleep(.01)
-            return True
-
-        else:
-            end_time = perf_counter() + timeout
-            while perf_counter() < end_time:
-                if self._responseExtraInfo is not None:
-                    return True
-                sleep(.01)
-            else:
+        def do():
+            if not self.tab._messenger_running or not self.tab.listen.listening:
                 return False
+            return None if self._responseExtraInfo is None else True
+
+        if timeout is None:
+            timeout = self.tab.timeout
+        return wait_something(do, timeout=timeout)
 
 
 class Request(object):

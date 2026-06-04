@@ -70,11 +70,6 @@ class BrowserWaiter(BrowserContextWaiter):
                 return True if not self._owner._dl_mgr._missions else None
             return False
 
-        if timeout is None:
-            while not do():
-                sleep(.5)
-            return True
-
         r = wait_something(do, timeout=timeout, gap=.5)
         if r is not None:
             return r
