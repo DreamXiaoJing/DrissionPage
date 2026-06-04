@@ -484,4 +484,10 @@ class ChromiumFrame(ChromiumBase):
         return self.doc_ele._ele(locator, index=index, timeout=0, raise_err=raise_err)
 
     def _is_inner_frame(self):
-        return self._frame_id in str(self._target_page._run_cdp('Page.getFrameTree')['frameTree'])
+        end_time = perf_counter() + 3
+        while perf_counter() < end_time:
+            try:
+                return self._frame_id in str(self._target_page._run_cdp('Page.getFrameTree')['frameTree'])
+            except:
+                pass
+        return False

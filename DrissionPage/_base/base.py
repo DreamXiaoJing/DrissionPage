@@ -278,7 +278,8 @@ class BasePage(BaseParser):
         self._session = None
         self._headers = None
         self._session_options = None
-        self._nav_result = None
+        if not hasattr(self, '_nav_result'):
+            self._nav_result = None
         self._type = 'BasePage'
 
     @property
@@ -376,8 +377,9 @@ class Messenger(object):
         self._imm_events = set()
         self._event_queue = Queue()
         self._messenger_running = False
-        self._recv_th = Thread(target=self._handle_event_loop)
-        self._recv_th.daemon = True
+        if not hasattr(self, '_recv_th'):
+            self._recv_th = Thread(target=self._handle_event_loop)
+            self._recv_th.daemon = True
         self._event_handlers = {}
         self._debug = False
         self._run_func = self._run_cdp_
@@ -389,7 +391,8 @@ class Messenger(object):
     def _start_messenger(self):
         self._messenger_running = True
         self._session_id = self._browser._get_session_id(self._target_id, obj=self)
-        self._recv_th.start()
+        if not self._recv_th.is_alive():
+            self._recv_th.start()
 
     def _stop_messenger(self):
         self._messenger_running = False
