@@ -164,22 +164,16 @@ class BaseWaiter(OriginWaiter):
         return self._owner if self._change('title', text, exclude, timeout, raise_err) else False
 
     def _change(self, arg, text, exclude=False, timeout=None, raise_err=None):
-        def do():
-            if arg == 'url':
-                v = self._owner._run_cdp('Target.getTargetInfo', targetId=self._owner._target_id)['targetInfo']['url']
-            elif arg == 'title':
-                v = self._owner._run_cdp('Target.getTargetInfo', targetId=self._owner._target_id)['targetInfo']['title']
-            else:
-                raise ValueError
-            return True if (not exclude and text in v) or (exclude and text not in v) else None
-
         if timeout is None:
             timeout = self._owner.timeout
-
-        err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, _S._lang.ARG, timeout, ARG=arg)
+        err_txt = (_S._lang.join(_S._lang.WAITING_FAILED_, arg, timeout)
                    if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None) else None)
-        r = wait_until(do, timeout=timeout, err_txt=err_txt)
+        r = wait_until(self._do, timeout=timeout, err_txt=err_txt, arg=arg, text=text, exclude=exclude)
         return r if r is not None else False
+
+    def _do(self, arg, text, exclude):
+        v = self._owner._run_cdp('Target.getTargetInfo', targetId=self._owner._target_id)['targetInfo'][arg]
+        return True if (not exclude and text in v) or (exclude and text not in v) else None
 
     def _loading(self, timeout=None, start=True, gap=.01, raise_err=None):
         def do():
@@ -358,6 +352,10 @@ class FrameWaiter(BaseWaiter, ElementWaiter):
     def _timeout(self):
         return self._owner.timeout
 
+    def _do(self, arg, text, exclude):
+        v = get_frame_title(self._owner) if arg == 'title' else get_frame_url(self._owner)
+        return True if (not exclude and text in v) or (exclude and text not in v) else None
+
 
 def wait_mission(browser, tid, timeout):
     def do():
@@ -369,3 +367,21 @@ def wait_mission(browser, tid, timeout):
     r = wait_until(do, timeout, gap=.005)
     browser._dl_mgr.set_flag(tid, None)
     return r if r is not None else False
+
+
+def get_frame_title(page):
+    try:
+        return page.run_js('return document.title;')
+    except:
+        return ''
+
+
+def get_frame_url(page):
+    r = page._run_cdp("Page.getFrameTree")
+    frames = [{'frame': r['frameTree']['frame']}]
+    if 'childFrames' in r['frameTree']:
+        frames.extend(r['frameTree']['childFrames'])
+    for i in frames:
+        if i['frame']['id'] == page._frame_id:
+            return i['frame'].get('url')
+    return None

@@ -140,7 +140,7 @@ class SessionPage(BasePage):
         :param show_errmsg: 是否显示和抛出异常
         :param retry: 重试次数，为None时使用页面对象retry_times属性值
         :param interval: 重试间隔（秒），为None时使用页面对象retry_interval属性值
-        :param timeout: 连接超时时间
+        :param timeout: 连接超时时间，为None使用内置设置
         :param params: url中的参数
         :param data: 携带的数据
         :param json: 要发送的 JSON 数据，会自动设置 Content-Type 为 application/json
@@ -182,7 +182,7 @@ class SessionPage(BasePage):
         :param show_errmsg: 是否显示和抛出异常
         :param retry: 重试次数，为None时使用页面对象retry_times属性值
         :param interval: 重试间隔（秒），为None时使用页面对象retry_interval属性值
-        :param timeout: 连接超时时间
+        :param timeout: 连接超时时间，为None使用内置设置
         :param params: url中的参数
         :param data: 携带的数据
         :param json: 要发送的 JSON 数据，会自动设置 Content-Type 为 application/json

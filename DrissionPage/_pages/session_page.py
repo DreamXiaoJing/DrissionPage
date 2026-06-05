@@ -111,9 +111,15 @@ class SessionPage(BasePage):
                 r.url = self._url
                 self._response = r
             return True
+        if timeout is None:
+            timeout = self._timeout
+        kwargs['timeout'] = timeout
         return self._s_connect(self._url, 'get', show_errmsg, retry, interval, **kwargs)
 
-    def post(self, url, show_errmsg=False, retry=None, interval=None, **kwargs):
+    def post(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
+        if timeout is None:
+            timeout = self._timeout
+        kwargs['timeout'] = timeout
         return self._s_connect(url, 'post', show_errmsg, retry, interval, **kwargs)
 
     def ele(self, locator, index=1, timeout=None):

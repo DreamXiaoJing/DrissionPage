@@ -355,6 +355,9 @@ class NavResult(object):
         self.headers = None
         self.request = None
 
+    def __repr__(self):
+        return f'<url: {self.url}, status: {self.status} >'
+
     @property
     def ok(self):
         if self.status is None:

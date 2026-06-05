@@ -223,6 +223,14 @@ class BaseWaiter(OriginWaiter):
         """
         ...
 
+    def _do(self, arg, text, exclude):
+        """执行判断变化
+        :param arg: 要被匹配的属性
+        :param text: 用于识别的文本
+        :param exclude: 是否排除，为True时当属性不包含text指定文本时返回True
+        """
+        ...
+
     def _loading(self,
                  timeout: float = None,
                  start: bool = True,
@@ -663,5 +671,19 @@ def wait_mission(browser: Chromium, tid: str, timeout: float = None) -> Union[Do
     :param tid: 标签页id
     :param timeout: 超时时间
     :return: 等到任务返回任务对象，否则返回False
+    """
+    ...
+
+
+def get_frame_title(page: ChromiumBase) -> str:
+    """获取title
+    :param page: ChromiumBase对象
+    """
+    ...
+
+
+def get_frame_url(page) -> str:
+    """获取frame的url
+    :param page: ChromiumBase对象
     """
     ...

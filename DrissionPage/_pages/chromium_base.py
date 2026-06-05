@@ -947,7 +947,8 @@ def do_find_syntax(page, loc, ind):
                 got += 1
                 if (0 < ind == got) or (not ind and got == 1):
                     break
-
+        if not got:
+            return None
         r = make_chromium_eles(page, _ids=eles, index=ind, id_type='node_id')
 
     page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
