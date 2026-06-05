@@ -123,7 +123,7 @@ class Chromium(Messenger):
         self._session_options = session_options
         if self._chromium_options.proxy:
             self._tabs.set_proxy('main', (self._chromium_options.proxy_url, self._chromium_options.proxy_usr,
-                                          self._chromium_options.proxy_pwd))
+                                          self._chromium_options.proxy_pwd, self._chromium_options.proxy))
 
         if 'chrome://privacy-sandbox-dialog/notice' in str(self._run_cdp('Target.getTargets')):
             tab = self.get_tab(url='chrome://privacy-sandbox-dialog/notice')
@@ -211,9 +211,9 @@ class Chromium(Messenger):
     def new_context(self, proxy=None, proxy_bypass=None, auto_close=True):
         args = {'disposeOnDetach': auto_close}
         if proxy:
-            url, usr, pwd = get_proxy_info(proxy)
+            url, usr, pwd, full = get_proxy_info(proxy)
         else:
-            url, usr, pwd = self._tabs.get_proxy('main')
+            url, usr, pwd, full = self._tabs.get_proxy('main')
 
         if url:
             args['proxyServer'] = url
@@ -224,7 +224,7 @@ class Chromium(Messenger):
 
         cid = self._run_cdp('Target.createBrowserContext', **args)['browserContextId']
         if proxy:
-            self._tabs.set_proxy(cid, (url, usr, pwd))
+            self._tabs.set_proxy(cid, (url, usr, pwd, full))
 
         if self._dl_mgr._running:
             self._run_cdp('Browser.setDownloadBehavior', downloadPath=self._download_path,
@@ -640,7 +640,7 @@ class Tabs(object):
         self._proxies[context_id] = proxy
 
     def get_proxy(self, context_id):
-        return self._proxies.get(context_id, self._proxies.get('main', (None, None, None)))
+        return self._proxies.get(context_id, self._proxies.get('main', (None, None, None, None)))
 
     def set_newest_tab(self, context_id, target_id):
         self._context_newest_tab[context_id] = target_id

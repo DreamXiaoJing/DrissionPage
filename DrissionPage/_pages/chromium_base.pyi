@@ -8,12 +8,12 @@
 from pathlib import Path
 from typing import Union, Tuple, Any, Optional, Literal
 
-from DrissionPage._units.downloader import DownloadMission
 from requests import Session
 
 from .._base.base import BasePage, Messenger
 from .._base.driver import Driver
 from .._browsers.chromium import Chromium
+from .._configs.session_options import SessionOptions
 from .._elements.chromium_element import ChromiumElement
 from .._elements.session_element import SessionElement
 from .._functions.cookies import CookiesList
@@ -22,6 +22,7 @@ from .._functions.web import NavResult
 from .._pages.chromium_frame import ChromiumFrame
 from .._units.actions import Actions
 from .._units.console import Console
+from .._units.downloader import DownloadMission
 from .._units.listener import Listener
 from .._units.rect import TabRect, FrameRect
 from .._units.screencast import Screencast
@@ -73,6 +74,7 @@ class ChromiumBase(BasePage, Messenger):
     _Accessibility_enabled: bool = ...
     _proxy_usr: Optional[str] = ...
     _proxy_pwd: Optional[str] = ...
+    _proxy: Optional[str] = ...
     _inited: bool = ...
     _debug: bool = ...
 
@@ -101,6 +103,13 @@ class ChromiumBase(BasePage, Messenger):
         ...
 
     def _d_set_runtime_settings(self) -> None: ...
+
+    def _set_session_options(self, session_or_options: Union[Session, SessionOptions] = None) -> None:
+        """
+        :param session_or_options: Session设置
+        :return: None
+        """
+        ...
 
     def _connect_browser(self) -> None:
         """连接浏览器，在第一次时运行"""

@@ -15,6 +15,7 @@ from time import perf_counter, sleep
 from DrissionRecord.tools import make_valid_name
 
 from .._base.base import BasePage, Messenger
+from .._configs.session_options import SessionOptions
 from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax, wait_for_ele
 from .._elements.none_element import NoneElement
 from .._elements.session_element import make_session_ele
@@ -86,7 +87,7 @@ class ChromiumBase(BasePage, Messenger):
         self._d_set_runtime_settings()
         self._start_messenger()
         self._connect_browser()
-        url, usr, pwd = self._browser._tabs.get_proxy(self._context_id)
+        url, usr, pwd, full = self._browser._tabs.get_proxy(self._context_id)
         if usr:
             self._proxy_usr = usr
             self._proxy_pwd = pwd
@@ -96,12 +97,21 @@ class ChromiumBase(BasePage, Messenger):
         else:
             self._proxy_usr = None
             self._proxy_pwd = None
+        self._proxy = full
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index, timeout)
 
     def _d_set_runtime_settings(self):
         pass
+
+    def _set_session_options(self, session_or_options=None):
+        if session_or_options is None:
+            session_or_options = self.browser._session_options or SessionOptions(
+                read_file=self.browser._session_options is None)
+            if self._proxy:
+                session_or_options.set_proxies(self._proxy, self._proxy)
+        super()._set_session_options(session_or_options)
 
     def _connect_browser(self):
         self._is_reading = False
@@ -721,7 +731,7 @@ class ChromiumBase(BasePage, Messenger):
             self._Accessibility_enabled = True
 
     def _get_status_code(self, **kwargs):
-        if kwargs['frameId'] == self._frame_id and kwargs['type'] == 'Document':
+        if kwargs.get('frameId') == self._frame_id and kwargs['type'] == 'Document':
             self._nav_result.status = kwargs['response']['status']
             self._nav_result.url = kwargs['response']['url']
             self._nav_result.headers = kwargs['response']['headers']

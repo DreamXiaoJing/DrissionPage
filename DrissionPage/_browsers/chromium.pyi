@@ -373,7 +373,7 @@ class Tabs(object):
     _contexts: Dict[str, str] = ...
     _context_newest_tab: Dict[str, str] = ...
     _tab_first_session: Dict[str, str] = ...
-    _proxies: Dict[str, Tuple[str, str, str]] = ...
+    _proxies: Dict[str, Tuple[str, str, str, str]] = ...
 
     def __init__(self):
         """保存tab id、session id、frame与tab关系"""
@@ -442,18 +442,18 @@ class Tabs(object):
         """
         ...
 
-    def set_proxy(self, context_id: str, proxy: Tuple[str, str, str]) -> None:
+    def set_proxy(self, context_id: str, proxy: Tuple[str, str, str, str]) -> None:
         """设置指定上下文使用的代理用户名密码
         :param context_id: context id
-        :param proxy: (url, usr, pwd)
+        :param proxy: (url, usr, pwd, full)
         :return: None
         """
         ...
 
-    def get_proxy(self, context_id: str) -> Optional[Tuple[str, str, str]]:
+    def get_proxy(self, context_id: str) -> Optional[Tuple[str, str, str, str]]:
         """获取指定上下文使用的代理信息，如没有设置，获取浏览器设置
         :param context_id: context id
-        :return: (url, usr, pwd)
+        :return: (url, usr, pwd, full)
         """
         ...
 

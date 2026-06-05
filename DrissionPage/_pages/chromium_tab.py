@@ -9,7 +9,6 @@ from copy import copy
 from threading import Lock
 from time import sleep
 
-from .._configs.session_options import SessionOptions
 from .._functions.cookies import set_session_cookies, set_tab_cookies
 from .._functions.settings import Settings as _S
 from .._functions.web import save_page
@@ -179,8 +178,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
 
         # d模式转s模式
         if self._session is None:
-            self._set_session_options(
-                self.browser._session_options or SessionOptions(read_file=self.browser._session_options is None))
+            self._set_session_options()
             self._create_session()
 
         self._url = self._session_url
@@ -222,12 +220,6 @@ class ChromiumTab(ChromiumBase, SessionPage):
 
     def _find_elements(self, locator, timeout, index=1, relative=False, raise_err=None):
         return self._mode_obj._find_elements(locator, timeout=timeout, index=index, relative=relative)
-
-    def _set_session_options(self, session_or_options=None):
-        if session_or_options is None:
-            session_or_options = self.browser._session_options or SessionOptions(
-                read_file=self.browser._session_options is None)
-        super(ChromiumBase, self)._set_session_options(session_or_options)
 
     def save(self, path=None, name=None, as_pdf=False, **kwargs):
         return save_page(self, path, name, as_pdf, kwargs)

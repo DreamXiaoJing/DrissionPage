@@ -13,7 +13,7 @@ from .waiter import wait_mission
 from .._functions.settings import Settings as _S
 from .._functions.web import offset_scroll
 from .._units.downloader import TabDownloadSettings
-from ..errors import CanNotClickError, CDPError, NoRectError, AlertExistsError
+from ..errors import CanNotClickError, CDPError, NoRectError, AlertExistsError, JavaScriptError
 
 
 class Clicker(object):
@@ -86,7 +86,11 @@ class Clicker(object):
                 return self._ele
 
         if by_js is not False:
-            self._ele._run_js('this.click();')
+            try:
+                self._ele._run_js('this.click();')
+            except JavaScriptError:
+                self._ele._run_js("function(){this.dispatchEvent(new MouseEvent('click', "
+                                  "{bubbles: true,cancelable: true,view: window}));}")
             return self._ele
         if _S.raise_when_click_failed:
             raise CanNotClickError

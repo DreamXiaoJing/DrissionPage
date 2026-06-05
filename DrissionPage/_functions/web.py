@@ -319,7 +319,7 @@ def format_headers(txt):
 
 
 def get_proxy_info(proxy_str):
-    proxy_str = proxy_str.strip()
+    full = proxy_str = proxy_str.strip()
     url = ""
     user = None
     pwd = None
@@ -345,7 +345,7 @@ def get_proxy_info(proxy_str):
     else:
         url = proxy_str
 
-    return url, user, pwd
+    return url, user, pwd, full
 
 
 class NavResult(object):

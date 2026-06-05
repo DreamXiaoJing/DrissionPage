@@ -1236,7 +1236,8 @@ def run_js(page_or_ele, script, as_expr, timeout, args=None):
 
     exceptionDetails = res.get('exceptionDetails')
     if exceptionDetails:
-        raise JavaScriptError(JS=script, INFO=exceptionDetails)
+        raise JavaScriptError(INFO=res['result'].get('description').replace('\n', ' '),
+                              JS=script, DETAIL=exceptionDetails)
 
     try:
         return parse_js_result(page, page_or_ele, res.get('result'), end_time)

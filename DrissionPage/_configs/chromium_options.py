@@ -298,8 +298,7 @@ class ChromiumOptions(object):
         return self.set_argument('--user-agent', user_agent)
 
     def set_proxy(self, proxy):
-        self._proxy = proxy
-        self.proxy_url, self.proxy_usr, self.proxy_pwd = get_proxy_info(proxy)
+        self.proxy_url, self.proxy_usr, self.proxy_pwd, self._proxy = get_proxy_info(proxy)
         return self.set_argument('--proxy-server', self.proxy_url)
 
     def set_load_mode(self, value):
