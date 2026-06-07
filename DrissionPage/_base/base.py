@@ -383,6 +383,7 @@ class Messenger(object):
         self._event_handlers = {}
         self._debug = False
         self._run_func = self._run_cdp_
+        self._enabled = {}
 
     @property
     def _run_cdp(self):
@@ -431,6 +432,20 @@ class Messenger(object):
 
     def _on_disconnect(self):
         pass
+
+    def _enable_domain(self, domain, **kwargs):
+        if domain in self._enabled:
+            self._enabled[domain] += 1
+        else:
+            self._enabled[domain] = 1
+            self._run_cdp(f'{domain}.enable', **kwargs)
+
+    def _disable_domain(self, domain, **kwargs):
+        if domain in self._enabled:
+            self._enabled[domain] -= 1
+            if self._enabled[domain] <= 0:
+                self._run_cdp(f'{domain}.disable', **kwargs)
+                self._enabled.pop(domain, None)
 
     def _set_callback(self, event, callback, immediate=False):
         if callback:

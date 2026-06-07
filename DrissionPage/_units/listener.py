@@ -77,7 +77,7 @@ class Listener(object):
                 raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'res_type',
                                                 ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(res_type)))
 
-    def set_get_ws(self, on_off=True, ws_only=False):
+    def include_ws(self, on_off=True, ws_only=False):
         if ws_only:
             self._targets = False
         self._listen_ws = on_off
@@ -92,7 +92,7 @@ class Listener(object):
             self.set_targets(targets, is_regex, method, res_type)
         self.clear()
         self.resume()
-        self._owner._run_cdp('Network.enable')
+        self._owner._enable_domain('Network')
 
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self.listening:
@@ -154,7 +154,7 @@ class Listener(object):
     def stop(self):
         if self.listening:
             self.pause(clear=True)
-        self._owner._run_cdp('Network.disable')
+        self._owner._disable_domain('Network')
 
     def pause(self, clear=True):
         if self.listening:

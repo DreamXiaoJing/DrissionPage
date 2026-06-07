@@ -59,7 +59,7 @@ class Listener(object):
         """
         ...
 
-    def set_get_ws(self, on_off: bool = True, ws_only: bool = False) -> None:
+    def include_ws(self, on_off: bool = True, ws_only: bool = False) -> None:
         """设置是否监听ws数据
         :param on_off: 是否监听ws数据
         :param ws_only: 是否只监听ws数据，会清空targets设置

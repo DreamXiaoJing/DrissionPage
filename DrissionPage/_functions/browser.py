@@ -196,12 +196,10 @@ def test_connect(ip, port):
 
     def do():
         try:
-            r = s.get(f'http://{ip}:{port}/json', timeout=10, headers={'Connection': 'close'})
-            for tab in r.json():
-                if tab['type'] in ('page', 'webview'):
-                    r.close()
-                    return True
-            r.close()
+            r = s.get(f'http://{ip}:{port}/json/version', timeout=10, headers={'Connection': 'close'})
+            if 'webSocketDebuggerUrl' in r.json():
+                r.close()
+                return True
         except Exception:
             return None
 

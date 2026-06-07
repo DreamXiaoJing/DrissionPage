@@ -91,7 +91,7 @@ class ChromiumBase(BasePage, Messenger):
         if usr:
             self._proxy_usr = usr
             self._proxy_pwd = pwd
-            self._run_cdp('Fetch.enable', handleAuthRequests=True)
+            self._enable_domain('Fetch', handleAuthRequests=True)
             self._set_callback("Fetch.authRequired", self._onAuthRequired)
             self._set_callback("Fetch.requestPaused", self._onRequestPaused)
         else:
@@ -125,8 +125,8 @@ class ChromiumBase(BasePage, Messenger):
         self._driver = self.browser._driver
 
         self._alert = Alert(self._auto_handle_alert)
-        self._run_cdp('Page.enable')
-        self._run_cdp('DOM.enable')
+        self._enable_domain('Page')
+        self._enable_domain('DOM')
         self._run_cdp('Emulation.setFocusEmulationEnabled', enabled=True)
 
         r = self._run_cdp('Page.getFrameTree')
@@ -631,13 +631,15 @@ class ChromiumBase(BasePage, Messenger):
             self._run_cdp_loaded("Storage.clearDataForOrigin", origin="*", storageTypes="all")
 
         if session_storage or local_storage:
-            self._run_cdp_loaded('DOMStorage.enable')
+            self.wait.doc_loaded()
+            self._enable_domain('DOMStorage')
             i = self._run_cdp('Storage.getStorageKeyForFrame', frameId=self._frame_id)['storageKey']
             if session_storage:
                 self._run_cdp('DOMStorage.clear', storageId={'storageKey': i, 'isLocalStorage': False})
             if local_storage:
                 self._run_cdp('DOMStorage.clear', storageId={'storageKey': i, 'isLocalStorage': True})
-            self._run_cdp_loaded('DOMStorage.disable')
+            self.wait.doc_loaded()
+            self._disable_domain('DOMStorage')
 
         if cache:
             self._run_cdp_loaded('Network.clearBrowserCache')
@@ -727,7 +729,7 @@ class ChromiumBase(BasePage, Messenger):
 
     def _Accessibility_enable(self):
         if not self._Accessibility_enabled:
-            self._run_cdp('Accessibility.enable')
+            self._enable_domain('Accessibility')
             self._Accessibility_enabled = True
 
     def _get_status_code(self, **kwargs):
@@ -744,7 +746,7 @@ class ChromiumBase(BasePage, Messenger):
         err = None
         self._is_loading = True
         timeout = timeout if timeout is not None else self.timeouts.page_load
-        self._run_cdp('Network.enable')
+        self._enable_domain('Network')
         self._nav_result = NavResult()
         self._set_callback('Network.responseReceived', self._get_status_code)
         self._set_callback('Network.requestWillBeSent', self._get_request)
@@ -774,6 +776,7 @@ class ChromiumBase(BasePage, Messenger):
             if self._load_mode == 'none':
                 self._remove_callback('Network.responseReceived', self._get_status_code)
                 self._remove_callback('Network.requestWillBeSent', self._get_request)
+                self._disable_domain('Network')
                 return self._nav_result
 
             yu = end_time - perf_counter()
@@ -795,6 +798,7 @@ class ChromiumBase(BasePage, Messenger):
 
         self._remove_callback('Network.responseReceived', self._get_status_code)
         self._remove_callback('Network.requestWillBeSent', self._get_request)
+        self._disable_domain('Network')
         return self._nav_result
 
     def _get_screenshot(self, path=None, name=None, as_bytes=None, as_base64=None,

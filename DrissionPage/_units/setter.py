@@ -180,7 +180,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         return self._cookies_setter
 
     def headers(self, headers):
-        self._owner._run_cdp('Network.enable')
+        self._owner._enable_domain('Network')
         self._owner._run_cdp('Network.setExtraHTTPHeaders', headers=format_headers(headers))
 
     def user_agent(self, ua, platform=None):
@@ -190,7 +190,8 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         self._owner._run_cdp('Emulation.setUserAgentOverride', **keys)
 
     def session_storage(self, item, value):
-        self._owner._run_cdp_loaded('DOMStorage.enable')
+        self._owner.wait.doc_loaded()
+        self._owner._enable_domain('DOMStorage')
         i = self._owner._run_cdp('Storage.getStorageKeyForFrame', frameId=self._owner._frame_id)['storageKey']
         if value is False:
             self._owner._run_cdp('DOMStorage.removeDOMStorageItem',
@@ -198,10 +199,12 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         else:
             self._owner._run_cdp('DOMStorage.setDOMStorageItem', storageId={'storageKey': i, 'isLocalStorage': False},
                                  key=item, value=value)
-        self._owner._run_cdp_loaded('DOMStorage.disable')
+        self._owner.wait.doc_loaded()
+        self._owner._disable_domain('DOMStorage')
 
     def local_storage(self, item, value):
-        self._owner._run_cdp_loaded('DOMStorage.enable')
+        self._owner.wait.doc_loaded()
+        self._owner._enable_domain('DOMStorage')
         i = self._owner._run_cdp('Storage.getStorageKeyForFrame', frameId=self._owner._frame_id)['storageKey']
         if value is False:
             self._owner._run_cdp('DOMStorage.removeDOMStorageItem',
@@ -209,7 +212,8 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         else:
             self._owner._run_cdp('DOMStorage.setDOMStorageItem', storageId={'storageKey': i, 'isLocalStorage': True},
                                  key=item, value=value)
-        self._owner._run_cdp_loaded('DOMStorage.disable')
+        self._owner.wait.doc_loaded()
+        self._owner._disable_domain('DOMStorage')
 
     def upload_files(self, files):
         if not self._owner._upload_list:
@@ -233,7 +237,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         if not isinstance(urls, (list, tuple)):
             raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
                                             ALLOW_TYPE='str, list, tuple', CURR_VAL=urls))
-        self._owner._run_cdp('Network.enable')
+        self._owner._enable_domain('Network')
         self._owner._run_cdp('Network.setBlockedURLs', urls=urls)
 
     def show_trail(self, on_off=True):
