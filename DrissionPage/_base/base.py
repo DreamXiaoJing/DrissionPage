@@ -350,7 +350,7 @@ class BasePage(BaseParser):
         return
 
     @abstractmethod
-    def get(self, url, show_errmsg=False, retry=None, interval=None):
+    def get(self, url, retry=None, interval=None, timeout=None, raise_err=False):
         pass
 
     def _ele(self, locator, timeout=None, index=1, raise_err=None, method=None):

@@ -597,7 +597,7 @@ class WindowSetter(object):
     _owner: ChromiumBase = ...
     _window_id: str = ...
 
-    def __init__(self, owner: Union[ChromiumTab, ChromiumPage]):
+    def __init__(self, owner: ChromiumTab):
         """
         :param owner: Tab或Page对象
         """

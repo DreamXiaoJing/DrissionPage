@@ -120,25 +120,25 @@ class ChromiumTab(ChromiumBase, SessionPage):
     def activate(self):
         self.browser._run_cdp('Target.activateTarget', targetId=self._target_id)
 
-    def get(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
+    def get(self, url, retry=None, interval=None, timeout=None, raise_err=False, **kwargs):
         if self._d_mode:
             if kwargs:
                 raise ValueError(_S._lang.joinn(_S._lang.S_MODE_ONLY, ARGS=", ".join(kwargs.keys())))
-            return self._mode_obj.get(url, show_errmsg, retry, interval, timeout)
+            return self._mode_obj.get(url=url, retry=retry, interval=interval, timeout=timeout, raise_err=raise_err)
 
         if timeout is None:
             timeout = self.timeouts.page_load
-        return self._mode_obj.get(url, show_errmsg, retry, interval, timeout, **kwargs)
+        return self._mode_obj.get(url=url, retry=retry, interval=interval, timeout=timeout,
+                                  raise_err=raise_err, **kwargs)
 
-    def post(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
+    def post(self, url, retry=None, interval=None, timeout=None, raise_err=False, **kwargs):
         if self.mode == 'd':
             self.cookies_to_session()
         if timeout is None:
             kwargs['timeout'] = self.timeouts.page_load
         if self._session is None:
             self._create_session()
-        self._mode_obj.post(url, show_errmsg, retry, interval, **kwargs)
-        return self.response
+        return self._mode_obj.post(url=url, retry=retry, interval=interval, raise_err=raise_err, **kwargs)
 
     def ele(self, locator, index=1, timeout=None):
         return self._mode_obj.ele(locator, index=index, timeout=timeout)

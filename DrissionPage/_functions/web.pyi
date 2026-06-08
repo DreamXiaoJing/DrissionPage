@@ -8,7 +8,8 @@
 from pathlib import Path
 from typing import Union, Optional, Tuple
 
-from requests.sessions import PreparedRequest
+from requests import Response
+from requests.sessions import Request
 from requests.utils import CaseInsensitiveDict
 
 from .._base.base import DrissionElement, BaseParser
@@ -154,7 +155,8 @@ class NavResult(object):
     url: Optional[str] = ...
     status: Union[str, int, None] = ...
     headers: Union[CaseInsensitiveDict, dict, None] = ...
-    request: Union[PreparedRequest, dict, None] = ...
+    request: Union[Request, dict, None] = ...
+    Response: Optional[Response] = ...
 
     @property
     def ok(self) -> Optional[bool]:

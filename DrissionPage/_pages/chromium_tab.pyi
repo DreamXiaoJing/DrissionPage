@@ -153,10 +153,10 @@ class ChromiumTab(ChromiumBase, SessionPage):
 
     def get(self,
             url: str,
-            show_errmsg: bool = False,
             retry: Optional[int] = None,
             interval: Optional[float] = None,
             timeout: Optional[float] = None,
+            raise_err: bool = False,
             params: Optional[dict] = None,
             data: Any = None,
             json: Any = None,
@@ -172,10 +172,10 @@ class ChromiumTab(ChromiumBase, SessionPage):
             cert: Union[str, Tuple[str, str]] = None) -> NavResult:
         """跳转到一个url
         :param url: 目标url
-        :param show_errmsg: 是否显示和抛出异常
         :param retry: 重试次数，为None时使用页面对象retry_times属性值
         :param interval: 重试间隔（秒），为None时使用页面对象retry_interval属性值
         :param timeout: 连接超时时间
+        :param raise_err: 连接失败是否抛出异常
         :param params: url中的参数
         :param data: 携带的数据
         :param json: 要发送的 JSON 数据，会自动设置 Content-Type 为 application/json
@@ -195,10 +195,10 @@ class ChromiumTab(ChromiumBase, SessionPage):
 
     def post(self,
              url: str,
-             show_errmsg: bool = False,
              retry: Optional[int] = None,
              interval: Optional[float] = None,
              timeout: Optional[float] = None,
+             raise_err: bool = False,
              params: Optional[dict] = None,
              data: Any = None,
              json: Any = None,
@@ -214,10 +214,10 @@ class ChromiumTab(ChromiumBase, SessionPage):
              cert: Union[str, Tuple[str, str]] = None) -> Response:
         """用post方式跳转到url
         :param url: 目标url
-        :param show_errmsg: 是否显示和抛出异常
         :param retry: 重试次数，为None时使用页面对象retry_times属性值
         :param interval: 重试间隔（秒），为None时使用页面对象retry_interval属性值
         :param timeout: 连接超时时间
+        :param raise_err: 连接失败是否抛出异常
         :param params: url中的参数
         :param data: 携带的数据
         :param json: 要发送的 JSON 数据，会自动设置 Content-Type 为 application/json
@@ -231,7 +231,7 @@ class ChromiumTab(ChromiumBase, SessionPage):
         :param stream: 是否使用流式传输
         :param verify: 是否验证 SSL 证书
         :param cert: SSL客户端证书文件的路径(.pem格式)，或('cert', 'key')元组
-        :return: 获取到的Response对象
+        :return: NavResult对象
         """
         ...
 

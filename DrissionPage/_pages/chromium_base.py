@@ -415,9 +415,9 @@ class ChromiumBase(BasePage, Messenger):
     def run_async_js(self, script, *args, as_expr=False):
         run_js(self, script, as_expr, 0, args)
 
-    def get(self, url, show_errmsg=False, retry=None, interval=None, timeout=None):
+    def get(self, url, retry=None, interval=None, timeout=None, raise_err=False):
         retry, interval, is_file = self._before_connect(url, retry, interval)
-        r = self._d_connect(self._url, times=retry, interval=interval, show_errmsg=show_errmsg, timeout=timeout)
+        r = self._d_connect(url=self._url, retry=retry, interval=interval, timeout=timeout, raise_err=raise_err)
         self._url_available = r.ok
         return r
 
@@ -742,7 +742,7 @@ class ChromiumBase(BasePage, Messenger):
         if kwargs.get('frameId') == self._frame_id and kwargs.get('type') == 'Document':
             self._nav_result.request = kwargs['request']
 
-    def _d_connect(self, to_url, times=0, interval=1, show_errmsg=False, timeout=None):
+    def _d_connect(self, url, retry, interval, timeout=None, raise_err=False):
         err = None
         self._is_loading = True
         timeout = timeout if timeout is not None else self.timeouts.page_load
@@ -750,11 +750,11 @@ class ChromiumBase(BasePage, Messenger):
         self._nav_result = NavResult()
         self._set_callback('Network.responseReceived', self._get_status_code)
         self._set_callback('Network.requestWillBeSent', self._get_request)
-        for t in range(times + 1):
+        for t in range(retry + 1):
             err = None
             end_time = perf_counter() + timeout
             try:
-                result = self._run_cdp('Page.navigate', frameId=self._frame_id, url=to_url, _timeout=timeout)
+                result = self._run_cdp('Page.navigate', frameId=self._frame_id, url=url, _timeout=timeout)
                 if 'errorText' in result:
                     self._nav_result.status = result['errorText']
                     err = ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR, INFO=result['errorText']))
@@ -763,10 +763,8 @@ class ChromiumBase(BasePage, Messenger):
                 err = TimeoutError(_S._lang.joinn(_S._lang.TIMEOUT_, _S._lang.PAGE_CONNECT, timeout))
 
             if err:
-                if t < times:
+                if t < retry:
                     sleep(interval)
-                    if show_errmsg:
-                        print(f'{_S._lang.RETRY}{t + 1} {to_url}')
                 end_time1 = end_time - perf_counter()
                 while self._ready_state not in ('loading', 'complete') and perf_counter() < end_time1:  # 等待出错信息显示
                     sleep(.01)
@@ -783,18 +781,15 @@ class ChromiumBase(BasePage, Messenger):
             ok = self._wait_loaded(1 if yu <= 0 else yu)
             if not ok:
                 err = TimeoutError(_S._lang.joinn(_S._lang.TIMEOUT_, _S._lang.PAGE_CONNECT, timeout))
-                if t < times:
+                if t < retry:
                     sleep(interval)
-                    if show_errmsg:
-                        print(f'{_S._lang.RETRY}{t + 1} {to_url}')
                 continue
 
             if not err:
                 break
 
-        if err:
-            if show_errmsg:
-                raise err if err is not None else ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR))
+        if err and raise_err:
+            raise err if err is not None else ConnectionError(_S._lang.joinn(_S._lang.CONNECT_ERR))
 
         self._remove_callback('Network.responseReceived', self._get_status_code)
         self._remove_callback('Network.requestWillBeSent', self._get_request)

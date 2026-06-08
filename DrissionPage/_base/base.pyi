@@ -431,7 +431,12 @@ class BasePage(BaseParser):
     def user_agent(self) -> str: ...
 
     @abstractmethod
-    def get(self, url: str, show_errmsg: bool = False, retry: int = None, interval: float = None): ...
+    def get(self,
+            url: str,
+            retry: int = None,
+            interval: float = None,
+            timeout: float = None,
+            raise_err: bool = False): ...
 
     def _ele(self,
              locator,

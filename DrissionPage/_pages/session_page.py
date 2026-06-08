@@ -101,7 +101,7 @@ class SessionPage(BasePage):
     def timeout(self):
         return self._timeout
 
-    def get(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
+    def get(self, url, retry=None, interval=None, timeout=None, raise_err=False, **kwargs):
         retry, interval, is_file = self._before_connect(url.replace('file:///', '', 1), retry, interval)
         if is_file:
             with open(self._url, 'rb') as f:
@@ -114,13 +114,13 @@ class SessionPage(BasePage):
         if timeout is None:
             timeout = self._timeout
         kwargs['timeout'] = timeout
-        return self._s_connect(self._url, 'get', show_errmsg, retry, interval, **kwargs)
+        return self._s_connect(url=self._url, mode='get', retry=retry, interval=interval, raise_err=raise_err, **kwargs)
 
-    def post(self, url, show_errmsg=False, retry=None, interval=None, timeout=None, **kwargs):
+    def post(self, url, retry=None, interval=None, timeout=None, raise_err=False, **kwargs):
         if timeout is None:
             timeout = self._timeout
         kwargs['timeout'] = timeout
-        return self._s_connect(url, 'post', show_errmsg, retry, interval, **kwargs)
+        return self._s_connect(url=url, mode='post', retry=retry, interval=interval, raise_err=raise_err, **kwargs)
 
     def ele(self, locator, index=1, timeout=None):
         return self._ele(locator, index=index, method='ele()')
@@ -166,9 +166,10 @@ class SessionPage(BasePage):
         if self._response is not None:
             self._response.close()
 
-    def _s_connect(self, url, mode, show_errmsg=False, retry=None, interval=None, **kwargs):
+    def _s_connect(self, url, mode, retry=None, interval=None, raise_err=False, **kwargs):
         retry, interval, is_file = self._before_connect(url, retry, interval)
-        self._response = self._make_response(self._url, mode, retry, interval, show_errmsg, **kwargs)
+        self._response = self._make_response(url=self._url, mode=mode, retry=retry, interval=interval,
+                                             raise_err=raise_err, **kwargs)
 
         self._nav_result = NavResult()
         if self._response:
@@ -176,13 +177,14 @@ class SessionPage(BasePage):
             self._nav_result.url = self._response.url
             self._nav_result.headers = self._response.headers
             self._nav_result.request = self._response.request
+            self._nav_result.Response = self._response
 
         self._url_available = self._nav_result.ok
-        if not self._url_available and show_errmsg:
+        if not self._url_available and raise_err:
             raise ConnectionError(_S._lang.joinn(_S._lang.STATUS_CODE_, self._response.status_code))
         return self._nav_result
 
-    def _make_response(self, url, mode='get', retry=None, interval=None, show_errmsg=False, **kwargs):
+    def _make_response(self, url, mode='get', retry=None, interval=None, raise_err=False, **kwargs):
         kwargs = CaseInsensitiveDict(kwargs)
         if 'headers' in kwargs:
             kwargs['headers'] = CaseInsensitiveDict(format_headers(kwargs['headers']))
@@ -233,10 +235,8 @@ class SessionPage(BasePage):
 
             if i < retry:
                 sleep(interval)
-                if show_errmsg:
-                    print(f'{_S._lang.RETRY} {url}')
 
-        if show_errmsg:
+        if raise_err:
             if err:
                 raise err
             elif r is not None:
