@@ -54,22 +54,26 @@ def connect_browser(opt):
     if not user_path:
         user_path = (Path(opt.tmp_path or gettempdir()) / 'DrissionPage'
                      / ('autoPortData' if opt.is_auto_port else 'userData') / f'{port}')
-        if opt.system_user_path:  # 复制
-            src_path = get_edge_user_data_dir() if is_edge else get_sys_Chrome_user_data_dir()
-            try:
-                ensure_del_dir(user_path)
-                copytree(src_path, user_path)
-            except shutilError:
-                ensure_del_dir(user_path)
-                raise RuntimeError(_S._lang.joinn(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
+        if opt.system_user_path:
+            if opt._old_browser:
+                user_path = None
+            else:
+                src_path = get_edge_user_data_dir() if is_edge else get_sys_Chrome_user_data_dir()
+                try:
+                    ensure_del_dir(user_path)
+                    copytree(src_path, user_path)
+                except shutilError:
+                    ensure_del_dir(user_path)
+                    raise RuntimeError(_S._lang.joinn(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
 
         elif opt.is_auto_port or opt._new_env:
             if not ensure_del_dir(user_path):
                 raise RuntimeError(_S._lang.FAILED_TO_DEL_USER_DIR)
 
-        user_path = user_path.resolve()
-        opt.set_user_data_path(user_path)
-        args.append(f'--user-data-dir={user_path}')
+        if user_path:
+            user_path = user_path.resolve()
+            opt.set_user_data_path(user_path)
+            args.append(f'--user-data-dir={user_path}')
 
     else:
         opt._auto_port = None  # 自动端口同时指定了文件夹，结束时不删除文件夹

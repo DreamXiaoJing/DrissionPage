@@ -510,7 +510,7 @@ class ChromiumBase(BasePage, Messenger):
         ...
 
     def get_frame(self,
-                  loc_ind_ele: Union[str, int, tuple, ChromiumFrame, ChromiumElement],
+                  loc_ind_ele: Union[str, int, tuple, ChromiumFrame, ChromiumElement] = 't:iframe',
                   timeout: float = None) -> ChromiumFrame:
         """获取页面中一个frame对象
         :param loc_ind_ele: 定位符、iframe序号、ChromiumFrame对象，序号从1开始，可传入负数获取倒数第几个

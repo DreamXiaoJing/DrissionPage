@@ -51,6 +51,7 @@ class ChromiumOptions(object):
         self._system_user_path = options.get('system_user_path', False)
         self._existing_only = options.get('existing_only', False)
         self._new_env = options.get('new_env', False)
+        self._old_browser = False
         for i in self._arguments:
             if i.startswith('--headless'):
                 self._is_headless = True
@@ -353,8 +354,10 @@ class ChromiumOptions(object):
         self.set_argument('--disk-cache-dir', str(path))
         return self
 
-    def use_system_user_path(self, on_off=True):
+    def use_system_user_path(self, on_off=True, old_ver=False):
         self._system_user_path = on_off
+        if on_off:
+            self._old_browser = old_ver
         return self
 
     def auto_port(self, on_off=True, scope=None):

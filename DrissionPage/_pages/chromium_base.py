@@ -582,7 +582,7 @@ class ChromiumBase(BasePage, Messenger):
             raise RuntimeError(_S._lang.joinn(_S._lang.DICT_TO_NEW_ELE))
         return ele
 
-    def get_frame(self, loc_ind_ele, timeout=None):
+    def get_frame(self, loc_ind_ele='t:iframe', timeout=None):
         timeout = timeout if timeout is not None else self.timeouts.base
         now = perf_counter()
         end_time = now + timeout
