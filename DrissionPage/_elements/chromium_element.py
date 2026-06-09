@@ -186,20 +186,19 @@ class ChromiumElement(DrissionElement):
     def value(self):
         return self.property('value')
 
-    def check(self, uncheck=False, by_js=False):
+    def check(self, checked=True, by_js=False):
         is_checked = self.states.is_checked
         if by_js:
             js = None
-            if is_checked and uncheck:
-                js = 'this.checked=false'
-            elif not is_checked and not uncheck:
-                js = 'this.checked=true'
+            if is_checked and not checked:
+                js = 'this.checked=false;'
+            elif not is_checked and checked:
+                js = 'this.checked=true;'
             if js:
-                self._run_js(js)
-                self._run_js('this.dispatchEvent(new Event("change", {bubbles: true}));')
+                self._run_js(f'{js}this.dispatchEvent(new Event("change", {{bubbles: true}}));')
 
         else:
-            if (is_checked and uncheck) or (not is_checked and not uncheck):
+            if (is_checked and not checked) or (not is_checked and checked):
                 self.click()
 
         return self

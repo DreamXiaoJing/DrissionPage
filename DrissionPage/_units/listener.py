@@ -27,6 +27,7 @@ class Listener(object):
         self._caught = None
         self._request_ids = None
         self._extra_info_ids = None
+        self._ws_info = {}
 
         self.listening = False
         self.tab_id = None
@@ -36,7 +37,6 @@ class Listener(object):
         self._method = {'GET', 'POST'}
         self._res_type = True
         self._listen_ws = False
-        self._ws_info = {}
 
     @property
     def targets(self):
@@ -77,18 +77,11 @@ class Listener(object):
                 raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'res_type',
                                                 ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(res_type)))
 
-    def include_ws(self, on_off=True, ws_only=False):
-        if ws_only:
-            self._targets = False
-        self._listen_ws = on_off
-
-    def start(self, targets=None, is_regex=None, method=None, res_type=None, ws_only=False):
+    def start(self, targets=None, is_regex=None, method=None, res_type=None):
         if targets is not None:
             if is_regex is None:
                 is_regex = False
-        if ws_only:
-            self._targets = False
-        elif targets or is_regex is not None or method or res_type:
+        if targets or is_regex is not None or method or res_type:
             self.set_targets(targets, is_regex, method, res_type)
         self.clear()
         self.resume()
@@ -214,24 +207,35 @@ class Listener(object):
             self.start()
 
     def _init_callback(self):
-        if self._targets:
-            self._owner._set_callback('Network.requestWillBeSent', self._requestWillBeSent)
-            self._owner._set_callback('Network.responseReceived', self._response_received)
-            self._owner._set_callback('Network.loadingFinished', self._loading_finished)
-            self._owner._set_callback('Network.loadingFailed', self._loading_failed)
-            self._owner._set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
-            self._owner._set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
-        if self._listen_ws:
-            self._owner._set_callback('Network.webSocketFrameSent', self._webSocketFrameSent)
-            self._owner._set_callback('Network.webSocketFrameReceived', self._webSocketFrameReceived)
-            self._owner._set_callback('Network.webSocketCreated', self._webSocketCreated)
-            self._owner._set_callback('Network.webSocketHandshakeResponseReceived',
-                                      self._webSocketHandshakeResponseReceived)
-            self._owner._set_callback('Network.webSocketWillSendHandshakeRequest',
-                                      self._webSocketWillSendHandshakeRequest)
-            self._owner._set_callback('Network.webSocketClosed', self._webSocketClosed)
+        # 普通
+        self._owner._set_callback('Network.requestWillBeSent', self._requestWillBeSent)
+        self._owner._set_callback('Network.responseReceived', self._response_received)
+        self._owner._set_callback('Network.loadingFinished', self._loading_finished)
+        self._owner._set_callback('Network.loadingFailed', self._loading_failed)
+        self._owner._set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
+        self._owner._set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
+        # ws
+        self._owner._set_callback('Network.webSocketFrameSent', self._webSocketFrameSent)
+        self._owner._set_callback('Network.webSocketFrameReceived', self._webSocketFrameReceived)
+        self._owner._set_callback('Network.webSocketCreated', self._webSocketCreated)
+        self._owner._set_callback('Network.webSocketHandshakeResponseReceived',
+                                  self._webSocketHandshakeResponseReceived)
+        self._owner._set_callback('Network.webSocketWillSendHandshakeRequest',
+                                  self._webSocketWillSendHandshakeRequest)
+        self._owner._set_callback('Network.webSocketClosed', self._webSocketClosed)
+        # sse
+        self._owner._set_callback('Network.eventSourceMessageReceived', self._eventSourceMessageReceived)
+
+    def _eventSourceMessageReceived(self, **kwargs):
+        # todo: 判断target
+        p = SSEPacket(self, kwargs)
+        i = self._request_ids.get(kwargs['requestId'])
+        if i:
+            p._connect_info = i
+        self._caught.put(p)
 
     def _webSocketFrameSent(self, **kwargs):
+        # todo: 判断target
         p = WebSocketPacket(self, kwargs, True)
         i = self._ws_info.get(kwargs['requestId'])
         if i:
@@ -239,6 +243,7 @@ class Listener(object):
         self._caught.put(p)
 
     def _webSocketFrameReceived(self, **kwargs):
+        # todo: 判断target
         p = WebSocketPacket(self, kwargs, False)
         i = self._ws_info.get(kwargs['requestId'])
         if i:
@@ -273,7 +278,8 @@ class Listener(object):
                 p = self._request_ids.setdefault(rid, DataPacket(self._owner, True))
                 p._raw_request = kwargs
                 if kwargs['request'].get('hasPostData') and not kwargs['request'].get('postData'):
-                    p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData', requestId=rid).get('postData')
+                    p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData',
+                                                            requestId=rid, _ignore=True).get('postData')
 
         elif self._targets:
             rid = kwargs['requestId']
@@ -328,7 +334,7 @@ class Listener(object):
 
             if (packet._raw_request['request'].get('hasPostData')
                     and not packet._raw_request['request'].get('postData')):
-                r = self._owner._run_cdp('Network.getRequestPostData', requestId=rid, _timeout=1)
+                r = self._owner._run_cdp('Network.getRequestPostData', requestId=rid, _timeout=1, _ignore=True)
                 packet._raw_post_data = r.get('postData')
 
         r = self._extra_info_ids.get(kwargs['requestId'])
@@ -606,6 +612,7 @@ class WebSocketConnectInfo(object):
 
 class WebSocketPacket(object):
     type = 'WebSocketPacket'
+    resourceType = 'WebSocket'
 
     def __init__(self, listener, raw_data, is_sent):
         self._listener = listener
@@ -641,3 +648,87 @@ class WebSocketPacket(object):
             else:
                 self._payload = b64decode(payload['payloadData'])
         return self._payload
+
+
+class SSEPacket(object):
+    type = 'SSEPacket'
+    resourceType = 'EventSource'
+
+    def __init__(self, listener, raw_data):
+        self._listener = listener
+        self._raw_data = raw_data
+        self._connect_info = None
+        self._request_id = raw_data['requestId']
+
+    @property
+    def timestamp(self):
+        return self._raw_data['timestamp']
+
+    @property
+    def name(self):
+        return self._raw_data['eventName']
+
+    @property
+    def id(self):
+        return self._raw_data['eventId']
+
+    @property
+    def data(self):
+        return self._raw_data['data']
+
+    @property
+    def connect_info(self):
+        return self._connect_info
+
+
+class MethodSetter(object):
+    def __init__(self, listener):
+        self._listener = listener
+        self._only = Only()
+
+    @property
+    def only(self):
+        return self._only
+
+
+class Only(object):
+    def __init__(self, _all):
+        pass
+
+
+class ResTypeSetter(object):
+    _ALLOW_METHOD = ('GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS', 'PATCH', 'TRACE', 'CONNECT')
+    _ALLOW_TYPE = ('Document', 'Stylesheet', 'Image', 'Media', 'Font', 'Script', 'TextTrack', 'XHR', 'Fetch',
+                   'Prefetch', 'EventSource', 'WebSocket', 'Manifest', 'SignedExchange', 'Ping', 'CSPViolationReport',
+                   'Preflight', 'Other')
+
+    def __init__(self, listener):
+        self._listener = listener
+        self._method = {'GET', 'POST'}
+        self._res_type = {'Document', 'Stylesheet', 'Image', 'Media', 'Font', 'Script', 'TextTrack', 'XHR', 'Fetch',
+                          'Prefetch', 'EventSource', 'WebSocket', 'Manifest', 'SignedExchange', 'Ping',
+                          'CSPViolationReport', 'Preflight', 'Other'}
+
+    def remove_method(self, method):
+        self._method.discard(method)
+
+    def remove_res_type(self, res_type):
+        self._res_type.discard(res_type)
+
+    def only_method(self, method):
+        pass
+
+    def only_res_type(self, res_type):
+        pass
+
+    def add_method(self, method):
+        pass
+
+    def add_res_type(self, res_type):
+        pass
+
+    def all_methods(self):
+        pass
+
+    def all_res_type(self):
+        self._listener

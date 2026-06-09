@@ -25,11 +25,11 @@ class Listener(object):
     _res_type: Union[set, True] = ...
     _caught: Optional[Queue] = ...
     _is_regex: bool = ...
-    _request_ids: Optional[dict] = ...
     _extra_info_ids: Optional[dict] = ...
     _running_requests: int = ...
     _running_targets: int = ...
     _listen_ws: bool = ...
+    _request_ids: Optional[Dict[str, DataPacket]] = ...
     _ws_info: Dict[str, WebSocketConnectInfo] = ...
 
     def __init__(self, owner: ChromiumBase):
@@ -51,18 +51,10 @@ class Listener(object):
         """指定要等待的数据包
         :param targets: 要匹配的数据包url特征，可用list等传入多个，为True时获取所有
         :param is_regex: 设置的target是否正则表达式
-        :param method: 设置监听的请求类型，可指定多个，为True时监听全部
+        :param method: 设置监听的请求类型，可指定多个，为True时监听全部，可选GET, POST, PUT, DELETE, HEAD, OPTIONS, PATCH, TRACE, CONNECT
         :param res_type: 设置监听的资源类型，可指定多个，为True时监听全部，可指定的值有：
         Document, Stylesheet, Image, Media, Font, Script, TextTrack, XHR, Fetch, Prefetch, EventSource, WebSocket,
         Manifest, SignedExchange, Ping, CSPViolationReport, Preflight, Other
-        :return: None
-        """
-        ...
-
-    def include_ws(self, on_off: bool = True, ws_only: bool = False) -> None:
-        """设置是否监听ws数据
-        :param on_off: 是否监听ws数据
-        :param ws_only: 是否只监听ws数据，会清空targets设置
         :return: None
         """
         ...
@@ -71,8 +63,7 @@ class Listener(object):
               targets: Union[str, list, tuple, set, bool, None] = None,
               is_regex: Optional[bool] = None,
               method: Union[str, list, tuple, set, bool, None] = None,
-              res_type: Union[__RES_TYPE__, list, tuple, set, bool, None] = None,
-              ws_only: bool = False) -> None:
+              res_type: Union[__RES_TYPE__, list, tuple, set, bool, None] = None) -> None:
         """拦截目标请求，每次拦截前清空结果
         :param targets: 要匹配的数据包url特征，可用list等传入多个，为True时获取所有
         :param is_regex: 设置的target是否正则表达式，为None时保持原来设置
@@ -80,7 +71,6 @@ class Listener(object):
         :param res_type: 设置监听的资源类型，可指定多个，默认为True时监听全部，为None时保持原来设置，可指定的值有：
         Document, Stylesheet, Image, Media, Font, Script, TextTrack, XHR, Fetch, Prefetch, EventSource, WebSocket,
         Manifest, SignedExchange, Ping, CSPViolationReport, Preflight, Other
-        :param ws_only: 是否只监听ws数据，设为True时前面所有参数无效
         :return: None
         """
         ...
@@ -152,6 +142,8 @@ class Listener(object):
         ...
 
     def _init_callback(self) -> None: ...
+
+    def _eventSourceMessageReceived(self, **kwargs) -> None: ...
 
     def _webSocketFrameSent(self, **kwargs) -> None: ...
 
@@ -489,3 +481,63 @@ class WebSocketPacket(object):
     @property
     def payload(self) -> Union[dict, bytes, str]:
         ...
+
+
+class SSEPacket(object):
+    type: str = ...
+    _listener: Listener = ...
+    _raw_data: dict = ...
+    _connect_info: Optional[DataPacket] = ...
+
+    def __init__(self, listener: Listener, raw_data: dict):
+        """
+        :param listener: Listener对象
+        :param raw_data: 数据包数据
+        """
+        ...
+
+    @property
+    def timestamp(self): ...
+
+    @property
+    def name(self): ...
+
+    @property
+    def id(self): ...
+
+    @property
+    def data(self): ...
+
+    @property
+    def connect_info(self) -> Optional[DataPacket]:
+        ...
+
+
+class TargetsSetter(object):
+    _ALLOW_METHOD = ('GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS', 'PATCH', 'TRACE', 'CONNECT')
+    _ALLOW_TYPE = ('Document', 'Stylesheet', 'Image', 'Media', 'Font', 'Script', 'TextTrack', 'XHR', 'Fetch',
+                   'Prefetch', 'EventSource', 'WebSocket', 'Manifest', 'SignedExchange', 'Ping', 'CSPViolationReport',
+                   'Preflight', 'Other')
+
+    def __init__(self, listener):
+        self._listener = listener
+        self._method = {'GET', 'POST'}
+        self._res_type = {'Document', 'Stylesheet', 'Image', 'Media', 'Font', 'Script', 'TextTrack', 'XHR', 'Fetch',
+                          'Prefetch', 'EventSource', 'WebSocket', 'Manifest', 'SignedExchange', 'Ping',
+                          'CSPViolationReport', 'Preflight', 'Other'}
+
+    def remove_method(self, method):...
+
+    def remove_res_type(self, res_type):...
+
+    def only_method(self, method):...
+
+    def only_res_type(self, res_type):...
+
+    def add_method(self, method):...
+
+    def add_res_type(self, res_type):...
+
+    def all_methods(self):...
+
+    def all_res_type(self):...
