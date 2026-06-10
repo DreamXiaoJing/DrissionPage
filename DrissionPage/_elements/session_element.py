@@ -150,13 +150,9 @@ class SessionElement(DrissionElement):
         return make_session_ele(self, locator, index=index)
 
     def _get_ele_path(self, xpath=True):
-        xpath_absolute_path = self._inner_ele.getroottree().getpath(self._inner_ele)
-        if xpath:
-            return xpath_absolute_path
-        return (xpath_absolute_path.lstrip('/')
-                .replace('/', '>')
-                .replace('[', ':nth-of-type(')
-                .replace(']', ')'))
+        full_xpath = self._inner_ele.getroottree().getpath(self._inner_ele)
+        return (full_xpath if xpath
+                else full_xpath.lstrip('/').replace('/', '>').replace('[', ':nth-of-type(').replace(']', ')'))
 
 
 def make_session_ele(html_or_ele, loc=None, index=1, method=None):

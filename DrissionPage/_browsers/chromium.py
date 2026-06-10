@@ -188,7 +188,11 @@ class Chromium(Messenger):
 
     @property
     def latest_tab(self):
-        return self._get_tab(self._browser_id, id_or_num=self.tab_ids[0], as_id=not _S.singleton_tab_obj)
+        ids = self.tab_ids
+        if ids:
+            return self._get_tab(self._browser_id, id_or_num=ids[0], as_id=not _S.singleton_tab_obj)
+        t = self.new_tab()
+        return t if _S.singleton_tab_obj else t.tab_id
 
     def _tab_ids(self, context_id):
         tabs = [i['targetId'] for i in self._run_cdp('Target.getTargets')['targetInfos']
@@ -304,12 +308,15 @@ class Chromium(Messenger):
             sleep(.01)
 
     def activate_tab(self, id_ind_tab):
-        if isinstance(id_ind_tab, int):
-            id_ind_tab += -1 if id_ind_tab else 1
-            id_ind_tab = self.tab_ids[id_ind_tab]
-        elif isinstance(id_ind_tab, ChromiumTab):
-            id_ind_tab = id_ind_tab.tab_id
-        self._run_cdp('Target.activateTarget', targetId=id_ind_tab)
+        try:
+            if isinstance(id_ind_tab, int):
+                id_ind_tab += -1 if id_ind_tab else 1
+                id_ind_tab = self.tab_ids[id_ind_tab]
+            elif isinstance(id_ind_tab, ChromiumTab):
+                id_ind_tab = id_ind_tab.tab_id
+            self._run_cdp('Target.activateTarget', targetId=id_ind_tab)
+        except (PageDisconnectedError, IndexError):
+            raise RuntimeError(_S._lang.joinn(_S._lang.NO_SUCH_TAB))
 
     def reconnect(self):
         self._disconnect_flag = True
@@ -356,7 +363,6 @@ class Chromium(Messenger):
             return ok if ok else None
 
         if pids:
-            print('sss')
             from psutil import Process
             for pid in pids:
                 try:
@@ -393,18 +399,21 @@ class Chromium(Messenger):
         return sid
 
     def _get_tab(self, context_id, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
+        tab_ids = self.tab_ids
+        if not tab_ids:
+            raise RuntimeError(_S._lang.joinn(_S._lang.NO_TAB))
         if id_or_num is not None:
             if isinstance(id_or_num, int):
-                id_or_num = self.tab_ids[id_or_num - 1 if id_or_num > 0 else id_or_num]
+                id_or_num = tab_ids[id_or_num - 1 if id_or_num > 0 else id_or_num]
             elif isinstance(id_or_num, ChromiumTab):
                 return id_or_num.tab_id if as_id else ChromiumTab(self, id_or_num.tab_id, context_id)
             else:
                 j = self._run_cdp('Target.getTargets')['targetInfos']
                 if id_or_num not in [i['targetId'] for i in j if i['browserContextId'] == context_id]:
-                    raise RuntimeError(_S._lang.joinn(_S._lang.NO_SUCH_TAB, ARG=id_or_num, ALL_TABS=self.tab_ids))
+                    raise RuntimeError(_S._lang.joinn(_S._lang.NO_SUCH_TAB, ARG=id_or_num, ALL_TABS=tab_ids))
 
         elif title == url is None and tab_type == 'page':
-            id_or_num = self.tab_ids[0]
+            id_or_num = tab_ids[0]
 
         else:
             tabs = self._get_tabs(context_id, title=title, url=url, tab_type=tab_type, as_id=True)

@@ -156,6 +156,7 @@ class Listener(object):
             self._owner._set_callback('Network.webSocketHandshakeResponseReceived', None)
             self._owner._set_callback('Network.webSocketWillSendHandshakeRequest', None)
             self._owner._set_callback('Network.webSocketClosed', None)
+            self._owner._set_callback('Network.eventSourceMessageReceived', None)
             self.listening = False
         if clear:
             self.clear()
