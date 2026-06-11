@@ -15,22 +15,13 @@ from requests.structures import CaseInsensitiveDict
 
 from .._functions.settings import Settings as _S
 from .._functions.tools import wait_until
-from ..errors import WaitTimeoutError
+from ..errors import WaitTimeoutError, CDPError
 
 
-class Listener(object):
+class BaseListener(object):
     def __init__(self, owner):
         self._owner = owner
-        self._running_requests = 0
-        self._running_targets = 0
-
-        self._caught = None
-        self._request_ids = None
-        self._extra_info_ids = None
-        self._ws_info = {}
-
         self.listening = False
-        self.tab_id = None
 
         self._urls = True
         self._is_regex = False
@@ -56,6 +47,24 @@ class Listener(object):
             self._res_type_setter = ResTypeSetter(self)
         return self._res_type_setter
 
+    def resume(self):
+        self._init_callback()
+        self.listening = True
+
+
+class Listener(BaseListener):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self._caught = None
+        self._running_requests = 0
+        self._running_targets = 0
+
+        self._request_ids = None
+        self._extra_info_ids = None
+        self._ws_info = {}
+
+        self.tab_id = None
+
     def set_urls(self, urls=True, is_regex=False, targets=None):
         if urls is None and targets is not None:  # 即将废弃
             print('target参数即将废弃，请改用urls')
@@ -76,14 +85,16 @@ class Listener(object):
         if urls is None and targets is not None:  # 即将废弃
             print('target参数即将废弃，请改用urls')
             urls = targets
+
         if urls is not None:
             if is_regex is None:
                 is_regex = False
         if urls or is_regex is not None:
             self.set_urls(urls, is_regex)
         self.clear()
-        self.resume()
-        self._owner._enable_domain('Network')
+        if not self.listening:
+            self.resume()
+            self._owner._enable_domain('Network')
 
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self.listening:
@@ -91,7 +102,7 @@ class Listener(object):
         success = False
         if not timeout:
             while self._owner._messenger_running and self.listening and self._caught.qsize() < count:
-                sleep(.02)
+                sleep(.01)
             success = self._owner._messenger_running
 
         else:
@@ -100,7 +111,7 @@ class Listener(object):
                 if self._caught.qsize() >= count:
                     success = True
                     break
-                sleep(.02)
+                sleep(.01)
 
         if success:
             if count == 1:
@@ -114,6 +125,41 @@ class Listener(object):
                 return False
         else:
             return [self._caught.get_nowait() for _ in range(self._caught.qsize())]
+
+    def wait_browser(self, count=1, timeout=None, fit_count=True, raise_err=None):
+        if not self._owner.browser.listen.listening:
+            raise RuntimeError('sss')
+        success = False
+
+        if not timeout:
+            while (self._owner.browser.listen.listening and
+                   (self._owner.tab_id not in self._owner.browser.listen._caught or
+                    self._owner.browser.listen._caught[self._owner.tab_id].qsize() < count)):
+                sleep(.01)
+            success = self._owner._messenger_running
+
+        else:
+            end = perf_counter() + timeout
+            while self._owner.browser.listen.listening and perf_counter() < end:
+                if (self._owner.tab_id in self._owner.browser.listen._caught and
+                        self._owner.browser.listen._caught[self._owner.tab_id].qsize() >= count):
+                    success = True
+                    break
+                sleep(.01)
+
+        if success:
+            if count == 1:
+                return self._owner.browser.listen._caught[self._owner.tab_id].get_nowait()
+            return [self._owner.browser.listen._caught[self._owner.tab_id].get_nowait() for _ in range(count)]
+
+        if fit_count or not self._owner.browser.listen._caught[self._owner.tab_id].qsize():
+            if raise_err is True or (_S.raise_when_wait_failed is True and raise_err is None):
+                raise WaitTimeoutError(_S._lang.WAITING_FAILED_, _S._lang.DATA_PACKET, timeout)
+            else:
+                return False
+        else:
+            return [self._owner.browser.listen._caught[self._owner.tab_id].get_nowait()
+                    for _ in range(self._owner.browser.listen._caught[self._owner.tab_id].qsize())]
 
     def steps(self, count=None, timeout=None, gap=1):
         if not self.listening:
@@ -142,6 +188,35 @@ class Listener(object):
                 sleep(.03)
             return False
 
+    def browser_steps(self, count=None, timeout=None, gap=1):
+        if not self._owner.browser.listen.listening:
+            raise RuntimeError('sss')
+        caught = 0
+        _caught = self._owner.browser.listen._caught
+        tid = self._owner.tab_id
+        if timeout is None:
+            while self._owner.browser.listen.listening:
+                if tid in _caught and _caught[tid].qsize() >= gap:
+                    yield _caught[tid].get_nowait() if gap == 1 else [_caught[tid].get_nowait() for _ in range(gap)]
+                    if count:
+                        caught += gap
+                        if caught >= count:
+                            return None
+                sleep(.01)
+
+        else:
+            end = perf_counter() + timeout
+            while self._owner.browser.listen.listening and perf_counter() < end:
+                if tid in _caught and _caught[tid].qsize() >= gap:
+                    yield _caught[tid].get_nowait() if gap == 1 else [_caught[tid].get_nowait() for _ in range(gap)]
+                    end = perf_counter() + timeout
+                    if count:
+                        caught += gap
+                        if caught >= count:
+                            return None
+                sleep(.01)
+            return False
+
     def stop(self):
         if self.listening:
             self.pause(clear=True)
@@ -165,10 +240,6 @@ class Listener(object):
             self.listening = False
         if clear:
             self.clear()
-
-    def resume(self):
-        self._init_callback()
-        self.listening = True
 
     def clear(self):
         self._request_ids = {}
@@ -374,6 +445,112 @@ class Listener(object):
     def set_targets(self, targets=True, is_regex=False):  # 即将废弃
         print('set_target参数即将废弃，请改用set_urls')
         self.set_urls(urls=targets, is_regex=is_regex)
+
+
+class BrowserListener(BaseListener):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self._caught = {}
+        self._request_ids = {}
+
+    def set_urls(self, urls=True):
+        if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
+                                            ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(urls)))
+        if urls is True:
+            self._urls = True
+        else:
+            self._urls = {urls} if isinstance(urls, str) else set(urls)
+
+    def start(self, urls=None):
+        if urls is not None:
+            self.set_urls(urls)
+        self.clear()
+        if not self.listening:
+            self.resume()
+            if self._urls is True:
+                self._owner._run_cdp('Fetch.enable',
+                                     patterns=[{'requestStage': 'Request'}, {'requestStage': 'Response'}])
+            else:
+                patterns = []
+                for t in self._urls:
+                    patterns.append({'urlPattern': t, 'requestStage': 'Request'})
+                    patterns.append({'urlPattern': t, 'requestStage': 'Response'})
+                self._owner._run_cdp('Fetch.enable', patterns=patterns)
+
+    def stop(self):
+        if self.listening:
+            self.pause()
+        self._owner._disable_domain('Fetch')
+
+    def pause(self, clear=True):
+        if self.listening:
+            self._owner._set_callback('Fetch.requestPaused', None)
+            self.listening = False
+        if clear:
+            self.clear()
+
+    def clear(self):
+        self._caught = {}
+        self._request_ids = {}
+
+    def _init_callback(self):
+        self._owner._set_callback('Fetch.requestPaused', self._onRequestPaused)
+
+    def _onRequestPaused(self, **kwargs):
+        if ((self._method is not True and kwargs['request']['method'] not in self._method)
+                or (self._res_type is not True and kwargs['resourceType'].upper() not in self._res_type)):
+            if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
+                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'])
+            else:
+                self._owner._run_cdp('Fetch.continueRequest', requestId=kwargs['requestId'])
+            return
+
+        tab_id = self._owner._tabs._frames.get(kwargs['frameId'])
+        while not tab_id:
+            tab_id = self._owner._tabs._frames.get(kwargs['frameId'])
+            sleep(.001)
+
+        if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
+            if kwargs['requestId'] not in self._request_ids:
+                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'])
+                return
+
+            try:
+                body = self._owner._run_cdp('Fetch.getResponseBody', requestId=kwargs['requestId'])
+            except:
+                body = None
+            if body:
+                body = b64decode(body['body']) if body['base64Encoded'] else body['body']
+                try:
+                    body = body.decode('utf-8')
+                except:
+                    pass
+                try:
+                    body = loads(body)
+                except:
+                    pass
+            kwargs['body'] = body
+
+            try:
+                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'])
+            except CDPError:
+                return
+
+            if tab_id not in self._caught:
+                self._caught[tab_id] = Queue(maxsize=0)
+            d = self._request_ids.get(kwargs['requestId'])
+            d._response = kwargs
+            self._caught[tab_id].put(d)
+
+        else:
+            try:
+                d = BrowserDataPacket(tab_id, kwargs)
+                self._request_ids[kwargs['requestId']] = d
+                self._owner._run_cdp('Fetch.continueRequest', requestId=kwargs['requestId'])
+            except:
+                # d.is_failed = True
+                return
 
 
 def in_targets(listener, url, method, res_type):
@@ -752,3 +929,72 @@ class ResTypeSetter(MethodSetter):
 
     def remove_sse(self):
         return self.__getattr__('remove_EventSource')()
+
+
+class BrowserDataPacket(object):
+    def __init__(self, tab_id, data):
+        """
+        :param tab_id: 标签页id
+        :param data: 原始数据
+        """
+        self._raw_data = data
+        self.tab_id = tab_id
+        self._request = None
+        self._response = None
+        self.is_failed = False
+
+    @property
+    def url(self):
+        return self._raw_data['request']['url']
+
+    @property
+    def method(self):
+        return self._raw_data['request']['method']
+
+    @property
+    def frameId(self):
+        return self._raw_data.get('frameId')
+
+    @property
+    def request(self):
+        if self._request is None:
+            self._request = BrowserRequest(self._raw_data['request'])
+        return self._request
+
+    @property
+    def response(self):
+        if self._response is None:
+            self._response = BrowserResponse(self._raw_data.get('responseHeaders', None),
+                                             self._raw_data.get('responseStatusCode', None),
+                                             self._raw_data.get('responseStatusText', None),
+                                             self._raw_data.get('responseErrorReason', None),
+                                             self._raw_data.get('body', None), )
+        return self._response
+
+    @property
+    def resourceType(self):
+        return self._raw_data.get('resourceType')
+
+
+class BrowserRequest(object):
+    def __init__(self, info):
+        self._info = info
+        self._headers = None
+
+    def __getattr__(self, item):
+        return self._info.get(item, None)
+
+    @property
+    def headers(self):
+        if self._headers is None:
+            self._headers = CaseInsensitiveDict(self._info['headers'])
+        return self._headers
+
+
+class BrowserResponse(object):
+    def __init__(self, headers, status_code, status_text, err_reason, body):
+        self.headers = CaseInsensitiveDict(headers)
+        self.statusCode = status_code
+        self.statusText = status_text
+        self.errorReason = err_reason
+        self.body = body

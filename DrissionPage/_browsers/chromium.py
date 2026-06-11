@@ -24,6 +24,7 @@ from .._functions.web import get_proxy_info
 from .._pages.chromium_base import Timeout
 from .._pages.chromium_tab import ChromiumTab
 from .._units.downloader import DownloadManager
+from .._units.listener import BrowserListener
 from .._units.setter import BrowserSetter
 from .._units.states import BrowserStates
 from .._units.waiter import BrowserWaiter
@@ -60,6 +61,7 @@ class Chromium(Messenger):
         self._type = 'Chromium'
         self._browser = self  # 用于Messenger兼容
         self._set = None
+        self._listener = None
         self._wait = None
         self._states = None
         self._timeouts = Timeout(**self._chromium_options.timeouts)
@@ -169,6 +171,12 @@ class Chromium(Messenger):
         if self._set is None:
             self._set = BrowserSetter(self)
         return self._set
+
+    @property
+    def listen(self):
+        if self._listener is None:
+            self._listener = BrowserListener(self)
+        return self._listener
 
     @property
     def states(self):
@@ -384,7 +392,10 @@ class Chromium(Messenger):
         return sid
 
     def _detach(self, session_id):
-        self._run_cdp('Target.detachFromTarget', sessionId=session_id, _timeout=0, _ignore=True)
+        try:
+            self._run_cdp('Target.detachFromTarget', sessionId=session_id, _timeout=0, _ignore=True)
+        except:
+            pass
         self._driver.remove_session_owner(session_id)
 
     def _get_session_id(self, target_id, obj=None):
@@ -463,6 +474,8 @@ class Chromium(Messenger):
         tab_id = kwargs['targetId']
         self._dl_mgr.clear_tab_info(tab_id)
         self._tabs.stop_target(target_id=tab_id)
+        if self._listener:
+            self._listener._caught.pop(tab_id, None)
 
     def _onDetachedFromTarget(self, **kwargs):
         self._tabs.stop_session(kwargs['sessionId'])
@@ -474,6 +487,8 @@ class Chromium(Messenger):
             if self._chromium_options.is_auto_port:
                 ensure_del_dir(self._chromium_options.user_data_path)
         self._stop_messenger()
+        if self._listener:
+            self._listener.listening = False
 
     def _stop(self):
         self._stop_messenger()
