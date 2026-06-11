@@ -32,18 +32,17 @@ class Listener(object):
         self.listening = False
         self.tab_id = None
 
-        self._targets = True
+        self._urls = True
         self._is_regex = False
         self._method = {'GET', 'POST'}
         self._res_type = True
-        self._listen_ws = False
 
         self._method_setter = None
         self._res_type_setter = None
 
     @property
-    def targets(self):
-        return self._targets
+    def urls(self):
+        return self._urls
 
     @property
     def set_method(self):
@@ -57,32 +56,38 @@ class Listener(object):
             self._res_type_setter = ResTypeSetter(self)
         return self._res_type_setter
 
-    def set_targets(self, targets=True, is_regex=False):
-        if targets is not None:
-            if not isinstance(targets, (str, list, tuple, set)) and targets is not True:
-                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'targets',
-                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(targets)))
-            if targets is True:
-                self._targets = True
+    def set_urls(self, urls=True, is_regex=False, targets=None):
+        if urls is None and targets is not None:  # 即将废弃
+            print('target参数即将废弃，请改用urls')
+            urls = targets
+        if urls is not None:
+            if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
+                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
+                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(urls)))
+            if urls is True:
+                self._urls = True
             else:
-                self._targets = {targets} if isinstance(targets, str) else set(targets)
+                self._urls = {urls} if isinstance(urls, str) else set(urls)
 
         if is_regex is not None:
             self._is_regex = is_regex
 
-    def start(self, targets=None, is_regex=None):
-        if targets is not None:
+    def start(self, urls=None, is_regex=None, targets=None):
+        if urls is None and targets is not None:  # 即将废弃
+            print('target参数即将废弃，请改用urls')
+            urls = targets
+        if urls is not None:
             if is_regex is None:
                 is_regex = False
-        if targets or is_regex is not None:
-            self.set_targets(targets, is_regex)
+        if urls or is_regex is not None:
+            self.set_urls(urls, is_regex)
         self.clear()
         self.resume()
         self._owner._enable_domain('Network')
 
     def wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self.listening:
-            raise RuntimeError(_S._lang.joinn(_S._lang.NOT_LISTENING))
+            self.start()
         success = False
         if not timeout:
             while self._owner._messenger_running and self.listening and self._caught.qsize() < count:
@@ -112,7 +117,7 @@ class Listener(object):
 
     def steps(self, count=None, timeout=None, gap=1):
         if not self.listening:
-            raise RuntimeError(_S._lang.joinn(_S._lang.NOT_LISTENING))
+            self.start()
         caught = 0
         if timeout is None:
             while self._owner._messenger_running and self.listening:
@@ -162,8 +167,6 @@ class Listener(object):
             self.clear()
 
     def resume(self):
-        if self.listening:
-            return
         self._init_callback()
         self.listening = True
 
@@ -222,7 +225,7 @@ class Listener(object):
 
     def _eventSourceMessageReceived(self, **kwargs):
         i = self._request_ids.get(kwargs['requestId'])
-        if self._targets is True or i:
+        if self._urls is True or i:
             p = SSEPacket(self._owner, i.target if i else None, kwargs)
             if i:
                 p._connect_info = i
@@ -230,7 +233,7 @@ class Listener(object):
 
     def _webSocketFrameSent(self, **kwargs):
         i = self._ws_info.get(kwargs['requestId'])
-        if self._targets is True or i:
+        if self._urls is True or i:
             p = WebSocketPacket(self._owner, i.target if i else None, kwargs, True)
             if i:
                 p._connect_info = i
@@ -238,7 +241,7 @@ class Listener(object):
 
     def _webSocketFrameReceived(self, **kwargs):
         i = self._ws_info.get(kwargs['requestId'])
-        if self._targets is True or i:
+        if self._urls is True or i:
             p = WebSocketPacket(self._owner, i.target if i else None, kwargs, False)
             if i:
                 p._connect_info = i
@@ -363,14 +366,23 @@ class Listener(object):
             self._caught.put(data_packet)
             self._running_targets -= 1
 
+    @property
+    def targets(self):  # 即将废弃
+        print('target即将废弃，请改用urls')
+        return self._urls
+
+    def set_targets(self, targets=True, is_regex=False):  # 即将废弃
+        print('set_target参数即将废弃，请改用set_urls')
+        self.set_urls(urls=targets, is_regex=is_regex)
+
 
 def in_targets(listener, url, method, res_type):
-    if listener._targets is True:
+    if listener._urls is True:
         if ((listener._method is True or method in listener._method)
                 and (listener._res_type is True or res_type.upper() in listener._res_type)):
             return True
     else:
-        for target in listener._targets:
+        for target in listener._urls:
             if (((listener._is_regex and search(target, url))
                  or (not listener._is_regex and target in url))
                     and (listener._method is True or method in listener._method)

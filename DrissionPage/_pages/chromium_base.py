@@ -43,6 +43,7 @@ class ChromiumBase(BasePage, Messenger):
         BasePage.__init__(self)
         Messenger.__init__(self)
         self._browser = browser
+        self._driver = self.browser._driver
         self._is_loading = None
         self._root_oid = None  # object id
         self._root_nid = None
@@ -122,7 +123,6 @@ class ChromiumBase(BasePage, Messenger):
 
     def _driver_init(self):
         self._is_loading = True
-        self._driver = self.browser._driver
 
         self._alert = Alert(self._auto_handle_alert)
         self._enable_domain('Page')
