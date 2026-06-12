@@ -16,7 +16,7 @@ from requests.structures import CaseInsensitiveDict
 
 from .._functions.settings import Settings as _S
 from .._functions.tools import wait_until
-from ..errors import WaitTimeoutError, CDPError
+from ..errors import WaitTimeoutError
 
 
 class BaseListener(object):
@@ -126,9 +126,10 @@ class Listener(BaseListener):
         else:
             return [self._caught.get_nowait() for _ in range(self._caught.qsize())]
 
-    def wait_browser(self, count=1, timeout=None, fit_count=True, raise_err=None):
+    def browser_wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self._owner.browser.listen.listening:
-            raise RuntimeError('sss')
+            self._owner.browser.listen.start()
+        self._owner._run_cdp('Network.setCacheDisabled', cacheDisabled=True)
         success = False
 
         if not timeout:
@@ -190,7 +191,8 @@ class Listener(BaseListener):
 
     def browser_steps(self, count=None, timeout=None, gap=1):
         if not self._owner.browser.listen.listening:
-            raise RuntimeError('sss')
+            self._owner.browser.listen.start()
+        self._owner._run_cdp('Network.setCacheDisabled', cacheDisabled=True)
         caught = 0
         _caught = self._owner.browser.listen._caught
         tid = self._owner.tab_id
@@ -462,14 +464,30 @@ class BrowserListener(BaseListener):
         if not self.listening:
             self.resume()
             if self._urls is True or self._is_regex:
-                self._owner._run_cdp('Fetch.enable',
-                                     patterns=[{'requestStage': 'Request'}, {'requestStage': 'Response'}])
+                if self._res_type is True:
+                    patterns = [{'requestStage': 'Request'}, {'requestStage': 'Response'}]
+                else:
+                    patterns = []
+                    for m in self._res_type:
+                        patterns.append({'resourceType': m, 'requestStage': 'Request'})
+                        patterns.append({'resourceType': m, 'requestStage': 'Response'})
             else:
                 patterns = []
-                for t in self._urls:
-                    patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Request'})
-                    patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Response'})
-                self._owner._run_cdp('Fetch.enable', patterns=patterns)
+                if self._res_type is True:
+                    for t in self._urls:
+                        patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Request'})
+                        patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Response'})
+                else:
+                    for t in self._urls:
+                        p1 = {'urlPattern': f'*{t}*', 'requestStage': 'Request'}
+                        p2 = {'urlPattern': f'*{t}*', 'requestStage': 'Response'}
+                        for m in self._res_type:
+                            p1['resourceType'] = m
+                            p2['resourceType'] = m
+                            patterns.append(p1)
+                            patterns.append(p2)
+
+            self._owner._enable_domain('Fetch', patterns=patterns)
 
     def stop(self):
         if self.listening:
@@ -491,11 +509,12 @@ class BrowserListener(BaseListener):
         self._owner._set_callback('Fetch.requestPaused', self._onRequestPaused)
 
     def _onRequestPaused(self, **kwargs):
-        if not in_targets(self, kwargs['request']['url'], kwargs['request']['method'], kwargs['resourceType']):
+        target = in_targets(self, kwargs['request']['url'], kwargs['request']['method'], kwargs['resourceType'])
+        if not target:
             if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
-                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'])
+                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
             else:
-                self._owner._run_cdp('Fetch.continueRequest', requestId=kwargs['requestId'])
+                self._owner._run_cdp('Fetch.continueRequest', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
             return
 
         tab_id = self._owner._tabs._frames.get(kwargs['frameId'])
@@ -506,39 +525,32 @@ class BrowserListener(BaseListener):
 
         if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
             if kwargs['requestId'] not in self._request_ids:
-                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'])
+                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
                 return
 
+            body = None
             try:
                 body = self._owner._run_cdp('Fetch.getResponseBody', requestId=kwargs['requestId'])
-            except:
-                body = None
-            if body:
                 body = b64decode(body['body']) if body['base64Encoded'] else body['body']
-                try:
-                    body = body.decode('utf-8')
-                except:
-                    pass
-                try:
-                    body = loads(body)
-                except:
-                    pass
+                body = body.decode('utf-8')
+                body = loads(body)
+            except:
+                pass
             kwargs['body'] = body
 
-            try:
-                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'])
-            except CDPError:
-                return
+            self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
 
             if tab_id not in self._caught:
                 self._caught[tab_id] = Queue(maxsize=0)
             d = self._request_ids.get(kwargs['requestId'])
-            d._response = kwargs
+            d._raw_response = kwargs
+            if 'responseErrorReason' in kwargs:
+                d.is_failed = True
             self._caught[tab_id].put(d)
 
         else:
             try:
-                d = BrowserDataPacket(tab_id, kwargs)
+                d = BrowserDataPacket(tab_id, target, kwargs['request'], kwargs['frameId'])
                 self._request_ids[kwargs['requestId']] = d
                 self._owner._run_cdp('Fetch.continueRequest', requestId=kwargs['requestId'])
             except:
@@ -549,14 +561,14 @@ class BrowserListener(BaseListener):
 def in_targets(listener, url, method, res_type):
     if listener._urls is True:
         if ((listener._method is True or method in listener._method)
-                and (listener._res_type is True or res_type.upper() in listener._res_type)):
+                and (listener._res_type is True or res_type in listener._res_type)):
             return True
     else:
         for target in listener._urls:
             if (((listener._is_regex and search(target, url))
                  or (not listener._is_regex and target in url))
                     and (listener._method is True or method in listener._method)
-                    and (listener._res_type is True or res_type.upper() in listener._res_type)):
+                    and (listener._res_type is True or res_type in listener._res_type)):
                 return target
     return False
 
@@ -739,12 +751,13 @@ class Response(object):
         if self._body is None:
             if self._is_base64_body:
                 self._body = b64decode(self._raw_body)
-
             else:
                 try:
                     self._body = loads(self._raw_body)
                 except (JSONDecodeError, TypeError):
                     self._body = fix_text(self._raw_body)
+                    if self._body and 'event-stream' in self.headers.get('content-type', ''):
+                        self._body = sse2list(self._body)
 
         return self._body
 
@@ -886,17 +899,15 @@ class MethodSetter(object):
     def __getattr__(self, item):
         def _func(only=False):
             if item in self._ALLOW:
-                i = item.upper()
                 if only:
-                    setattr(self._listener, self._ATTR, {i})
+                    setattr(self._listener, self._ATTR, {item})
                 elif getattr(self._listener, self._ATTR) is not True:
-                    getattr(self._listener, self._ATTR).add(i)
+                    getattr(self._listener, self._ATTR).add(item)
                 return self
             elif item in self._REMOVE:
-                i = item.upper()
                 if getattr(self._listener, self._ATTR) is True:
-                    setattr(self._listener, self._ATTR, {i.upper() for i in self._ALLOW})
-                getattr(self._listener, self._ATTR).discard(i[7:])
+                    setattr(self._listener, self._ATTR, {i for i in self._ALLOW})
+                getattr(self._listener, self._ATTR).discard(item[7:])
                 return self
             raise ValueError()
 
@@ -927,43 +938,38 @@ class ResTypeSetter(MethodSetter):
 
 
 class BrowserDataPacket(object):
-    def __init__(self, tab_id, data):
-        """
-        :param tab_id: 标签页id
-        :param data: 原始数据
-        """
-        self._raw_data = data
+    def __init__(self, tab_id, target, raw_request, frame_id):
         self.tab_id = tab_id
+        self.target = target
+        self.is_failed = False
+        self._raw_request = raw_request
+        self._raw_response = None
         self._request = None
         self._response = None
-        self.is_failed = False
+        self._frame_id = frame_id
 
     @property
     def url(self):
-        return self._raw_data['request']['url']
+        return self._raw_request['url']
 
     @property
     def method(self):
-        return self._raw_data['request']['method']
+        return self._raw_request['method']
 
     @property
     def frameId(self):
-        return self._raw_data.get('frameId')
+        return self._frame_id
 
     @property
     def request(self):
         if self._request is None:
-            self._request = BrowserRequest(self._raw_data['request'])
+            self._request = BrowserRequest(self._raw_request)
         return self._request
 
     @property
     def response(self):
         if self._response is None:
-            self._response = BrowserResponse(self._raw_data.get('responseHeaders', None),
-                                             self._raw_data.get('responseStatusCode', None),
-                                             self._raw_data.get('responseStatusText', None),
-                                             self._raw_data.get('responseErrorReason', None),
-                                             self._raw_data.get('body', None), )
+            self._response = BrowserResponse(self._raw_response)
         return self._response
 
     @property
@@ -972,12 +978,13 @@ class BrowserDataPacket(object):
 
 
 class BrowserRequest(object):
-    def __init__(self, info):
-        self._info = info
+    def __init__(self, request):
+        self._request = request
         self._headers = None
+        self._postData = None
 
     def __getattr__(self, item):
-        return self._info.get(item, None)
+        return self._request.get(item)
 
     @property
     def headers(self):
@@ -985,11 +992,46 @@ class BrowserRequest(object):
             self._headers = CaseInsensitiveDict(self._info['headers'])
         return self._headers
 
+    @property
+    def params(self):
+        from urllib.parse import parse_qsl, urlparse
+        return dict(parse_qsl(urlparse(self.url).query, keep_blank_values=True))
+
+    @property
+    def postData(self):
+        if self._postData is None:
+            if self._request.get('postDataEntries'):
+                if len(self._request['postDataEntries']) == 1:
+                    self._postData = loads(b64decode(self._request['postDataEntries'][0]['bytes']).decode())
+                else:
+                    self._postData = [loads(b64decode(d['bytes']).decode()) for d in self._request['postDataEntries']]
+            else:
+                self._postData = False
+        return self._postData
+
 
 class BrowserResponse(object):
-    def __init__(self, headers, status_code, status_text, err_reason, body):
-        self.headers = CaseInsensitiveDict(headers)
-        self.statusCode = status_code
-        self.statusText = status_text
-        self.errorReason = err_reason
-        self.body = body
+    def __init__(self, response):
+        self.headers = CaseInsensitiveDict({i['name']: i['value'] for i in response['responseHeaders']})
+        self.statusCode = response.get('responseStatusCode')
+        self.statusText = response.get('responseStatusText')
+        self.errorReason = response.get('responseErrorReason')
+        self.body = response.get('body')
+        if self.body and 'event-stream' in self.headers.get('content-type', ''):
+            self.body = sse2list(self.body)
+
+
+def sse2list(raw):
+    body = []
+    for data in raw.split('\n\n'):
+        row = {}
+        for d in data.split('\n'):
+            if not d:
+                continue
+            name, value = d.split(': ', 1)
+            try:
+                row[name] = loads(value)
+            except JSONDecodeError:
+                row[name] = value
+        body.append(row)
+    return body
