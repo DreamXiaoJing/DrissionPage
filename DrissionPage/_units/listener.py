@@ -47,6 +47,22 @@ class BaseListener(object):
             self._res_type_setter = ResTypeSetter(self)
         return self._res_type_setter
 
+    def set_urls(self, urls=True, is_regex=False, targets=None):
+        if urls is None and targets is not None:  # 即将废弃
+            print('target参数即将废弃，请改用urls')
+            urls = targets
+        if urls is not None:
+            if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
+                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
+                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(urls)))
+            if urls is True:
+                self._urls = True
+            else:
+                self._urls = {urls} if isinstance(urls, str) else set(urls)
+
+        if is_regex is not None:
+            self._is_regex = is_regex
+
     def resume(self):
         self._init_callback()
         self.listening = True
@@ -65,30 +81,13 @@ class Listener(BaseListener):
 
         self.tab_id = None
 
-    def set_urls(self, urls=True, is_regex=False, targets=None):
-        if urls is None and targets is not None:  # 即将废弃
-            print('target参数即将废弃，请改用urls')
-            urls = targets
-        if urls is not None:
-            if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
-                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
-                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(urls)))
-            if urls is True:
-                self._urls = True
-            else:
-                self._urls = {urls} if isinstance(urls, str) else set(urls)
-
-        if is_regex is not None:
-            self._is_regex = is_regex
-
     def start(self, urls=None, is_regex=None, targets=None):
         if urls is None and targets is not None:  # 即将废弃
             print('target参数即将废弃，请改用urls')
             urls = targets
 
-        if urls is not None:
-            if is_regex is None:
-                is_regex = False
+        if urls is not None and is_regex is None:
+            is_regex = False
         if urls or is_regex is not None:
             self.set_urls(urls, is_regex)
         self.clear()
@@ -453,29 +452,22 @@ class BrowserListener(BaseListener):
         self._caught = {}
         self._request_ids = {}
 
-    def set_urls(self, urls=True):
-        if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
-            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
-                                            ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(urls)))
-        if urls is True:
-            self._urls = True
-        else:
-            self._urls = {urls} if isinstance(urls, str) else set(urls)
-
-    def start(self, urls=None):
-        if urls is not None:
-            self.set_urls(urls)
+    def start(self, urls=None, is_regex=None):
+        if urls is not None and is_regex is None:
+            is_regex = False
+        if urls or is_regex is not None:
+            self.set_urls(urls, is_regex)
         self.clear()
         if not self.listening:
             self.resume()
-            if self._urls is True:
+            if self._urls is True or self._is_regex:
                 self._owner._run_cdp('Fetch.enable',
                                      patterns=[{'requestStage': 'Request'}, {'requestStage': 'Response'}])
             else:
                 patterns = []
                 for t in self._urls:
-                    patterns.append({'urlPattern': t, 'requestStage': 'Request'})
-                    patterns.append({'urlPattern': t, 'requestStage': 'Response'})
+                    patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Request'})
+                    patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Response'})
                 self._owner._run_cdp('Fetch.enable', patterns=patterns)
 
     def stop(self):
@@ -498,8 +490,7 @@ class BrowserListener(BaseListener):
         self._owner._set_callback('Fetch.requestPaused', self._onRequestPaused)
 
     def _onRequestPaused(self, **kwargs):
-        if ((self._method is not True and kwargs['request']['method'] not in self._method)
-                or (self._res_type is not True and kwargs['resourceType'].upper() not in self._res_type)):
+        if not in_targets(self, kwargs['request']['url'], kwargs['request']['method'], kwargs['resourceType']):
             if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
                 self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'])
             else:
@@ -509,6 +500,7 @@ class BrowserListener(BaseListener):
         tab_id = self._owner._tabs._frames.get(kwargs['frameId'])
         while not tab_id:
             tab_id = self._owner._tabs._frames.get(kwargs['frameId'])
+            print('等待')
             sleep(.001)
 
         if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
