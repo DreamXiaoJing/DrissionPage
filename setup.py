@@ -28,7 +28,8 @@ setup(
         'websocket-client',
         'click',
         'tldextract>=3.4.4',
-        'psutil'
+        'psutil',
+        'ftfy'
     ],
     classifiers=[
         "Programming Language :: Python :: 3.6",

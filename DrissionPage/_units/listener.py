@@ -11,6 +11,7 @@ from queue import Queue
 from re import search
 from time import perf_counter, sleep
 
+from ftfy import fix_text
 from requests.structures import CaseInsensitiveDict
 
 from .._functions.settings import Settings as _S
@@ -345,7 +346,7 @@ class Listener(BaseListener):
             rid = kwargs['requestId']
             p = self._request_ids.setdefault(rid, DataPacket(self._owner, target))
             p._raw_request = kwargs
-            if kwargs['request'].get('hasPostData') and not kwargs['request'].get('postData'):
+            if kwargs['request'].get('hasPostData') and not kwargs['request'].get('postDataEntries'):
                 p._raw_post_data = self._owner._run_cdp('Network.getRequestPostData',
                                                         requestId=rid, _ignore=True).get('postData')
         self._extra_info_ids.setdefault(kwargs['requestId'], {})['obj'] = p
@@ -388,7 +389,7 @@ class Listener(BaseListener):
                 packet._base64_body = False
 
             if (packet._raw_request['request'].get('hasPostData')
-                    and not packet._raw_request['request'].get('postData')):
+                    and not packet._raw_request['request'].get('postDataEntries')):
                 r = self._owner._run_cdp('Network.getRequestPostData', requestId=rid, _timeout=1, _ignore=True)
                 packet._raw_post_data = r.get('postData')
 
@@ -684,15 +685,17 @@ class Request(object):
     def postData(self):
         if self._postData is None:
             if self._raw_post_data:
-                postData = self._raw_post_data
-            elif self._request.get('postData'):
-                postData = self._request['postData']
+                try:
+                    self._postData = loads(self._raw_post_data)
+                except (JSONDecodeError, TypeError):
+                    self._postData = self._raw_post_data
+            elif self._request.get('postDataEntries'):
+                if len(self._request['postDataEntries']) == 1:
+                    self._postData = loads(b64decode(self._request['postDataEntries'][0]['bytes']).decode())
+                else:
+                    self._postData = [loads(b64decode(d['bytes']).decode()) for d in self._request['postDataEntries']]
             else:
-                postData = False
-            try:
-                self._postData = loads(postData)
-            except (JSONDecodeError, TypeError):
-                self._postData = postData
+                self._postData = False
         return self._postData
 
     @property
@@ -741,7 +744,7 @@ class Response(object):
                 try:
                     self._body = loads(self._raw_body)
                 except (JSONDecodeError, TypeError):
-                    self._body = self._raw_body
+                    self._body = fix_text(self._raw_body)
 
         return self._body
 
