@@ -6,7 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from queue import Queue
-from typing import Union, List, Iterable, Optional, Literal, Any, Dict
+from typing import Union, List, Iterable, Optional, Literal, Any, Dict, Tuple
 
 from requests.structures import CaseInsensitiveDict
 
@@ -35,10 +35,14 @@ class BaseListener(object):
         ...
 
     @property
-    def set_method(self) -> MethodSetter: ...
+    def set_method(self) -> MethodSetter:
+        """返回用于设置监听method类型的对象"""
+        ...
 
     @property
-    def set_res_type(self) -> ResTypeSetter: ...
+    def set_res_type(self) -> ResTypeSetter:
+        """返回用于设置监听ResourceType的对象"""
+        ...
 
     def set_urls(self,
                  urls: Union[str, list, tuple, set, bool, None] = True,
@@ -50,9 +54,38 @@ class BaseListener(object):
         """
         ...
 
-    def resume(self): ...
+    def start(self,
+              urls: Union[str, list, tuple, set, bool, None] = None,
+              is_regex: Optional[bool] = None) -> None:
+        """拦截目标请求，每次拦截前清空结果
+        :param urls: 要匹配的数据包url特征，可用list等传入多个，为True时获取所有
+        :param is_regex: 设置的target是否正则表达式，为None时保持原来设置
+        :return: None
+        """
+        ...
 
-    def _init_callback(self): ...
+    def resume(self) -> None:
+        """开始监听"""
+        ...
+
+    def _init_callback(self) -> None:
+        """设置处理动作的方法"""
+        ...
+
+    def stop(self) -> None:
+        """停止监听，清空已监听到的列表，释放资源"""
+        ...
+
+    def pause(self, clear: bool = True) -> None:
+        """暂停监听
+        :param clear: 是否清空已获取队列
+        :return: None
+        """
+        ...
+
+    def clear(self) -> None:
+        """清空监听到但还没返回的结果"""
+        ...
 
 
 class Listener(BaseListener):
@@ -67,16 +100,6 @@ class Listener(BaseListener):
     def __init__(self, owner: ChromiumBase):
         """
         :param owner: 页面对象
-        """
-        ...
-
-    def start(self,
-              urls: Union[str, list, tuple, set, bool, None] = None,
-              is_regex: Optional[bool] = None) -> None:
-        """拦截目标请求，每次拦截前清空结果
-        :param urls: 要匹配的数据包url特征，可用list等传入多个，为True时获取所有
-        :param is_regex: 设置的target是否正则表达式，为None时保持原来设置
-        :return: None
         """
         ...
 
@@ -132,21 +155,6 @@ class Listener(BaseListener):
         :param gap: 每接收到多少个数据包返回一次数据
         :return: 用于在接收到监听目标时触发动作的可迭代对象
         """
-        ...
-
-    def stop(self) -> None:
-        """停止监听，清空已监听到的列表，释放资源"""
-        ...
-
-    def pause(self, clear: bool = True) -> None:
-        """暂停监听
-        :param clear: 是否清空已获取队列
-        :return: None
-        """
-        ...
-
-    def clear(self) -> None:
-        """清空监听到但还没返回的结果"""
         ...
 
     def wait_silent(self,
@@ -205,23 +213,14 @@ class BrowserListener(BaseListener):
 
     def __init__(self, owner: Chromium): ...
 
-    def start(self, urls: Union[str, dict, True, None] = None, is_regex: bool = None): ...
+    def _init_callback(self) -> None: ...
 
-    def stop(self): ...
-
-    def pause(self, clear=True): ...
-
-    def clear(self): ...
-
-    def wait(self, count=1, timeout=None, fit_count=True, raise_err=None): ...
-
-    def steps(self, count=None, timeout=None, gap=1): ...
-
-    def _onRequestPaused(self, **kwargs): ...
+    def _onRequestPaused(self, **kwargs) -> None: ...
 
 
-def in_targets(listener: BaseListener, url: str, method: Union[True, str], res_type: Union[True, str]) -> Union[
-    True, str]:
+def in_targets(listener: BaseListener,
+               url: str, method: Union[True, str],
+               res_type: Union[True, str]) -> Union[False, Tuple[Union[True, str], Union[True, str], Union[True, str]]]:
     """返回url是否命中targets
     :param listener: BaseListener对象
     :param url: url
@@ -250,6 +249,7 @@ class DataPacket(object):
     tab_id: str = ...
     target: str = ...
     is_failed: bool = ...
+    timestamp: Optional[float] = ...
     _raw_request: Optional[dict] = ...
     _raw_response: Optional[dict] = ...
     _raw_post_data: Optional[str] = ...
@@ -375,6 +375,11 @@ class Request(object):
         """返回额外数据"""
         ...
 
+    @property
+    def timestamp(self) -> float:
+        """时间戳"""
+        ...
+
 
 class Response(object):
     _data_packet: DataPacket = ...
@@ -383,6 +388,7 @@ class Response(object):
     _is_base64_body: bool = ...
     _body: Union[str, dict, bytes, None, list] = ...
     _headers: Union[dict, CaseInsensitiveDict, None] = ...
+    _timestamp: float = ...
 
     url: str = ...
     status: int = ...
@@ -415,12 +421,14 @@ class Response(object):
                  data_packet: DataPacket,
                  raw_response: dict,
                  raw_body: str,
-                 base64_body: bool):
+                 base64_body: bool,
+                 timestamp: float):
         """
         :param data_packet: DataPacket对象
         :param raw_response: 未处理的response信息
         :param raw_body: 未处理的body
         :param base64_body: body是否base64格式
+        :param timestamp: 时间戳
         """
         ...
 
@@ -442,6 +450,11 @@ class Response(object):
     @property
     def extra_info(self) -> Optional[ResponseExtraInfo]:
         """额外信息"""
+        ...
+
+    @property
+    def timestamp(self) -> float:
+        """时间戳"""
         ...
 
 
@@ -536,17 +549,42 @@ class WebSocketPacket(object):
         ...
 
     @property
-    def connect_info(self) -> Optional[WebSocketConnectInfo]:
-        """返回ws连接信息，没有抓到时返回None"""
+    def timestamp(self) -> float:
+        """时间戳"""
         ...
 
     @property
-    def timestamp(self) -> int:
-        """返回时间戳"""
+    def data(self) -> Union[dict, bytes, str]:
         ...
 
     @property
-    def payload(self) -> Union[dict, bytes, str]:
+    def url(self) -> Optional[str]:
+        """触发数据包的请求的url"""
+        ...
+
+    @property
+    def method(self) -> None:
+        """触发数据包的请求的method"""
+        ...
+
+    @property
+    def frameId(self) -> str:
+        """触发数据包的frame id"""
+        ...
+
+    @property
+    def request(self) -> Optional[dict]:
+        """连接的request信息（如有）"""
+        ...
+
+    @property
+    def response(self) -> Optional[dict]:
+        """连接的response信息（如有）"""
+        ...
+
+    @property
+    def is_failed(self) -> bool:
+        """固定为False"""
         ...
 
 
@@ -567,19 +605,53 @@ class SSEPacket(object):
         ...
 
     @property
-    def timestamp(self): ...
+    def timestamp(self) -> float:
+        """时间戳"""
+        ...
 
     @property
-    def name(self): ...
+    def name(self) -> str:
+        """信息名称"""
+        ...
 
     @property
-    def id(self): ...
+    def id(self) -> int:
+        """服务器保存的id"""
+        ...
 
     @property
-    def data(self): ...
+    def data(self) -> str:
+        """数据包数据"""
+        ...
 
     @property
-    def connect_info(self) -> Optional[DataPacket]:
+    def url(self) -> Optional[str]:
+        """触发数据包的请求的url"""
+        ...
+
+    @property
+    def method(self) -> None:
+        """触发数据包的请求的method"""
+        ...
+
+    @property
+    def frameId(self) -> str:
+        """触发数据包的frame id"""
+        ...
+
+    @property
+    def request(self) -> Optional[dict]:
+        """连接的request信息（如有）"""
+        ...
+
+    @property
+    def response(self) -> Optional[dict]:
+        """连接的response信息（如有）"""
+        ...
+
+    @property
+    def is_failed(self) -> bool:
+        """固定为False"""
         ...
 
 
@@ -723,16 +795,16 @@ class ResTypeSetter(object):
 
 class BrowserDataPacket(object):
     tab_id: str = ...
-    target: str = ...
-    _frame_id: str = ...
+    target: Tuple[Union[True, str], Union[True, str], Union[True, str]] = ...
     _raw_data: dict = ...
-    _raw_response: Optional[dict] = ...
-    _raw_request: dict = ...
     _request: Optional[BrowserRequest] = ...
     _response: Optional[BrowserResponse] = ...
-    is_failed: bool = ...
+    _data: Union[None, str, list, dict] = ...
 
-    def __init__(self, tab_id: str, target: str, raw_request: dict, frame_id: str):
+    def __init__(self,
+                 tab_id: str,
+                 target: Tuple[Union[True, str], Union[True, str], Union[True, str]],
+                 raw_data: dict):
         ...
 
     @property
@@ -761,8 +833,23 @@ class BrowserDataPacket(object):
         ...
 
     @property
+    def data(self) -> Union[None, str, list, dict]:
+        """返回数据"""
+        ...
+
+    @property
     def resourceType(self) -> str:
         """返回资源类型"""
+        ...
+
+    @property
+    def is_failed(self) -> bool:
+        """返回是否连接失败"""
+        ...
+
+    @property
+    def timestamp(self) -> None:
+        """时间戳，固定返回None"""
         ...
 
 
@@ -770,6 +857,7 @@ class BrowserRequest(object):
     _request = ...
     _headers: Optional[CaseInsensitiveDict] = ...
     _postData: Union[False, None, dict, list] = ...
+    method: str = ...
     hasPostData: bool = ...
     urlFragment: str = ...
     mixedContentType: dict = ...
@@ -802,7 +890,12 @@ class BrowserResponse(object):
     statusCode: Optional[int] = ...
     statusText: Optional[str] = ...
     errorReason: Optional[str] = ...
-    body: Union[str, bytes, list] = ...
+    _raw_body: Optional[dict] = ...
+    _body: Union[str, bytes, list, None] = ...
 
     def __init__(self, response: dict):
+        ...
+
+    @property
+    def body(self) -> Union[str, bytes, list, None, dict]:
         ...

@@ -362,6 +362,7 @@ class Listener(BaseListener):
         if request:
             request._raw_response = kwargs['response']
             request._resource_type = kwargs['type']
+            request.timestamp = kwargs['timestamp']
 
     def _responseReceivedExtraInfo(self, **kwargs):
         self._running_requests -= 1
@@ -465,27 +466,22 @@ class BrowserListener(BaseListener):
             self.resume()
             if self._urls is True or self._is_regex:
                 if self._res_type is True:
-                    patterns = [{'requestStage': 'Request'}, {'requestStage': 'Response'}]
+                    patterns = [{'requestStage': 'Response'}]
                 else:
                     patterns = []
                     for m in self._res_type:
-                        patterns.append({'resourceType': m, 'requestStage': 'Request'})
                         patterns.append({'resourceType': m, 'requestStage': 'Response'})
             else:
                 patterns = []
                 if self._res_type is True:
                     for t in self._urls:
-                        patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Request'})
                         patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Response'})
                 else:
                     for t in self._urls:
-                        p1 = {'urlPattern': f'*{t}*', 'requestStage': 'Request'}
-                        p2 = {'urlPattern': f'*{t}*', 'requestStage': 'Response'}
+                        p = {'urlPattern': f'*{t}*', 'requestStage': 'Response'}
                         for m in self._res_type:
-                            p1['resourceType'] = m
-                            p2['resourceType'] = m
-                            patterns.append(p1)
-                            patterns.append(p2)
+                            p['resourceType'] = m
+                            patterns.append(p)
 
             self._owner._enable_domain('Fetch', patterns=patterns)
 
@@ -511,10 +507,7 @@ class BrowserListener(BaseListener):
     def _onRequestPaused(self, **kwargs):
         target = in_targets(self, kwargs['request']['url'], kwargs['request']['method'], kwargs['resourceType'])
         if not target:
-            if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
-                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
-            else:
-                self._owner._run_cdp('Fetch.continueRequest', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
+            self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
             return
 
         tab_id = self._owner._tabs._frames.get(kwargs['frameId'])
@@ -523,53 +516,24 @@ class BrowserListener(BaseListener):
             print('等待')
             sleep(.001)
 
-        if 'responseStatusCode' in kwargs or 'responseErrorReason' in kwargs:
-            if kwargs['requestId'] not in self._request_ids:
-                self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
-                return
-
-            body = None
-            try:
-                body = self._owner._run_cdp('Fetch.getResponseBody', requestId=kwargs['requestId'])
-                body = b64decode(body['body']) if body['base64Encoded'] else body['body']
-                body = body.decode('utf-8')
-                body = loads(body)
-            except:
-                pass
-            kwargs['body'] = body
-
-            self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
-
-            if tab_id not in self._caught:
-                self._caught[tab_id] = Queue(maxsize=0)
-            d = self._request_ids.get(kwargs['requestId'])
-            d._raw_response = kwargs
-            if 'responseErrorReason' in kwargs:
-                d.is_failed = True
-            self._caught[tab_id].put(d)
-
-        else:
-            try:
-                d = BrowserDataPacket(tab_id, target, kwargs['request'], kwargs['frameId'])
-                self._request_ids[kwargs['requestId']] = d
-                self._owner._run_cdp('Fetch.continueRequest', requestId=kwargs['requestId'])
-            except:
-                # d.is_failed = True
-                return
+        body = self._owner._run_cdp('Fetch.getResponseBody', requestId=kwargs['requestId'], _ignore=True)
+        kwargs['body'] = None if 'error' in body else body
+        self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
+        self._caught.setdefault(tab_id, Queue(maxsize=0)).put(BrowserDataPacket(tab_id, target, kwargs))
 
 
 def in_targets(listener, url, method, res_type):
     if listener._urls is True:
         if ((listener._method is True or method in listener._method)
                 and (listener._res_type is True or res_type in listener._res_type)):
-            return True
+            return True, method, res_type
     else:
         for target in listener._urls:
             if (((listener._is_regex and search(target, url))
                  or (not listener._is_regex and target in url))
                     and (listener._method is True or method in listener._method)
                     and (listener._res_type is True or res_type in listener._res_type)):
-                return target
+                return target, method, res_type
     return False
 
 
@@ -593,6 +557,7 @@ class DataPacket(object):
         self.tab_id = tab.tab_id
         self.target = target
         self.is_failed = False
+        self.timestamp = None
 
         self._raw_request = None
         self._raw_post_data = None
@@ -646,8 +611,12 @@ class DataPacket(object):
     @property
     def response(self):
         if self._response is None:
-            self._response = Response(self, self._raw_response, self._raw_body, self._base64_body)
+            self._response = Response(self, self._raw_response, self._raw_body, self._base64_body, self.timestamp)
         return self._response
+
+    @property
+    def data(self):
+        return self.response.body
 
     @property
     def fail_info(self):
@@ -718,15 +687,20 @@ class Request(object):
     def extra_info(self):
         return RequestExtraInfo(self._data_packet._request_extra_info or {})
 
+    @property
+    def timestamp(self):
+        return self._request['timestamp']
+
 
 class Response(object):
-    def __init__(self, data_packet, raw_response, raw_body, base64_body):
+    def __init__(self, data_packet, raw_response, raw_body, base64_body, timestamp):
         self._data_packet = data_packet
         self._response = raw_response
         self._raw_body = raw_body
         self._is_base64_body = base64_body
         self._body = None
         self._headers = None
+        self._timestamp = timestamp
 
     def __getattr__(self, item):
         return self._response.get(item) if self._response else None
@@ -764,6 +738,10 @@ class Response(object):
     @property
     def extra_info(self):
         return ResponseExtraInfo(self._data_packet._response_extra_info or {})
+
+    @property
+    def timestamp(self):
+        return self._timestamp
 
 
 class ExtraInfo(object):
@@ -826,15 +804,11 @@ class WebSocketPacket(object):
         return f'<WebSocketPacket {direction} requestId={self._request_id} timestamp={self.timestamp}>'
 
     @property
-    def connect_info(self):
-        return self._connect_info
-
-    @property
     def timestamp(self):
         return self._raw_data['timestamp']
 
     @property
-    def payload(self):
+    def data(self):
         if self._payload is None:
             payload = self._raw_data['response']
             if payload['opcode'] == 1:
@@ -845,6 +819,30 @@ class WebSocketPacket(object):
             else:
                 self._payload = b64decode(payload['payloadData'])
         return self._payload
+
+    @property
+    def url(self):
+        return self._connect_info.url if self._connect_info else None
+
+    @property
+    def method(self):
+        return None
+
+    @property
+    def frameId(self):
+        return self.tab._frame_id
+
+    @property
+    def request(self):
+        return self._connect_info.request if self._connect_info else None
+
+    @property
+    def response(self):
+        return self._connect_info.response if self._connect_info else None
+
+    @property
+    def is_failed(self):
+        return False
 
 
 class SSEPacket(object):
@@ -879,8 +877,28 @@ class SSEPacket(object):
         return self._raw_data['data']
 
     @property
-    def connect_info(self):
-        return self._connect_info
+    def url(self):
+        return self._connect_info.url if self._connect_info else None
+
+    @property
+    def method(self):
+        return self._connect_info.method if self._connect_info else None
+
+    @property
+    def frameId(self):
+        return self._connect_info.frameId if self._connect_info else self.tab._frame_id
+
+    @property
+    def request(self):
+        return self._connect_info.request if self._connect_info else None
+
+    @property
+    def response(self):
+        return self._connect_info.response if self._connect_info else None
+
+    @property
+    def is_failed(self):
+        return False
 
 
 class MethodSetter(object):
@@ -938,43 +956,56 @@ class ResTypeSetter(MethodSetter):
 
 
 class BrowserDataPacket(object):
-    def __init__(self, tab_id, target, raw_request, frame_id):
+    def __init__(self, tab_id, target, raw_data):
         self.tab_id = tab_id
         self.target = target
-        self.is_failed = False
-        self._raw_request = raw_request
-        self._raw_response = None
+        self._raw_data = raw_data
         self._request = None
         self._response = None
-        self._frame_id = frame_id
+        self._data = None
+
+    def __repr__(self):
+        return f'<BrowserDataRacket url={self.url} target={self.target}>'
 
     @property
     def url(self):
-        return self._raw_request['url']
+        return self._raw_data['request']['url']
 
     @property
     def method(self):
-        return self._raw_request['method']
+        return self.request.method
 
     @property
     def frameId(self):
-        return self._frame_id
+        return self._raw_data['frameId']
 
     @property
     def request(self):
         if self._request is None:
-            self._request = BrowserRequest(self._raw_request)
+            self._request = BrowserRequest(self._raw_data['request'])
         return self._request
 
     @property
     def response(self):
         if self._response is None:
-            self._response = BrowserResponse(self._raw_response)
+            self._response = BrowserResponse(self._raw_data)
         return self._response
+
+    @property
+    def data(self):
+        return self.response.body
 
     @property
     def resourceType(self):
         return self._raw_data.get('resourceType')
+
+    @property
+    def is_failed(self):
+        return 'responseErrorReason' in self._raw_data
+
+    @property
+    def timestamp(self):
+        return None
 
 
 class BrowserRequest(object):
@@ -1012,13 +1043,27 @@ class BrowserRequest(object):
 
 class BrowserResponse(object):
     def __init__(self, response):
-        self.headers = CaseInsensitiveDict({i['name']: i['value'] for i in response['responseHeaders']})
+        self.headers = CaseInsensitiveDict({i['name']: i['value'] for i in response.get('responseHeaders', {})})
         self.statusCode = response.get('responseStatusCode')
         self.statusText = response.get('responseStatusText')
         self.errorReason = response.get('responseErrorReason')
-        self.body = response.get('body')
-        if self.body and 'event-stream' in self.headers.get('content-type', ''):
-            self.body = sse2list(self.body)
+        self._raw_body = response.get('body')
+        self._body = None
+
+    @property
+    def body(self):
+        if self._raw_body and self._body is None:
+            body = None
+            try:
+                body = b64decode(self._raw_body['body']) if self._raw_body['base64Encoded'] else self._raw_body['body']
+                body = body.decode('utf-8')
+                body = loads(body)
+            except:
+                pass
+            if isinstance(body, str) and 'event-stream' in self.headers.get('content-type', ''):
+                body = sse2list(body)
+            self._body = body
+        return self._body
 
 
 def sse2list(raw):
