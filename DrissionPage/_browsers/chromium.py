@@ -410,9 +410,13 @@ class Chromium(Messenger):
         return sid
 
     def _get_tab(self, context_id, id_or_num=None, title=None, url=None, tab_type='page', as_id=False):
-        tab_ids = self.tab_ids
+        tab_ids = [t for t in self._run_cdp('Target.getTargets')['targetInfos'] if t['browserContextId'] == context_id]
+        if not self._ws_only:
+            tab_ids = [t for t in self._driver.get(f'http://{self.address}/json').json()
+                       if t['id'] in [i['targetId'] for i in tab_ids]]
         if not tab_ids:
             raise RuntimeError(_S._lang.joinn(_S._lang.NO_TAB))
+
         if id_or_num is not None:
             if isinstance(id_or_num, int):
                 id_or_num = tab_ids[id_or_num - 1 if id_or_num > 0 else id_or_num]
@@ -445,6 +449,8 @@ class Chromium(Messenger):
             tabs = [t for t in self._driver.get(f'http://{self.address}/json').json()
                     if t['id'] in [i['targetId'] for i in tabs]]
             _id = 'id'
+        if not tabs:
+            raise RuntimeError(_S._lang.joinn(_S._lang.NO_TAB))
 
         if isinstance(tab_type, str):
             tab_type = {tab_type}
@@ -455,8 +461,7 @@ class Chromium(Messenger):
                                             ALLOW_TYPE='set, list, tuple, str, None', CURR_VAL=tab_type))
 
         tabs = [i for i in tabs if ((title is None or title in i['title']) and (url is None or url in i['url'])
-                                    and (tab_type is None or i['type'] in tab_type)
-                                    and i['title'] != 'chrome-extension://neajdppkdcdipfabeoofebfddakdcjhd/audio.html')]
+                                    and (tab_type is None or i['type'] in tab_type))]
 
         return [tab[_id] for tab in tabs] if as_id else [ChromiumTab(self, tab[_id], context_id) for tab in tabs]
 
@@ -536,6 +541,8 @@ def run_browser(options):
             if not ws:
                 ws_only = True
             else:
+                if ws.json()['webSocketDebuggerUrl'].endswith('browser'):
+                    ws_only = True
                 ws.close()
         except:
             ws_only = True
@@ -550,9 +557,11 @@ def run_browser(options):
         ws = s.get(f'http://{options.address}/json/version', headers={'Connection': 'close'}, timeout=2)
         if not ws and not options.ws_address:
             raise BrowserConnectError(_S._lang.BROWSER_CONNECT_ERR2)
-        json = ws.json()
-        browser_id = json['webSocketDebuggerUrl'].split('/')[-1]
-        is_headless = 'headless' in json['User-Agent'].lower()
+        j = ws.json()
+        browser_id = j['webSocketDebuggerUrl'].split('/')[-1]
+        is_headless = 'headless' in j['User-Agent'].lower()
+        if j['webSocketDebuggerUrl'].endswith('browser'):
+            ws_only = True
         ws.close()
         s.close()
     except KeyError:
