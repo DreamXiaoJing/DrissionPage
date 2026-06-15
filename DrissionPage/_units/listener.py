@@ -722,7 +722,7 @@ class Response(object):
 
     @property
     def body(self):
-        if self._body is None:
+        if self._body is None and self._raw_body:
             if self._is_base64_body:
                 self._body = b64decode(self._raw_body)
             else:
@@ -1073,10 +1073,10 @@ def sse2list(raw):
         for d in data.split('\n'):
             if not d:
                 continue
-            name, value = d.split(': ', 1)
+            name, value = d.split(':', 1)
             try:
-                row[name] = loads(value)
+                row[name] = loads(value.strip())
             except JSONDecodeError:
-                row[name] = value
+                row[name] = value.strip()
         body.append(row)
     return body
