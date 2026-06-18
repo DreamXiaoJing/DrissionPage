@@ -48,10 +48,7 @@ class BaseListener(object):
             self._res_type_setter = ResTypeSetter(self)
         return self._res_type_setter
 
-    def set_urls(self, urls=True, is_regex=False, targets=None):
-        if urls is None and targets is not None:  # 即将废弃
-            print('target参数即将废弃，请改用urls')
-            urls = targets
+    def set_urls(self, urls=True, is_regex=False):
         if urls is not None:
             if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
                 raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
@@ -82,11 +79,7 @@ class Listener(BaseListener):
 
         self.tab_id = None
 
-    def start(self, urls=None, is_regex=None, targets=None):
-        if urls is None and targets is not None:  # 即将废弃
-            print('target参数即将废弃，请改用urls')
-            urls = targets
-
+    def start(self, urls=None, is_regex=None):
         if urls is not None and is_regex is None:
             is_regex = False
         if urls or is_regex is not None:
@@ -446,15 +439,6 @@ class Listener(BaseListener):
         if packet:
             self._caught.put(packet)
             self._running_targets -= 1
-
-    @property
-    def targets(self):  # 即将废弃
-        print('target即将废弃，请改用urls')
-        return self._urls
-
-    def set_targets(self, targets=True, is_regex=False):  # 即将废弃
-        print('set_target参数即将废弃，请改用set_urls')
-        self.set_urls(urls=targets, is_regex=is_regex)
 
 
 class BrowserListener(BaseListener):
