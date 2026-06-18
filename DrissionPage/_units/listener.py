@@ -129,7 +129,6 @@ class Listener(BaseListener):
     def browser_wait(self, count=1, timeout=None, fit_count=True, raise_err=None):
         if not self._owner.browser.listen.listening:
             self._owner.browser.listen.start()
-        self._owner._run_cdp('Network.setCacheDisabled', cacheDisabled=True)
         success = False
 
         if not timeout:
@@ -192,7 +191,6 @@ class Listener(BaseListener):
     def browser_steps(self, count=None, timeout=None, gap=1):
         if not self._owner.browser.listen.listening:
             self._owner.browser.listen.start()
-        self._owner._run_cdp('Network.setCacheDisabled', cacheDisabled=True)
         caught = 0
         _caught = self._owner.browser.listen._caught
         tid = self._owner.tab_id
@@ -277,14 +275,14 @@ class Listener(BaseListener):
             self.start()
 
     def _init_callback(self):
-        if self._res_type is True or self._res_type - {'WEBSOCKET'}:
+        if self._res_type is True or self._res_type - {'WebSocket'}:
             self._owner._set_callback('Network.requestWillBeSent', self._requestWillBeSent)
             self._owner._set_callback('Network.responseReceived', self._response_received)
             self._owner._set_callback('Network.loadingFinished', self._loading_finished)
             self._owner._set_callback('Network.loadingFailed', self._loading_failed)
             self._owner._set_callback('Network.requestWillBeSentExtraInfo', self._requestWillBeSentExtraInfo)
             self._owner._set_callback('Network.responseReceivedExtraInfo', self._responseReceivedExtraInfo)
-        if self._res_type is True or 'WEBSOCKET' in self._res_type:
+        if self._res_type is True or 'WebSocket' in self._res_type:
             self._owner._set_callback('Network.webSocketFrameSent', self._webSocketFrameSent)
             self._owner._set_callback('Network.webSocketFrameReceived', self._webSocketFrameReceived)
             self._owner._set_callback('Network.webSocketCreated', self._webSocketCreated)
@@ -293,7 +291,7 @@ class Listener(BaseListener):
             self._owner._set_callback('Network.webSocketWillSendHandshakeRequest',
                                       self._webSocketWillSendHandshakeRequest)
             self._owner._set_callback('Network.webSocketClosed', self._webSocketClosed)
-        if self._res_type is True or 'EVENTSOURCE' in self._res_type:
+        if self._res_type is True or 'EventSource' in self._res_type:
             self._owner._set_callback('Network.eventSourceMessageReceived', self._eventSourceMessageReceived)
 
     def _eventSourceMessageReceived(self, **kwargs):
