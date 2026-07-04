@@ -316,7 +316,7 @@ class Listener(BaseListener):
             self._caught.put(p)
 
     def _webSocketCreated(self, **kwargs):
-        target = in_targets(self, kwargs['url'], True, True)
+        target = in_targets(self, kwargs['url'], 'GET', 'WebSocket')
         if target:
             self._ws_info[kwargs['requestId']] = WebSocketConnectInfo(self._owner, target, kwargs['requestId'],
                                                                       kwargs['url'], kwargs.get('initiator'))
@@ -519,12 +519,11 @@ def in_targets(listener, url, method, res_type):
                 and (listener._res_type is True or res_type in listener._res_type)):
             return True, method, res_type
     else:
-        for target in listener._urls:
-            if (((listener._is_regex and search(target, url))
-                 or (not listener._is_regex and target in url))
+        for u in listener._urls:
+            if (((listener._is_regex and search(u, url)) or (not listener._is_regex and u in url))
                     and (listener._method is True or method in listener._method)
                     and (listener._res_type is True or res_type in listener._res_type)):
-                return target, method, res_type
+                return u, method, res_type
     return False
 
 
