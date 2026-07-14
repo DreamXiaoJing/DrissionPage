@@ -265,7 +265,7 @@ class Chromium(Messenger):
         if context_id:
             kwargs['browserContextId'] = context_id
 
-        if self.states.is_incognito or self.states.is_guest and is_browser:
+        if is_browser and (self.states.is_incognito or self.states.is_guest):
             return _new_tab_by_js(self, url, new_window, context_id)
         else:
             try:

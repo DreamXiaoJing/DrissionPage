@@ -49,17 +49,15 @@ class BaseListener(object):
         return self._res_type_setter
 
     def set_urls(self, urls=True, is_regex=False):
-        if urls is not None:
-            if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
-                raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
-                                                ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(urls)))
-            if urls is True:
-                self._urls = True
-            else:
-                self._urls = {urls} if isinstance(urls, str) else set(urls)
+        if not isinstance(urls, (str, list, tuple, set)) and urls is not True:
+            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_TYPE_, 'urls',
+                                            ALLOW_TYPE='str, list, tuple, set, True', CURR_TYPE=type(urls)))
+        if urls is True:
+            self._urls = True
+        else:
+            self._urls = {urls} if isinstance(urls, str) else set(urls)
 
-        if is_regex is not None:
-            self._is_regex = is_regex
+        self._is_regex = is_regex
 
     def resume(self):
         self._init_callback()
@@ -79,10 +77,8 @@ class Listener(BaseListener):
 
         self.tab_id = None
 
-    def start(self, urls=None, is_regex=None):
-        if urls is not None and is_regex is None:
-            is_regex = False
-        if urls or is_regex is not None:
+    def start(self, urls=None, is_regex=False):
+        if urls is not None:
             self.set_urls(urls, is_regex)
         self.clear()
         if not self.listening:
@@ -447,10 +443,8 @@ class BrowserListener(BaseListener):
         self._caught = {}
         self._request_ids = {}
 
-    def start(self, urls=None, is_regex=None):
-        if urls is not None and is_regex is None:
-            is_regex = False
-        if urls or is_regex is not None:
+    def start(self, urls=None, is_regex=False):
+        if urls is not None:
             self.set_urls(urls, is_regex)
         self.clear()
         if not self.listening:
@@ -517,13 +511,13 @@ def in_targets(listener, url, method, res_type):
     if listener._urls is True:
         if ((listener._method is True or method in listener._method)
                 and (listener._res_type is True or res_type in listener._res_type)):
-            return True, method, res_type
+            return listener._urls, listener._method, listener._res_type
     else:
         for u in listener._urls:
             if (((listener._is_regex and search(u, url)) or (not listener._is_regex and u in url))
                     and (listener._method is True or method in listener._method)
                     and (listener._res_type is True or res_type in listener._res_type)):
-                return u, method, res_type
+                return listener._urls, listener._method, listener._res_type
     return False
 
 
