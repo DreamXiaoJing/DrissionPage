@@ -916,30 +916,36 @@ def do_find_syntax(page, loc, ind):
         page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
         return None
 
+    if ind is None:
+        r = page._run_cdp('DOM.getSearchResults', searchId=searchId, _ignore=True,
+                          fromIndex=0, toIndex=resultCount).get('nodeIds')
+        page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
+        if not r or not r[0]:
+            return None
+        r = make_chromium_eles(page, _ids=r, index=None, id_type='node_id', ele_only=False)
+        return None if r is False else r
+
     r = page._run_cdp('DOM.getSearchResults', searchId=searchId, _ignore=True,
                       fromIndex=0, toIndex=resultCount).get('nodeIds')
     if not r or not r[0]:
+        page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
         return None
-
-    if ind is None:
-        r = make_chromium_eles(page, _ids=r, index=None, id_type='node_id', ele_only=True)
-
-    else:
-        eles = []
-        got = 0
-        for i in r:
-            n = page._run_cdp('DOM.describeNode', _ignore=True, nodeId=i).get('node')
-            if not n:
-                page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
-                return None
-            if n['nodeName'] not in ('#text', '#comment'):
-                eles.append(i)
-                got += 1
-                if (0 < ind == got) or (not ind and got == 1):
-                    break
-        if not got:
+    eles = []
+    got = 0
+    for i in r:
+        n = page._run_cdp('DOM.describeNode', _ignore=True, nodeId=i).get('node')
+        if not n:
+            page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
             return None
-        r = make_chromium_eles(page, _ids=eles, index=ind, id_type='node_id')
+        if n['nodeName'] not in ('#text', '#comment'):
+            eles.append(i)
+            got += 1
+            if (0 < ind == got) or (not ind and got == 1):
+                break
+    if not got:
+        page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
+        return None
+    r = make_chromium_eles(page, _ids=eles, index=ind, id_type='node_id')
 
     page._run_cdp('DOM.discardSearchResults', searchId=searchId, _timeout=0, _ignore=True)
     return None if r is False else r

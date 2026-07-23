@@ -1073,11 +1073,22 @@ def make_chromium_eles(page, _ids, index=1, id_type='obj_id', ele_only=False):
         _ids = (_ids,)
 
     if index is not None:  # 获取一个
+        if not index:
+            index = 1
+        elif index < 0:
+            _ids = _ids[::-1]
+            index = abs(index)
+
+        num = 0
         if ele_only:
             for _id in _ids:
                 tmp = get_node_func(page, _id, ele_only)
-                if tmp is not None:
-                    return tmp
+                if tmp is False:
+                    return False
+                elif tmp is not None:
+                    num += 1
+                    if num == index:
+                        return tmp
             return False
 
         else:
@@ -1089,8 +1100,6 @@ def make_chromium_eles(page, _ids, index=1, id_type='obj_id', ele_only=False):
     else:  # 获取全部
         nodes = ChromiumElementsList(owner=page)
         for _id in _ids:
-            # if _id == 0:
-            #     continue
             tmp = get_node_func(page, _id, ele_only)
             if tmp is False:
                 return False
