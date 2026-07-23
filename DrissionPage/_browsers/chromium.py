@@ -697,7 +697,7 @@ class Tabs(object):
         self.remove_session(session_id)
 
     def stop_target(self, target_id):
-        for session_id in self._targets.get(target_id, set()):
+        for session_id in set(self._targets.get(target_id, set())):
             self.stop_session(session_id)
         self.remove_target(target_id)
 
@@ -707,6 +707,9 @@ class Tabs(object):
         self._objects.clear()
         self._openers.clear()
         self._frames.clear()
+        self._contexts.clear()
+        self._context_newest_tab.clear()
+        self._proxies.clear()
         self._tab_first_session.clear()
 
 
