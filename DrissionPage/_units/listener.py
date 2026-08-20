@@ -16,7 +16,7 @@ from requests.structures import CaseInsensitiveDict
 
 from .._functions.settings import Settings as _S
 from .._functions.tools import wait_until
-from ..errors import BrowserConnectError, PageDisconnectedError, WaitTimeoutError
+from ..errors import PageDisconnectedError, WaitTimeoutError
 
 
 class BaseListener(object):
