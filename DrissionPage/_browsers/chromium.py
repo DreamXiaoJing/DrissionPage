@@ -461,6 +461,10 @@ class Chromium(Messenger):
             self._tabs.add(sid, tab_id, context_id=cid, opener=kwargs['targetInfo'].get('openerId'))
             self._tabs._tab_first_session[tab_id] = sid
             self._tabs.set_newest_tab(cid, tab_id)
+        elif kwargs['targetInfo']['type'] == 'iframe':
+            self._tabs.add_frame(kwargs['targetInfo']['targetId'],
+                                 self._tabs._frames.get(kwargs['targetInfo']['parentFrameId'],
+                                                        kwargs['targetInfo']['parentFrameId']))
 
     def _onTargetDestroyed(self, **kwargs):
         tab_id = kwargs['targetId']

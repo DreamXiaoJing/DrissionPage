@@ -222,9 +222,9 @@ class BrowserListener(BaseListener):
     def _onRequestPaused(self, **kwargs) -> None: ...
 
 
-def in_targets(listener: BaseListener,
-               url: str, method: Union[True, str],
-               res_type: Union[True, str]) -> Union[False, Tuple[Union[True, str], Union[True, str], Union[True, str]]]:
+def is_target(listener: BaseListener,
+              url: str, method: Union[True, str],
+              res_type: Union[True, str]) -> Union[False, Tuple[Union[True, str], Union[True, str], Union[True, str]]]:
     """返回url是否命中targets
     :param listener: BaseListener对象
     :param url: url
