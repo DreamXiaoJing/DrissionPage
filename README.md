@@ -10,8 +10,9 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 
 它的语法简洁而优雅，代码量少，对新手友好。
 
-> <a href="https://www.ipwo.net/?code=OHDQCHF9A" target="_blank"><img src="https://drissionpage.cn/img/ad.jpg"/></a>
-> IPWO 提供的真实住宅 IP，大幅降低被封禁风险。195 + 国家 / 地区精准定位，轻松应对大型爬虫任务。让爬虫更简单，让数据更安全。戳本信息注册可获得有效保护账号的高匿名ip流量。
+> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank"><img src="https://drissionpage.cn/img/ipwo.png"/></a>
+> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank">IPWO 提供全球多个地区的住宅代理 IP，为网页自动化和数据采集项目提供代理网络选择。</a>  
+> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank">对于使用 DrissionPage 的开发者，可根据任务需求配置不同地区的代理，用于网页访问、跨境数据采集、市场调研及自动化测试等场景。</a>
 
 ---
 
@@ -28,16 +29,6 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 python 版本：3.6 及以上
 
 支持浏览器：Chromium 内核浏览器(如 Chrome 和 Edge)，electron 应用
-
----
-
-# 🛠 如何使用
-
-**📖 使用文档：**  [点击查看](https://DrissionPage.cn)
-
-**交流 QQ 群：**  见使用文档
-
-![](https://drissionpage.cn/codes.png)
 
 ---
 
@@ -106,4 +97,4 @@ python 版本：3.6 及以上
 
 如果本项目对您有所帮助，不妨打赏一下作者 ：）
 
-![](https://drissionpage.cn/code2.jpg)
+![](https://drissionpage.cn/img/code.jpg)
