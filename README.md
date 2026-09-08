@@ -10,12 +10,6 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 
 它的语法简洁而优雅，代码量少，对新手友好。
 
-> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank"><img src="https://drissionpage.cn/img/ipwo.png"/></a>
-> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank">IPWO 提供全球多个地区的住宅代理 IP，为网页自动化和数据采集项目提供代理网络选择。</a>  
-> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank">对于使用 DrissionPage 的开发者，可根据任务需求配置不同地区的代理，用于网页访问、跨境数据采集、市场调研及自动化测试等场景。</a>
-
----
-
 官方网站：[https://DrissionPage.cn](https://drissionpage.cn)
 
 项目地址：[gitee](https://gitee.com/g1879/DrissionPage)    |    [github](https://github.com/g1879/DrissionPage)     |    [gitcode](https://gitcode.com/g1879/DrissionPage) 
@@ -24,11 +18,16 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 
 --- 
 
-支持系统：Windows、Linux、Mac
+> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank"><img src="https://drissionpage.cn/img/ipwo.png"/></a>
+> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank">IPWO 提供全球多个地区的住宅代理 IP，为网页自动化和数据采集项目提供代理网络选择。</a>  
+> <a href="https://www.ipwo.net/?ref=giteeg1879" target="_blank">对于使用 DrissionPage 的开发者，可根据任务需求配置不同地区的代理，用于网页访问、跨境数据采集、市场调研及自动化测试等场景。</a>
 
-python 版本：3.6 及以上
+> <a href="https://mangoproxy.com/?utm_source=drissionpage&utm_medium=partner&utm_campaign=drissionpage_github"><img src="https://drissionpage.cn/img/MangoProxy.png"/></a>
+> <a href="https://mangoproxy.com/?utm_source=drissionpage&utm_medium=partner&utm_campaign=drissionpage_github">MangoProxy is a Residential, ISP, Mobile, and Datacenter proxy service designed for professional tasks where stability, speed, and anonymity matter.</a>  
+> <a href="https://mangoproxy.com/?utm_source=drissionpage&utm_medium=partner&utm_campaign=drissionpage_github">DRISSION - 8% off Static ISP Proxies</a>
 
-支持浏览器：Chromium 内核浏览器(如 Chrome 和 Edge)，electron 应用
+> <a href="https://sx.org/c/drisson" target="_blank"><img src="https://drissionpage.cn/img/sxorg.jpg"/></a>
+> <a href="https://sx.org/c/drisson" target="_blank">SX.org 完美适用于数据爬取、自动化与程序开发，保障连接稳定与安全。所有新用户均可享受 3GB 免费试用。提供 24/7 全天候技术支持。</a>
 
 ---
 
