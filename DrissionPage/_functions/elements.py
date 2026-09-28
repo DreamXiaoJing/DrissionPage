@@ -310,7 +310,7 @@ def get_eles(locators, owner, any_one=False, first_ele=True, timeout=10):
                 return True
         return True if all(res.values()) else None
 
-    if is_selenium_loc(locators):
+    if isinstance(locators, str) or is_selenium_loc(locators):
         locators = (locators,)
     res = {loc: None for loc in locators}
     wait_until(do, timeout=timeout)

@@ -8,6 +8,7 @@
 from typing import Union, Tuple, List, Optional
 
 from .._elements.chromium_element import ChromiumElement
+from .._functions.elements import ChromiumElementsList
 
 
 class SelectElement(object):
@@ -34,7 +35,7 @@ class SelectElement(object):
         ...
 
     @property
-    def options(self) -> List[ChromiumElement]:
+    def options(self) -> ChromiumElementsList:
         """返回所有选项元素组成的列表"""
         ...
 
@@ -44,7 +45,7 @@ class SelectElement(object):
         ...
 
     @property
-    def selected_options(self) -> List[ChromiumElement]:
+    def selected_options(self) -> ChromiumElementsList:
         """返回所有被选中的<option>元素列表"""
         ...
 

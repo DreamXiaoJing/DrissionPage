@@ -607,7 +607,7 @@ def get_eles(locators: Union[str, tuple, List[Union[str, tuple]]],
              any_one: bool = False,
              first_ele: bool = True,
              timeout: float = 10) -> Union[Dict[str, ChromiumElement], Dict[str, SessionElement],
-Dict[str, List[ChromiumElement]], Dict[str, List[SessionElement]]]:
+Dict[str, ChromiumElementsList], Dict[str, SessionElementsList]]:
     """传入多个定位符，获取多个ele
     :param locators: 定位符或它们组成的列表
     :param owner: 页面或元素对象

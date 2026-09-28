@@ -5,6 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from .._functions.elements import ChromiumElementsList
 from .._functions.settings import Settings as _S
 from .._functions.tools import wait_until
 
@@ -27,7 +28,8 @@ class SelectElement(object):
 
     @property
     def options(self):
-        return [i for i in self._ele.eles('xpath://option') if not isinstance(i, int)]
+        return ChromiumElementsList(self._ele.owner,
+                                    [i for i in self._ele.eles('xpath://option') if not isinstance(i, int)])
 
     @property
     def selected_option(self):
@@ -35,7 +37,7 @@ class SelectElement(object):
 
     @property
     def selected_options(self):
-        return [x for x in self.options if x.states.is_selected]
+        return ChromiumElementsList(self._ele.owner, [x for x in self.options if x.states.is_selected])
 
     def all(self):
         if not self.is_multi:

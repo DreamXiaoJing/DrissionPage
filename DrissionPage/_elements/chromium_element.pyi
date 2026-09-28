@@ -860,7 +860,7 @@ def find_in_chromium_ele(ele: ChromiumElement,
                          locator: Union[str, Tuple[str, str]],
                          index: Optional[int] = 1,
                          timeout: float = None,
-                         relative: bool = True) -> Union[ChromiumElement, List[ChromiumElement]]:
+                         relative: bool = True) -> Union[ChromiumElement, ChromiumElementsList]:
     """在chromium元素中查找
     :param ele: ChromiumElement对象
     :param locator: 元素定位元组

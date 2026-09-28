@@ -20,7 +20,7 @@ from .._configs.session_options import SessionOptions
 from .._elements.chromium_element import ChromiumElement
 from .._elements.none_element import NoneElement
 from .._elements.session_element import SessionElement
-from .._functions.elements import SessionElementsList
+from .._functions.elements import SessionElementsList, ChromiumElementsList
 from .._functions.web import NavResult
 from .._pages.chromium_frame import ChromiumFrame
 
@@ -42,7 +42,7 @@ class BaseParser(object):
              any_one: bool = True,
              first_ele: bool = True,
              timeout: float = None) -> Union[Dict[str, ChromiumElement], Dict[str, SessionElement],
-    Dict[str, List[ChromiumElement]], Dict[str, List[SessionElement]], Tuple[str, SessionElement],
+    Dict[str, ChromiumElementsList], Dict[str, SessionElementsList], Tuple[str, SessionElement],
     Tuple[str, ChromiumElement]]:
         """传入多个定位符，获取多个ele
         :param locators: 定位符组成的列表
