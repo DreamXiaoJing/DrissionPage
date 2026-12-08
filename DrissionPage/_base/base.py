@@ -9,7 +9,6 @@ from abc import abstractmethod
 from copy import copy
 from pathlib import Path
 from queue import Queue, Empty
-from re import sub
 from threading import Thread
 from urllib.parse import quote
 
@@ -23,6 +22,8 @@ from .._functions.web import format_html
 from .._units.get import DrissionGet
 from .._units.http import Session
 from ..errors import ElementNotFoundError, LocatorError, PageDisconnectedError
+
+_CLEAR_WS = str.maketrans('', '', ' \n\t\r')
 
 
 class BaseParser(object):
@@ -133,7 +134,7 @@ class DrissionElement(BaseElement):
     def texts(self, text_node_only=False):
         texts = self.eles('xpath:/text()') if text_node_only else [x if isinstance(x, str) else x.text
                                                                    for x in self.eles('xpath:./text() | *')]
-        return [format_html(x.strip(' ').rstrip('\n')) for x in texts if x and sub('[\r\n\t ]', '', x) != '']
+        return [format_html(x.strip(' ').rstrip('\n')) for x in texts if x and x.translate(_CLEAR_WS)]
 
     def parent(self, level_or_loc=1, index=1, timeout=None):
         if isinstance(level_or_loc, int):
@@ -191,7 +192,7 @@ class DrissionElement(BaseElement):
 
         loc = f'xpath:./{loc}'
         nodes = self._ele(loc, timeout=timeout, index=None, relative=True)
-        return [e for e in nodes if not (isinstance(e, str) and sub('[ \n\t\r]', '', e) == '')]
+        return [e for e in nodes if not (isinstance(e, str) and not e.translate(_CLEAR_WS))]
 
     def prevs(self, locator='', timeout=None, ele_only=True):
         return self._get_relatives(locator=locator, direction='preceding', timeout=timeout, ele_only=ele_only)
@@ -230,7 +231,7 @@ class DrissionElement(BaseElement):
             index = index if direction == 'following' else -index
         nodes = self._ele(loc, timeout=timeout, index=index, relative=True, raise_err=False)
         if isinstance(nodes, list):
-            nodes = [e for e in nodes if not (isinstance(e, str) and sub('[ \n\t\r]', '', e) == '')]
+            nodes = [e for e in nodes if not (isinstance(e, str) and not e.translate(_CLEAR_WS))]
         return nodes
 
     # ----------------以下属性或方法由后代实现----------------

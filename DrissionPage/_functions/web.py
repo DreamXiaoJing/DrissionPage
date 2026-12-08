@@ -16,6 +16,8 @@ from DrissionRecord.tools import make_valid_name
 from .._functions.settings import Settings as _S
 from .._units.http import CaseInsensitiveDict
 
+_CLEAR_WS = str.maketrans('', '', ' \n\t\r')
+
 
 def get_ele_txt(e):
     # 前面无须换行的元素
@@ -52,7 +54,7 @@ def get_ele_txt(e):
                     str_list.append(el)
 
                 else:
-                    if sub('[ \n\t\r]', '', el) != '':  # 字符除了回车和空格还有其它内容
+                    if el.translate(_CLEAR_WS):  # 字符除了回车和空格还有其它内容
                         txt = el
                         if not pre:
                             txt = txt.replace('\r\n', ' ').replace('\n', ' ')
