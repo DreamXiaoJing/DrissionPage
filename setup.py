@@ -21,9 +21,8 @@ setup(
     zip_safe=False,
     install_requires=[
         'lxml',
-        'requests',
+        'curl_cffi>=0.11',
         'cssselect',
-        'DrissionGet>=1.2.1',
         'DrissionRecord',
         'websocket-client',
         'click',
@@ -37,7 +36,7 @@ setup(
         "Topic :: Utilities",
         # "License :: OSI Approved :: BSD License",
     ],
-    python_requires='>=3.6',
+    python_requires='>=3.8',
     entry_points={
         'console_scripts': [
             'dp = DrissionPage._functions.cli:main',

@@ -8,8 +8,8 @@
 from http.cookiejar import Cookie
 from typing import Union, Optional
 
-from requests import Session
-from requests.cookies import RequestsCookieJar
+from .._units.http import Session
+from http.cookiejar import CookieJar as RequestsCookieJar
 
 from .._browsers.chromium import Chromium
 from .._browsers.chromium_context import ChromiumContext

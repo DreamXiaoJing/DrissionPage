@@ -8,9 +8,7 @@
 from copy import copy
 from pathlib import Path
 
-from requests import Session
-from requests.structures import CaseInsensitiveDict
-
+from .._units.http import CaseInsensitiveDict, DEFAULT_IMPERSONATE, Session
 from .options_manage import OptionsManager
 from .._functions.cookies import cookies_to_tuple, set_session_cookies
 from .._functions.settings import Settings as _S
@@ -49,6 +47,7 @@ class SessionOptions(object):
         self._stream = None
         self._trust_env = None
         self._max_redirects = None
+        self._impersonate = DEFAULT_IMPERSONATE
 
         options = om.session_options
         if options.get('headers') is not None:
@@ -85,6 +84,7 @@ class SessionOptions(object):
         others = om.others
         self._retry_times = others.get('retry_times', 3)
         self._retry_interval = others.get('retry_interval', 2)
+        self._impersonate = others.get('impersonate', DEFAULT_IMPERSONATE) or DEFAULT_IMPERSONATE
 
     def __repr__(self):
         return f'<SessionOptions at {id(self)}>'
@@ -256,6 +256,15 @@ class SessionOptions(object):
         self._sets('max_redirects', times)
         return self
 
+    @property
+    def impersonate(self):
+        return self._impersonate
+
+    def set_impersonate(self, browser):
+        """设置 TLS 指纹伪装目标，传 None 或 False 可关闭伪装。"""
+        self._impersonate = browser or None
+        return self
+
     def _sets(self, arg, val):
         if val is None:
             self.__setattr__(f'_{arg}', None)
@@ -297,6 +306,7 @@ class SessionOptions(object):
         om.set_item('proxies', 'https', self.proxies.get('https', ''))
         om.set_item('others', 'retry_times', self.retry_times)
         om.set_item('others', 'retry_interval', self.retry_interval)
+        om.set_item('others', 'impersonate', self.impersonate or '')
 
         for i in self._del_set:
             if i == 'download_path':
@@ -319,7 +329,7 @@ class SessionOptions(object):
         return session_options_to_dict(self)
 
     def make_session(self):
-        s = Session()
+        s = Session(impersonate=self.impersonate)
         h = CaseInsensitiveDict(self.headers) if self.headers else CaseInsensitiveDict()
 
         if self.cookies:
@@ -336,19 +346,24 @@ class SessionOptions(object):
         return s, h
 
     def from_session(self, session, headers=None):
-        self._headers = CaseInsensitiveDict(copy(session.headers).update(headers)) if headers else session.headers
+        src_headers = CaseInsensitiveDict(copy(dict(session.headers)))
+        if headers:
+            src_headers.update(headers)
+        self._headers = src_headers
         self._cookies = session.cookies
-        self._auth = session.auth
-        self._proxies = session.proxies
-        self._hooks = session.hooks
-        self._params = session.params
-        self._verify = session.verify
-        self._cert = session.cert
-        self._stream = session.stream
-        self._trust_env = session.trust_env
-        self._max_redirects = session.max_redirects
-        if session.adapters:
-            self._adapters = [(k, i) for k, i in session.adapters.items()]
+        self._auth = getattr(session, 'auth', None)
+        self._proxies = getattr(session, 'proxies', None)
+        self._hooks = getattr(session, 'hooks', None)
+        self._params = getattr(session, 'params', None)
+        self._verify = getattr(session, 'verify', None)
+        self._cert = getattr(session, 'cert', None)
+        self._stream = getattr(session, 'stream', None)
+        self._trust_env = getattr(session, 'trust_env', None)
+        self._max_redirects = getattr(session, 'max_redirects', None)
+        self._impersonate = getattr(session, 'impersonate', DEFAULT_IMPERSONATE)
+        adapters = getattr(session, 'adapters', None)
+        if adapters:
+            self._adapters = [(k, i) for k, i in adapters.items()]
         return self
 
 
@@ -361,7 +376,7 @@ def session_options_to_dict(options):
 
     re_dict = dict()
     attrs = ['headers', 'cookies', 'proxies', 'params', 'verify', 'stream', 'trust_env', 'cert',
-             'max_redirects', 'timeout', 'download_path']
+             'max_redirects', 'impersonate', 'timeout', 'download_path']
 
     for attr in attrs:
         val = options.__getattribute__(f'_{attr}')

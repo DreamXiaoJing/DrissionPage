@@ -8,8 +8,8 @@
 from pathlib import Path
 from typing import Union, Optional, Tuple
 
-from requests import Response, PreparedRequest
-from requests.utils import CaseInsensitiveDict
+from curl_cffi.requests.models import Request as PreparedRequest
+from .._units.http import CaseInsensitiveDict, Response
 
 from .._base.base import DrissionElement, BaseParser
 from .._elements.chromium_element import ChromiumElement

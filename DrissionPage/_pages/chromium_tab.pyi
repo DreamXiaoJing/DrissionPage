@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Union, Tuple, Any, Optional, Literal
 
-from requests import Session, Response
+from .._units.http import Response, Session
 
 from .chromium_base import ChromiumBase
 from .chromium_frame import ChromiumFrame

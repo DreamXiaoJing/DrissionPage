@@ -10,7 +10,7 @@ from re import match
 from threading import Lock
 from time import sleep
 
-from requests import Session
+from .._units.http import Session
 
 from .chromium_context import ChromiumContext
 from .._base.base import Messenger
@@ -89,7 +89,7 @@ class Chromium(Messenger):
                 or (self._is_exists and self._chromium_options._new_env)):
             self.quit(3, True)
             connect_browser(self._chromium_options)
-            s = Session()
+            s = Session(impersonate=None)
             s.trust_env = False
             s.keep_alive = False
             ws = s.get(f'http://{self.address}/json/version', headers={'Connection': 'close'})
@@ -526,7 +526,7 @@ def run_browser(options):
         if 'devtools/browser' not in options.ws_address:
             return is_headless, browser_id, None, True, driver, incognito, guest, True
 
-        s = Session()
+        s = Session(impersonate=None)
         s.trust_env = False
         s.keep_alive = False
         try:
@@ -545,7 +545,7 @@ def run_browser(options):
     command_line = connect_browser(options)
     exists = bool(command_line)
     try:
-        s = Session()
+        s = Session(impersonate=None)
         s.trust_env = False
         s.keep_alive = False
         ws = s.get(f'http://{options.address}/json/version', headers={'Connection': 'close'}, timeout=2)

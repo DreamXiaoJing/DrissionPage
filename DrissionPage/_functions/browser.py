@@ -13,7 +13,7 @@ from subprocess import Popen, DEVNULL
 from sys import platform
 from tempfile import gettempdir
 
-from requests import Session
+from .._units.http import Session
 
 from .settings import Settings as _S
 from .tools import port_is_using, PortFinder, ensure_del_dir, wait_until
@@ -194,7 +194,7 @@ def set_flags(opt):
 
 
 def test_connect(ip, port):
-    s = Session()
+    s = Session(impersonate=None)
     s.trust_env = False
     s.keep_alive = False
 

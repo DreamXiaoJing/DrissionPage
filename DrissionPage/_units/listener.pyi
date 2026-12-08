@@ -8,7 +8,7 @@
 from queue import Queue
 from typing import Union, List, Iterable, Optional, Literal, Any, Dict, Tuple
 
-from requests.structures import CaseInsensitiveDict
+from .http import CaseInsensitiveDict
 
 from .._browsers.chromium import Chromium
 from .._pages.chromium_base import ChromiumBase

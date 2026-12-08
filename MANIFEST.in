@@ -3,3 +3,5 @@ include DrissionPage/_functions/suffixes.dat
 include DrissionPage/*.pyi
 include DrissionPage/*/*.py
 include DrissionPage/*/*.pyi
+include DrissionPage/*/*/*.py
+include DrissionPage/*/*/*.pyi

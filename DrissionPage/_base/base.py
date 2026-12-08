@@ -13,9 +13,6 @@ from re import sub
 from threading import Thread
 from urllib.parse import quote
 
-from DrissionGet import DrissionGet
-from requests import Session
-
 from .._configs.session_options import SessionOptions
 from .._elements.none_element import NoneElement
 from .._functions.elements import get_frame, get_eles
@@ -23,6 +20,8 @@ from .._functions.locator import get_loc, quotes_escape
 from .._functions.settings import Settings as _S
 from .._functions.tools import raise_error
 from .._functions.web import format_html
+from .._units.get import DrissionGet
+from .._units.http import Session
 from ..errors import ElementNotFoundError, LocatorError, PageDisconnectedError
 
 

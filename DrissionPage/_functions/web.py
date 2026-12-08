@@ -12,9 +12,9 @@ from re import sub
 from urllib.parse import urlparse, urljoin, urlunparse
 
 from DrissionRecord.tools import make_valid_name
-from requests.structures import CaseInsensitiveDict
 
 from .._functions.settings import Settings as _S
+from .._units.http import CaseInsensitiveDict
 
 
 def get_ele_txt(e):

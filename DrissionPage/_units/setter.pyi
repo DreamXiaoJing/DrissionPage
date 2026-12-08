@@ -8,10 +8,10 @@
 from pathlib import Path
 from typing import Union, Tuple, Literal, Any, Optional
 
-from requests.adapters import HTTPAdapter
-from requests.auth import HTTPBasicAuth
-
 from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
+
+HTTPAdapter = Any  # curl_cffi 无适配器概念，保留类型名兼容
+HTTPBasicAuth = Tuple[str, str]  # curl_cffi 的 auth 为 (user, password) 元组
 from .perm_setter import BrowserPermSetter
 from .scroller import PageScroller
 from .._base.base import BasePage
@@ -186,6 +186,13 @@ class SessionPageSetter(BaseSetter):
     def max_redirects(self, times: Union[int, None]) -> None:
         """设置最大重定向次数
         :param times: 最大重定向次数
+        :return: None
+        """
+        ...
+
+    def impersonate(self, browser: Union[str, None, bool]) -> None:
+        """设置 TLS 指纹伪装目标，传 None 或 False 关闭伪装
+        :param browser: 浏览器指纹标识，如 chrome、chrome136、safari180
         :return: None
         """
         ...

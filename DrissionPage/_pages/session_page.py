@@ -10,11 +10,10 @@ from re import search, DOTALL, IGNORECASE
 from time import sleep
 from urllib.parse import urlparse
 
-from requests import Response
-from requests.structures import CaseInsensitiveDict
 from tldextract import TLDExtract
 
 from .._base.base import BasePage
+from .._units.http import CaseInsensitiveDict, Response, get_apparent_encoding, iter_cookies
 from .._elements.session_element import SessionElement, make_session_ele
 from .._functions.cookies import cookie_to_dict, CookiesList
 from .._functions.settings import Settings as _S
@@ -106,9 +105,10 @@ class SessionPage(BasePage):
         if is_file:
             with open(self._url, 'rb') as f:
                 r = Response()
-                r._content = f.read()
+                r.content = f.read()
                 r.status_code = 200
                 r.url = self._url
+                r.encoding = 'utf-8'
                 self._response = r
             return True
         if timeout is None:
@@ -146,9 +146,10 @@ class SessionPage(BasePage):
                     suffix_list_urls=["https://publicsuffix.org/list/public_suffix_list.dat",
                                       f"file:///{_S.suffixes_list}"]).extract_str(self._session_url)
                 domain = f'{ex_url.domain}.{ex_url.suffix}' if ex_url.suffix else ex_url.domain
-                cookies = tuple(c for c in self.session.cookies if domain in c.domain or c.domain == '')
+                cookies = tuple(c for c in iter_cookies(self.session.cookies)
+                                if domain in c.domain or c.domain == '')
             else:
-                cookies = tuple(c for c in self.session.cookies)
+                cookies = tuple(iter_cookies(self.session.cookies))
 
         if all_info:
             r = CookiesList()
@@ -270,7 +271,7 @@ def set_charset(response):
         if re_result:
             charset = re_result.group(1).decode()
         else:
-            charset = response.apparent_encoding
+            charset = get_apparent_encoding(response.content)
 
         response.encoding = charset
 

@@ -9,15 +9,16 @@ from http.cookiejar import CookieJar, Cookie
 from pathlib import Path
 from typing import Any, Union, Tuple, Optional
 
-from requests import Session
-from requests.adapters import HTTPAdapter
-from requests.auth import HTTPBasicAuth
-from requests.cookies import RequestsCookieJar
-from requests.structures import CaseInsensitiveDict
+from http.cookiejar import CookieJar as RequestsCookieJar
+
+from .._units.http import CaseInsensitiveDict, Session
+
+HTTPAdapter = Any  # curl_cffi 无适配器概念，保留类型名兼容
+HTTPBasicAuth = Tuple[str, str]  # curl_cffi 的 auth 为 (user, password) 元组
 
 
 class SessionOptions(object):
-    """requests的Session对象配置类"""
+    """curl_cffi 会话配置类"""
 
     ini_path: Optional[str] = ...
     _download_path: str = ...
@@ -33,6 +34,7 @@ class SessionOptions(object):
     _stream: Optional[bool] = ...
     _trust_env: Optional[bool] = ...
     _max_redirects: Optional[int] = ...
+    _impersonate: Optional[str] = ...
     _timeout: float = ...
     _del_set: set = ...
     _retry_times: int = ...
@@ -250,6 +252,18 @@ class SessionOptions(object):
     def set_max_redirects(self, times: Union[int, None]) -> SessionOptions:
         """设置最大重定向次数
         :param times: 最大重定向次数
+        :return: 返回当前对象
+        """
+        ...
+
+    @property
+    def impersonate(self) -> Optional[str]:
+        """返回 TLS 指纹伪装目标"""
+        ...
+
+    def set_impersonate(self, browser: Union[str, None, bool]) -> SessionOptions:
+        """设置 TLS 指纹伪装目标，传 None 或 False 关闭伪装
+        :param browser: 浏览器指纹标识，如 chrome、chrome136、safari180
         :return: 返回当前对象
         """
         ...

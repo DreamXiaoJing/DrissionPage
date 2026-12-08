@@ -8,7 +8,7 @@
 from pathlib import Path
 from typing import Union, Tuple, Any, Optional, Literal
 
-from requests import Session
+from .._units.http import Session
 
 from .._base.base import BasePage, Messenger
 from .._base.driver import Driver

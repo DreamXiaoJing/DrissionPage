@@ -8,7 +8,7 @@
 from threading import Thread, Lock
 from typing import Callable, Dict, Optional, Set
 
-from requests import Response
+from .._units.http import Response
 from websocket import WebSocket
 
 from .base import Messenger

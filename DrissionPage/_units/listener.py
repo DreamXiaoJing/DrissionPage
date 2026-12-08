@@ -12,8 +12,8 @@ from re import search
 from time import perf_counter, sleep
 
 from ftfy import fix_text
-from requests.structures import CaseInsensitiveDict
 
+from .http import CaseInsensitiveDict
 from .._functions.settings import Settings as _S
 from .._functions.tools import wait_until
 from ..errors import PageDisconnectedError, WaitTimeoutError

@@ -1,7 +1,6 @@
-requests
+curl_cffi>=0.11
 lxml
 cssselect
-DrissionGet>=1.2.1
 DrissionRecord
 websocket-client
 click

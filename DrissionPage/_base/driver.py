@@ -10,15 +10,12 @@ from queue import Queue, Empty
 from threading import Thread, Lock
 from time import perf_counter, sleep
 
-from requests import Session
-from requests import adapters
 from websocket import (WebSocketTimeoutException, WebSocketConnectionClosedException, create_connection,
                        WebSocketException, WebSocketBadStatusException)
 
 from .._functions.settings import Settings as _S
+from .._units.http import Session
 from ..errors import BrowserConnectError
-
-adapters.DEFAULT_RETRIES = 5
 
 
 class ThreadSafeDict:
@@ -188,7 +185,7 @@ class Driver(object):
 
     @staticmethod
     def get(url):
-        s = Session()
+        s = Session(impersonate=None)
         s.trust_env = False
         s.keep_alive = False
         r = s.get(url, headers={'Connection': 'close'})

@@ -10,9 +10,8 @@ from queue import Queue
 from threading import Thread
 from typing import Union, Tuple, List, Any, Optional, Dict, Callable
 
-from DrissionGet import DrissionGet
-from requests import Session
-from requests.structures import CaseInsensitiveDict
+from .._units.get import DrissionGet
+from .._units.http import CaseInsensitiveDict, Session
 
 from .driver import Driver
 from .._browsers.chromium import Chromium

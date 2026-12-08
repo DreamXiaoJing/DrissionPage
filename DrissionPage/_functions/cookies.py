@@ -77,12 +77,10 @@ def set_session_cookies(session, cookies):
         if cookie['value'] is None:
             cookie['value'] = ''
 
+        # curl_cffi 的 Cookies.set() 只接受 name/value/domain/path/secure，
+        # requests 专属参数（expires/discard/comment 等）需要丢弃
         kwargs = {x: cookie[x] for x in cookie
-                  if x.lower() in ('version', 'port', 'domain', 'path', 'secure',
-                                   'expires', 'discard', 'comment', 'comment_url', 'rest')}
-
-        if 'expiry' in cookie:
-            kwargs['expires'] = cookie['expiry']
+                  if x.lower() in ('domain', 'path', 'secure')}
 
         session.cookies.set(cookie['name'], cookie['value'], **kwargs)
 

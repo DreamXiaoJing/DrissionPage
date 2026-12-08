@@ -8,8 +8,7 @@
 from pathlib import Path
 from typing import Any, Union, Tuple, Optional
 
-from requests import Session, Response
-from requests.structures import CaseInsensitiveDict
+from .._units.http import CaseInsensitiveDict, Response, Session
 
 from .._base.base import BasePage
 from .._configs.session_options import SessionOptions
@@ -21,7 +20,7 @@ from .._units.setter import SessionPageSetter
 
 
 class SessionPage(BasePage):
-    """SessionPage封装了页面操作的常用功能，使用requests来获取、解析网页"""
+    """SessionPage封装了页面操作的常用功能，使用curl_cffi来获取、解析网页"""
     _session_options: Optional[SessionOptions] = ...
     _url: str = ...
     _response: Optional[Response] = ...

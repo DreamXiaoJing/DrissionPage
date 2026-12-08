@@ -8,8 +8,7 @@
 from pathlib import Path
 from time import sleep
 
-from requests.structures import CaseInsensitiveDict
-
+from .http import CaseInsensitiveDict
 from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
 from .perm_setter import BrowserPermSetter
 from .._functions.settings import Settings as _S
@@ -98,6 +97,11 @@ class SessionPageSetter(BaseSetter):
 
     def max_redirects(self, times):
         self._owner.session.max_redirects = times
+
+    def impersonate(self, browser):
+        """设置 TLS 指纹伪装目标，传 None 或 False 关闭伪装。"""
+        self._owner.session.impersonate = browser or None
+        self._owner._session_options.set_impersonate(browser)
 
     def add_adapter(self, url, adapter):
         self._owner.session.mount(url, adapter)
