@@ -207,7 +207,22 @@ def raise_error(result, browser, ignore=None, user=False):
 
 
 def ensure_del_dir(path):
-    if not Path(path).exists():
+    path = Path(path)
+    # 软链接/junction 只删除链接本身，绝不删除它指向的目标目录
+    try:
+        is_link = path.is_symlink()
+        if not is_link and hasattr(path, 'lstat'):
+            st = path.lstat()
+            is_link = bool(getattr(st, 'st_file_attributes', 0) & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT
+    except OSError:
+        is_link = False
+    if is_link:
+        try:
+            path.unlink()
+            return True
+        except OSError:
+            return False
+    if not path.exists():
         return True
     end_time = perf_counter() + 5
     while perf_counter() < end_time:

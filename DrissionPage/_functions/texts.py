@@ -150,6 +150,7 @@ class Texts(object):
     FAILED_TO_GET_SYS_USER_DATA = '获取系统{}用户文件夹路径失败。'
     SYS_BROWSER_ACTIVATED = '系统的{}已开启，请先关闭。'
     FAILED_TO_DEL_USER_DIR = '删除已有的用户文件夹失败，请尝试指定其它路径或端口。'
+    FAILED_TO_CREATE_LINK = '创建用户文件夹软链接失败，请尝试指定其它路径或端口。目标：{}'
 
     # --------- 参数内容 ---------
     ELE_DISPLAYED = '元素显示'
@@ -279,6 +280,7 @@ class English(Texts):
     NEED_FILES_OR_TEXT_ARG = 'At least one of the "files" parameter and the "text" parameter must be entered.'
     FAILED_TO_GET_SYS_USER_DATA = 'Failed to obtain the user data path of {} in the system.'
     SYS_BROWSER_ACTIVATED = 'The {} in the system is already activated. Please turn it off first.'
+    FAILED_TO_CREATE_LINK = 'Failed to create a symlink for the user data folder. Try another path or port. Target: {}'
 
     # --------- 异常信息 ---------
     NO_AVAILABLE_PORT_FOUND = 'No available port found.'

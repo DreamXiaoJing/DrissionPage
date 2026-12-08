@@ -8,8 +8,7 @@
 from json import load, dump, JSONDecodeError
 from os import environ, path as os_path, pathsep, X_OK, access
 from pathlib import Path
-from shutil import copytree, Error as shutilError
-from subprocess import Popen, DEVNULL
+from subprocess import Popen, DEVNULL, run as subprocess_run
 from sys import platform
 from tempfile import gettempdir
 
@@ -59,19 +58,18 @@ def connect_browser(opt):
                 user_path = None
             else:
                 src_path = get_edge_user_data_dir() if is_edge else get_sys_Chrome_user_data_dir()
-                try:
+                ensure_del_dir(user_path)
+                if not make_dir_link(src_path, user_path):
                     ensure_del_dir(user_path)
-                    copytree(src_path, user_path)
-                except shutilError:
-                    ensure_del_dir(user_path)
-                    raise RuntimeError(_S._lang.joinn(_S._lang.SYS_BROWSER_ACTIVATED, 'edge' if is_edge else 'Chrome'))
+                    raise RuntimeError(_S._lang.joinn(_S._lang.FAILED_TO_CREATE_LINK, str(src_path)))
 
         elif opt.is_auto_port or opt._new_env:
             if not ensure_del_dir(user_path):
                 raise RuntimeError(_S._lang.FAILED_TO_DEL_USER_DIR)
 
         if user_path:
-            user_path = user_path.resolve()
+            # 不能 resolve()：软链接会被解析成系统原目录，退出清理时会误删真实数据
+            user_path = user_path.absolute()
             opt.set_user_data_path(user_path)
             args.append(f'--user-data-dir={user_path}')
 
@@ -210,6 +208,33 @@ def test_connect(ip, port):
     res = wait_until(do, timeout=_S.browser_connect_timeout)
     s.close()
     return True if res else False
+
+
+def make_dir_link(src, dst) -> bool:
+    """创建指向 src 的目录软链接 dst。
+
+    Windows 优先用 junction（无需管理员权限）；失败再尝试 os.symlink。
+    其他平台直接用 os.symlink。
+    :param src: 目标目录
+    :param dst: 要创建的链接路径
+    :return: 是否创建成功
+    """
+    src, dst = Path(src), Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    ensure_del_dir(dst)
+
+    if platform.lower().startswith('win'):
+        # junction 对目录稳定，且不需要管理员权限
+        r = subprocess_run(['cmd', '/c', 'mklink', '/J', str(dst), str(src)],
+                           capture_output=True, shell=False)
+        if r.returncode == 0 and dst.is_dir():
+            return True
+
+    try:
+        dst.symlink_to(src, target_is_directory=True)
+        return dst.is_dir()
+    except (OSError, NotImplementedError):
+        return False
 
 
 def _run_browser(port, path: str, args) -> Popen:
