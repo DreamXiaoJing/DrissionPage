@@ -6,7 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
-from typing import Union, Tuple, Literal, Any, Optional
+from typing import Union, Tuple, Literal, Any, Optional, Callable
 
 from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
 
@@ -303,6 +303,7 @@ class BrowserSetter(BrowserContextSetter, BrowserBaseSetter):
 
 
 class ChromiumBaseSetter(BrowserBaseSetter):
+    _fulfill_callback: Optional[Callable] = ...
     _owner: ChromiumBase = ...
     _mouse_trail: bool = ...
 
@@ -329,6 +330,23 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         """为当前tab设置user agent，只在当前tab有效
         :param ua: user agent字符串
         :param platform: platform字符串
+        :return: None
+        """
+        ...
+
+    def fulfill(self, url_pattern: str, body: Union[str, bytes, None] = None,
+                response_code: int = 200, headers: Union[dict, list, None] = None) -> None:
+        """拦截匹配的请求并立即返回指定内容，不发起真实网络请求
+        :param url_pattern: CDP URL匹配模式，如 '*security-check.html*'
+        :param body: 返回内容，str或bytes，默认空白HTML
+        :param response_code: HTTP状态码，默认200
+        :param headers: 响应头，dict或list，默认Content-Type: text/html
+        :return: None
+        """
+        ...
+
+    def cancel_fulfill(self) -> None:
+        """取消 fulfill() 设置的请求拦截
         :return: None
         """
         ...

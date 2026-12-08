@@ -5,6 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from base64 import b64encode
 from pathlib import Path
 from time import sleep
 
@@ -186,6 +187,66 @@ class ChromiumBaseSetter(BrowserBaseSetter):
     def headers(self, headers):
         self._owner._enable_domain('Network')
         self._owner._run_cdp('Network.setExtraHTTPHeaders', headers=format_headers(headers))
+
+    def fulfill(self, url_pattern, body=None, response_code=200, headers=None):
+        """拦截匹配的请求并立即返回指定内容，不发起真实网络请求。
+
+        用于让页面在指定 URL 上就位（如安全校验页），随后可注入 JS 执行计算。
+        匹配使用 CDP urlPattern 语法（支持 * 通配）。
+
+        :param url_pattern: CDP URL 匹配模式，如 '*security-check.html*'
+        :param body: 返回内容，str 或 bytes，默认空白 HTML
+        :param response_code: HTTP 状态码，默认 200
+        :param headers: 响应头列表或 dict，默认 Content-Type: text/html
+        :return: 当前 setter 对象
+        """
+        owner = self._owner
+        if body is None:
+            body = '<!doctype html><html><body></body></html>'
+        if isinstance(body, str):
+            body = body.encode('utf-8')
+
+        if headers is None:
+            resp_headers = [{'name': 'Content-Type', 'value': 'text/html'}]
+        elif isinstance(headers, dict):
+            resp_headers = [{'name': k, 'value': v} for k, v in headers.items()]
+        else:
+            resp_headers = headers
+
+        encoded = b64encode(body).decode()
+
+        def on_paused(**kwargs):
+            request_id = kwargs.get('requestId')
+            if not request_id:
+                return
+            # Fetch.enable 的 patterns 已按 url_pattern 过滤，无需再次匹配
+            owner._run_cdp('Fetch.fulfillRequest', requestId=request_id, responseCode=response_code,
+                           responseHeaders=resp_headers, body=encoded, _ignore=True)
+
+        # 取消旧的注册
+        old = getattr(owner, '_fulfill_callback', None)
+        if old:
+            owner._remove_callback('Fetch.requestPaused', old)
+        owner._fulfill_callback = on_paused
+        # 用普通事件队列回调：immediate 回调会在接收线程执行，
+        # 而其中调用 run_cdp 需等接收线程送回结果，会死锁
+        # 代理认证场景内置了 _onRequestPaused，会与 fulfill 冲突，先移除
+        auth_cb = getattr(owner, '_onRequestPaused', None)
+        if auth_cb:
+            owner._remove_callback('Fetch.requestPaused', auth_cb)
+        owner._set_callback('Fetch.requestPaused', on_paused)
+        owner._run_cdp('Fetch.enable', patterns=[{'urlPattern': url_pattern, 'requestStage': 'Request'}], _ignore=True)
+        return self
+
+    def cancel_fulfill(self):
+        """取消 fulfill() 设置的请求拦截。"""
+        owner = self._owner
+        old = getattr(owner, '_fulfill_callback', None)
+        if old:
+            owner._remove_callback('Fetch.requestPaused', old)
+            owner._fulfill_callback = None
+            owner._run_cdp('Fetch.disable', _ignore=True)
+        return self
 
     def user_agent(self, ua, platform=None):
         keys = {'userAgent': ua}
