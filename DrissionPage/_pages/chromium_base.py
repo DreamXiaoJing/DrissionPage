@@ -8,7 +8,6 @@
 from json import loads, JSONDecodeError
 from os.path import sep
 from pathlib import Path
-from re import findall
 from threading import Thread
 from time import perf_counter, sleep
 
@@ -36,6 +35,16 @@ from .._units.states import PageStates
 from .._units.waiter import BaseWaiter
 from ..errors import (ContextLostError, CDPError, PageDisconnectedError, ElementLostError, JavaScriptError,
                       BrowserConnectError, LocatorError)
+
+
+def _get_frame_ids(frame_tree):
+    """递归提取 frameTree 中所有 frame id，比把整个响应转成字符串再做正则更快"""
+    if not frame_tree or 'frame' not in frame_tree:
+        return []
+    ids = [frame_tree['frame']['id']]
+    for child in frame_tree.get('childFrames', ()):
+        ids.extend(_get_frame_ids(child))
+    return ids
 
 
 class ChromiumBase(BasePage, Messenger):
@@ -129,7 +138,7 @@ class ChromiumBase(BasePage, Messenger):
         self._run_cdp('Emulation.setFocusEmulationEnabled', enabled=True)
 
         r = self._run_cdp('Page.getFrameTree')
-        for i in findall(r"'id': '(.*?)'", str(r)):
+        for i in _get_frame_ids(r.get('frameTree')):
             self.browser._tabs.add_frame(i, self.tab_id)
         if not self._frame_id:
             self._frame_id = r['frameTree']['frame']['id']
@@ -166,7 +175,7 @@ class ChromiumBase(BasePage, Messenger):
 
         if result:
             r = self._run_cdp('Page.getFrameTree', _ignore=PageDisconnectedError)
-            for i in findall(r"'id': '(.*?)'", str(r)):
+            for i in _get_frame_ids(r.get('frameTree')):
                 self.browser._tabs.add_frame(i, self.tab_id)
 
         self._is_loading = False

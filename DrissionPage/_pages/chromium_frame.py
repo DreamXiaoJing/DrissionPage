@@ -6,13 +6,13 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from copy import copy
-from re import search, findall, DOTALL
+from re import search, DOTALL
 from threading import Thread
 from time import sleep, perf_counter
 
 from .._elements.chromium_element import ChromiumElement
 from .._functions.settings import Settings as _S
-from .._pages.chromium_base import ChromiumBase
+from .._pages.chromium_base import ChromiumBase, _get_frame_ids
 from .._units.listener import FrameListener
 from .._units.rect import FrameRect
 from .._units.scroller import FrameScroller
@@ -164,8 +164,10 @@ class ChromiumFrame(ChromiumBase):
             self._root_oid = self.doc_ele._obj_id
 
             r = self._run_cdp('Page.getFrameTree', _ignore=PageDisconnectedError)
-            for i in findall(r"'id': '(.*?)'", str(r)):
+            frame_ids = _get_frame_ids(r.get('frameTree'))
+            for i in frame_ids:
                 self.browser._tabs.add_frame(i, self.tab_id)
+            if frame_ids:
                 return True
 
         except:
