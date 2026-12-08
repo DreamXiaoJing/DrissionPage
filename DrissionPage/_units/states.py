@@ -23,9 +23,12 @@ class ElementStates(object):
 
     @property
     def is_displayed(self):
-        return not (self._ele.style('visibility') == 'hidden'
-                    or self._ele.style('display') == 'none'
-                    or self._ele.property('hidden'))
+        # 合并为一次 js 调用，避免三次 CDP 往返
+        js = ('const s = window.getComputedStyle(this);'
+              'return (s.visibility === "hidden" ? 1 : 0)'
+              ' | (s.display === "none" ? 2 : 0)'
+              ' | (this.hidden ? 4 : 0);')
+        return not self._ele._run_js(js)
 
     @property
     def is_enabled(self):
