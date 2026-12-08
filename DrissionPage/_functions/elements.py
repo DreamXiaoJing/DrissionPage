@@ -399,6 +399,9 @@ def _text_all(src_list, aim_list, text, fuzzy=True, contain=True):
 
 
 def any_of_s(_list, tag=..., contain_text=..., text_is=..., equal=True, index=..., **kwargs):
+    if tag is not Ellipsis:
+        tag = tag.lower()
+    need_text = contain_text is not Ellipsis or text_is is not Ellipsis
     if isinstance(index, int):
         if index == 0:
             index = 1
@@ -410,9 +413,11 @@ def any_of_s(_list, tag=..., contain_text=..., text_is=..., equal=True, index=..
             for i in _list:
                 if isinstance(i, str):
                     continue
-                if ((tag is not Ellipsis and i.tag == tag.lower())
-                        or (contain_text is not Ellipsis and i.text and contain_text in i.text)
-                        or (text_is is not Ellipsis and text_is == i.text)):
+                tag_matched = tag is not Ellipsis and i.tag == tag
+                text = i.text if need_text and not tag_matched else None
+                if (tag_matched
+                        or (contain_text is not Ellipsis and text and contain_text in text)
+                        or (text_is is not Ellipsis and text_is == text)):
                     num += 1
                 else:
                     for attr, val in kwargs.items():
@@ -425,9 +430,11 @@ def any_of_s(_list, tag=..., contain_text=..., text_is=..., equal=True, index=..
             for i in _list:
                 if isinstance(i, str):
                     continue
-                if ((tag is not Ellipsis and i.tag != tag.lower())
-                        or (contain_text is not Ellipsis and (not i.text or contain_text not in i.text))
-                        or (text_is is not Ellipsis and text_is != i.text)):
+                tag_mismatched = tag is not Ellipsis and i.tag != tag
+                text = i.text if need_text and not tag_mismatched else None
+                if (tag_mismatched
+                        or (contain_text is not Ellipsis and (not text or contain_text not in text))
+                        or (text_is is not Ellipsis and text_is != text)):
                     num += 1
                 else:
                     for attr, val in kwargs.items():
@@ -445,9 +452,11 @@ def any_of_s(_list, tag=..., contain_text=..., text_is=..., equal=True, index=..
         for i in _list:
             if isinstance(i, str):
                 continue
-            if ((tag is not Ellipsis and i.tag == tag.lower())
-                    or (contain_text is not Ellipsis and i.text and contain_text in i.text)
-                    or (text_is is not Ellipsis and text_is == i.text)):
+            tag_matched = tag is not Ellipsis and i.tag == tag
+            text = i.text if need_text and not tag_matched else None
+            if (tag_matched
+                    or (contain_text is not Ellipsis and text and contain_text in text)
+                    or (text_is is not Ellipsis and text_is == text)):
                 r.append(i)
             else:
                 for attr, val in kwargs.items():
@@ -458,9 +467,11 @@ def any_of_s(_list, tag=..., contain_text=..., text_is=..., equal=True, index=..
         for i in _list:
             if isinstance(i, str):
                 continue
-            if ((tag is not Ellipsis and i.tag != tag.lower())
-                    or (contain_text is not Ellipsis and (not i.text or contain_text not in i.text))
-                    or (text_is is not Ellipsis and text_is != i.text)):
+            tag_mismatched = tag is not Ellipsis and i.tag != tag
+            text = i.text if need_text and not tag_mismatched else None
+            if (tag_mismatched
+                    or (contain_text is not Ellipsis and (not text or contain_text not in text))
+                    or (text_is is not Ellipsis and text_is != text)):
                 r.append(i)
             else:
                 for attr, val in kwargs.items():
@@ -472,6 +483,9 @@ def any_of_s(_list, tag=..., contain_text=..., text_is=..., equal=True, index=..
 
 def any_of_c(_list, tag=..., contain_text=..., text_is=..., displayed=..., checked=..., selected=..., enabled=...,
              clickable=..., have_rect=..., equal=True, index=..., **kwargs):
+    if tag is not Ellipsis:
+        tag = tag.lower()
+    need_text = contain_text is not Ellipsis or text_is is not Ellipsis
     if isinstance(index, int):
         if index == 0:
             index = 1
@@ -483,9 +497,11 @@ def any_of_c(_list, tag=..., contain_text=..., text_is=..., displayed=..., check
             for i in _list:
                 if isinstance(i, str):
                     continue
-                if ((tag is not Ellipsis and i.tag == tag.lower())
-                        or (contain_text is not Ellipsis and i.text and contain_text in i.text)
-                        or (text_is is not Ellipsis and text_is == i.text)
+                tag_matched = tag is not Ellipsis and i.tag == tag
+                text = i.text if need_text and not tag_matched else None
+                if (tag_matched
+                        or (contain_text is not Ellipsis and text and contain_text in text)
+                        or (text_is is not Ellipsis and text_is == text)
                         or (displayed is not Ellipsis and (displayed is True and i.states.is_displayed)
                             or (displayed is False and not i.states.is_displayed))
                         or (checked is not Ellipsis and (checked is True and i.states.is_checked)
@@ -510,9 +526,11 @@ def any_of_c(_list, tag=..., contain_text=..., text_is=..., displayed=..., check
             for i in _list:
                 if isinstance(i, str):
                     continue
-                if ((tag is not Ellipsis and i.tag != tag.lower())
-                        or (contain_text is not Ellipsis and (not i.text or contain_text not in i.text))
-                        or (text_is is not Ellipsis and text_is != i.text)
+                tag_mismatched = tag is not Ellipsis and i.tag != tag
+                text = i.text if need_text and not tag_mismatched else None
+                if (tag_mismatched
+                        or (contain_text is not Ellipsis and (not text or contain_text not in text))
+                        or (text_is is not Ellipsis and text_is != text)
                         or (displayed is not Ellipsis and (displayed is False and i.states.is_displayed)
                             or (displayed is True and not i.states.is_displayed))
                         or (checked is not Ellipsis and (checked is False and i.states.is_checked)
@@ -543,9 +561,11 @@ def any_of_c(_list, tag=..., contain_text=..., text_is=..., displayed=..., check
         for i in _list:
             if isinstance(i, str):
                 continue
-            if ((tag is not Ellipsis and i.tag == tag.lower())
-                    or (contain_text is not Ellipsis and i.text and contain_text in i.text)
-                    or (text_is is not Ellipsis and text_is == i.text)
+            tag_matched = tag is not Ellipsis and i.tag == tag
+            text = i.text if need_text and not tag_matched else None
+            if (tag_matched
+                    or (contain_text is not Ellipsis and text and contain_text in text)
+                    or (text_is is not Ellipsis and text_is == text)
                     or (displayed is not Ellipsis and (displayed is True and i.states.is_displayed)
                         or (displayed is False and not i.states.is_displayed))
                     or (checked is not Ellipsis and (checked is True and i.states.is_checked)
@@ -568,9 +588,11 @@ def any_of_c(_list, tag=..., contain_text=..., text_is=..., displayed=..., check
         for i in _list:
             if isinstance(i, str):
                 continue
-            if ((tag is not Ellipsis and i.tag != tag.lower())
-                    or (contain_text is not Ellipsis and (not i.text or contain_text not in i.text))
-                    or (text_is is not Ellipsis and text_is != i.text)
+            tag_mismatched = tag is not Ellipsis and i.tag != tag
+            text = i.text if need_text and not tag_mismatched else None
+            if (tag_mismatched
+                    or (contain_text is not Ellipsis and (not text or contain_text not in text))
+                    or (text_is is not Ellipsis and text_is != text)
                     or (displayed is not Ellipsis and (displayed is False and i.states.is_displayed)
                         or (displayed is True and not i.states.is_displayed))
                     or (checked is not Ellipsis and (checked is False and i.states.is_checked)
