@@ -7,7 +7,7 @@
 """
 from json import loads
 from math import inf
-from os.path import basename
+from os.path import basename, isfile
 from pathlib import Path
 from platform import system
 from re import search
@@ -1222,8 +1222,9 @@ def run_js(page_or_ele, script, as_expr, timeout, args=None):
     if page.states.has_alert:
         raise AlertExistsError
 
+    # isfile 比 Path.exists 快很多，且对非法路径同样返回 False
     try:
-        if Path(script).exists():
+        if isfile(script):
             with open(script, 'r', encoding='utf-8') as f:
                 script = f.read()
     except (OSError, ValueError):
