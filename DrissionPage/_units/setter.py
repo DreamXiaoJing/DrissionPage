@@ -6,7 +6,10 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from base64 import b64encode
+from collections.abc import Mapping
+from json import dumps, loads
 from pathlib import Path
+from re import compile as re_compile, I
 from time import sleep
 
 from .http import CaseInsensitiveDict
@@ -16,6 +19,69 @@ from .._functions.settings import Settings as _S
 from .._functions.tools import show_or_hide_browser
 from .._functions.web import format_headers
 from ..errors import ElementLostError, JavaScriptError
+
+_CHARSET_RE = re_compile(r'charset\s*=\s*["\']?([^\s;"\']+)', I)
+_HTML_RE = re_compile(r'^\s*(?:<!doctype\s+html\b|<html[\s>]|<head[\s>]|<body[\s>]|<[a-z][\w:.-]*[\s/>])', I)
+_TEXT_TYPES = ('text/', 'application/xml', 'application/javascript', 'image/svg+xml')
+
+
+def _get_charset(content_type):
+    m = _CHARSET_RE.search(content_type)
+    return m.group(1) if m else None
+
+
+def _add_charset(content_type, encoding):
+    """给文本类 Content-Type 补上 charset，已是 UTF-8 的 JSON 保持原样。"""
+    lower = content_type.lower()
+    if 'charset=' in lower:
+        return content_type
+    if lower == 'application/json':
+        return content_type if encoding.lower().replace('_', '-') in ('utf-8', 'utf8') \
+            else f'{content_type}; charset={encoding}'
+    if lower.startswith(_TEXT_TYPES):
+        return f'{content_type}; charset={encoding}'
+    return content_type
+
+
+def _guess_content_type(text):
+    """根据文本内容推断 Content-Type。"""
+    stripped = text.lstrip()
+    if stripped[:1] in ('{', '['):
+        try:
+            loads(stripped)
+        except ValueError:
+            pass
+        else:
+            return 'application/json'
+    lower = stripped.lower()
+    if lower.startswith('<?xml'):
+        return 'application/xml'
+    if lower.startswith('<svg'):
+        return 'image/svg+xml'
+    if not lower or _HTML_RE.match(lower):
+        return 'text/html'
+    return 'text/plain'
+
+
+def _make_fulfill_headers(headers):
+    """把 dict / (name, value) 列表等格式统一成 [(name, value)]，并忽略 Content-Length。"""
+    if headers is None:
+        return []
+    if isinstance(headers, Mapping):
+        items = list(headers.items())
+    elif isinstance(headers, (list, tuple)):
+        items = []
+        for h in headers:
+            if isinstance(h, Mapping):
+                if 'name' in h:
+                    items.append((h['name'], h.get('value', '')))
+            elif isinstance(h, (list, tuple)) and len(h) == 2:
+                items.append(h)
+            else:
+                raise ValueError(f'响应头格式不正确：{h!r}')
+    else:
+        raise ValueError(f'响应头只支持 dict 或 list，当前为 {type(headers).__name__}')
+    return [(str(k), str(v)) for k, v in items if str(k).lower() != 'content-length']
 
 
 class BaseSetter(object):
@@ -188,32 +254,81 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         self._owner._enable_domain('Network')
         self._owner._run_cdp('Network.setExtraHTTPHeaders', headers=format_headers(headers))
 
-    def fulfill(self, url_pattern, body=None, response_code=200, headers=None):
+    def fulfill(self, url_pattern, body=None, response_code=200, headers=None,
+                content_type=None, encoding='utf-8'):
         """拦截匹配的请求并立即返回指定内容，不发起真实网络请求。
 
         用于让页面在指定 URL 上就位（如安全校验页），随后可注入 JS 执行计算。
         匹配使用 CDP urlPattern 语法（支持 * 通配）。
 
+        body 支持 str、bytes、dict、list：dict/list 会自动序列化为 JSON。
+        未显式指定 Content-Type 时，会根据 body 自动推断（JSON、HTML、XML、文本等），
+        并自动补充 charset。若 Content-Type 为 JSON 但 body 不是合法 JSON，会抛出 ValueError。
+
         :param url_pattern: CDP URL 匹配模式，如 '*security-check.html*'
-        :param body: 返回内容，str 或 bytes，默认空白 HTML
+        :param body: 返回内容，str、bytes、dict 或 list，默认空白 HTML
         :param response_code: HTTP 状态码，默认 200
-        :param headers: 响应头列表或 dict，默认 Content-Type: text/html
+        :param headers: 响应头列表或 dict，默认根据 body 自动生成 Content-Type
+        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值
+        :param encoding: str 的编码方式，同时作为默认 charset，默认 utf-8
         :return: 当前 setter 对象
         """
         owner = self._owner
+        if not isinstance(response_code, int) or not 100 <= response_code <= 599:
+            raise ValueError(f'response_code 必须是 100~599 的整数，当前为 {response_code!r}')
+        if content_type is not None and (not isinstance(content_type, str) or not content_type.strip()):
+            raise ValueError(f'content_type 必须是非空字符串，当前为 {content_type!r}')
+
         if body is None:
             body = '<!doctype html><html><body></body></html>'
-        if isinstance(body, str):
-            body = body.encode('utf-8')
 
-        if headers is None:
-            resp_headers = [{'name': 'Content-Type', 'value': 'text/html'}]
-        elif isinstance(headers, dict):
-            resp_headers = [{'name': k, 'value': v} for k, v in headers.items()]
+        json_checked = False
+        if isinstance(body, (dict, list, tuple)):
+            body_text = dumps(body, ensure_ascii=False)
+            auto_type = 'application/json'
+            json_checked = True
+        elif isinstance(body, str):
+            body_text = body
+            auto_type = None
+        elif isinstance(body, (bytes, bytearray)):
+            body_text = None
+            auto_type = None
         else:
-            resp_headers = headers
+            raise ValueError(f'body 只支持 str、bytes、dict、list，当前为 {type(body).__name__}')
+
+        resp_headers = _make_fulfill_headers(headers)
+        ct_index = next((i for i, (k, _) in enumerate(resp_headers) if k.lower() == 'content-type'), None)
+        if content_type is None and ct_index is not None:
+            content_type = resp_headers[ct_index][1]
+        if content_type is None:
+            if auto_type is not None:
+                content_type = auto_type
+            elif body_text is not None:
+                content_type = _guess_content_type(body_text)
+                json_checked = content_type == 'application/json'
+            else:
+                try:
+                    content_type = _guess_content_type(bytes(body).decode(encoding))
+                except (UnicodeDecodeError, LookupError):
+                    content_type = 'application/octet-stream'
+        content_type = _add_charset(content_type, encoding)
+        if ct_index is None:
+            resp_headers.append(('Content-Type', content_type))
+        else:
+            resp_headers[ct_index] = (resp_headers[ct_index][0], content_type)
+
+        charset = _get_charset(content_type) or encoding
+        body = body_text.encode(charset) if body_text is not None else bytes(body)
+
+        # Content-Type 声明为 JSON 时校验内容，尽早发现格式错误（自动推断时已解析过）
+        if 'json' in content_type.split(';', 1)[0].strip().lower() and not json_checked:
+            try:
+                loads(body.decode(charset))
+            except (UnicodeDecodeError, LookupError, ValueError) as e:
+                raise ValueError(f'body 不是合法的 JSON（charset={charset}）：{e}') from e
 
         encoded = b64encode(body).decode()
+        resp_headers = [{'name': k, 'value': v} for k, v in resp_headers]
 
         def on_paused(**kwargs):
             request_id = kwargs.get('requestId')

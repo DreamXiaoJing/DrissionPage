@@ -334,20 +334,27 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         """
         ...
 
-    def fulfill(self, url_pattern: str, body: Union[str, bytes, None] = None,
-                response_code: int = 200, headers: Union[dict, list, None] = None) -> None:
+    def fulfill(self, url_pattern: str,
+                body: Union[str, bytes, dict, list, Tuple, None] = None,
+                response_code: int = 200,
+                headers: Union[dict, list, None] = None,
+                content_type: str = None,
+                encoding: str = 'utf-8') -> 'ChromiumBaseSetter':
         """拦截匹配的请求并立即返回指定内容，不发起真实网络请求
         :param url_pattern: CDP URL匹配模式，如 '*security-check.html*'
-        :param body: 返回内容，str或bytes，默认空白HTML
+        :param body: 返回内容，支持 str、bytes、dict、list；dict/list 自动序列化为 JSON，默认空白 HTML
         :param response_code: HTTP状态码，默认200
-        :param headers: 响应头，dict或list，默认Content-Type: text/html
-        :return: None
+        :param headers: 响应头，dict或list；未指定 Content-Type 时自动推断
+        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值
+        :param encoding: str 的编码方式，同时作为默认 charset，默认 utf-8
+        :return: 当前 setter 对象
+        :raises ValueError: 参数不合法，或 Content-Type 为 JSON 但 body 不是合法 JSON
         """
         ...
 
-    def cancel_fulfill(self) -> None:
+    def cancel_fulfill(self) -> 'ChromiumBaseSetter':
         """取消 fulfill() 设置的请求拦截
-        :return: None
+        :return: 当前 setter 对象
         """
         ...
 
