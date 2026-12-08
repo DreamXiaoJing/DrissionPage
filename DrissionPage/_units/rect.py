@@ -26,8 +26,8 @@ class ElementRect(object):
 
     @property
     def size(self):
-        border = self._ele.owner._run_cdp('DOM.getBoxModel', backendNodeId=self._ele._backend_id,
-                                          nodeId=self._ele._node_id, objectId=self._ele._obj_id)['model']['border']
+        border = self._ele.owner._run_cdp('DOM.getBoxModel',
+                                          backendNodeId=self._ele._backend_id)['model']['border']
         return border[2] - border[0], border[5] - border[1]
 
     @property

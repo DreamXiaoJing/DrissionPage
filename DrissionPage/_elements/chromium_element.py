@@ -56,18 +56,29 @@ class ChromiumElement(DrissionElement):
 
         if node_id:
             self._node_id = node_id
-            self._obj_id = obj_id if obj_id else self._get_obj_id(node_id)
+            self._obj_id = obj_id
             self._backend_id = backend_id if backend_id else self._get_backend_id(self._node_id)
         elif obj_id:
             self._node_id = node_id if node_id else self._get_node_id(obj_id)
             self._obj_id = obj_id
             self._backend_id = backend_id if backend_id else self._get_backend_id(self._node_id)
         elif backend_id:
-            self._obj_id = obj_id if obj_id else self._get_obj_id(backend_id=backend_id)
-            self._node_id = node_id if node_id else self._get_node_id(obj_id=self._obj_id)
+            self._obj_id = obj_id
+            self._node_id = node_id if node_id else self._get_node_id(backend_id=backend_id)
             self._backend_id = backend_id
         else:
             raise ElementLostError
+
+    @property
+    def _obj_id(self):
+        """需要执行 js 时才解析 object id，减少创建元素时的 CDP 调用"""
+        if self._obj_id_cache is None:
+            self._obj_id_cache = self._get_obj_id(backend_id=self._backend_id)
+        return self._obj_id_cache
+
+    @_obj_id.setter
+    def _obj_id(self, value):
+        self._obj_id_cache = value
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index=index, timeout=timeout)
@@ -606,12 +617,12 @@ class ChromiumElement(DrissionElement):
             return self.owner._run_cdp('DOM.requestNode', objectId=obj_id)['nodeId']
         else:
             n = self.owner._run_cdp('DOM.describeNode', backendNodeId=backend_id)['node']
-            self._tag = n['localName']
+            self._tag = n['localName'].lower()
             return n['nodeId']
 
     def _get_backend_id(self, node_id):
         n = self.owner._run_cdp('DOM.describeNode', nodeId=node_id)['node']
-        self._tag = n['localName']
+        self._tag = n['localName'].lower()
         return n['backendNodeId']
 
     def _refresh_id(self):
@@ -1118,8 +1129,7 @@ def _get_node_by_backend_id(page, backend_id, ele_only):
     if node['node']['nodeName'] in ('#text', '#comment'):
         return None if ele_only else node['node']['nodeValue']
     else:
-        info = page._run_cdp('DOM.resolveNode', backendNodeId=backend_id, _ignore=True)
-        return False if 'error' in info else make_ele(page, info['object']['objectId'], node)
+        return make_ele(page, None, node)
 
 
 def _get_node_by_obj_id(page, obj_id, ele_only):
@@ -1141,14 +1151,16 @@ def _get_node_by_node_id(page, node_id, ele_only):
     if node['node']['nodeName'] in ('#text', '#comment'):
         return None if ele_only else node['node']['nodeValue']
     else:
-        info = page._run_cdp('DOM.resolveNode', nodeId=node_id, _ignore=True)
-        return False if 'error' in info else make_ele(page, info['object']['objectId'], node)
+        return make_ele(page, None, node)
 
 
 def make_ele(page, obj_id, node):
-    ele = ChromiumElement(page, obj_id=obj_id, node_id=node['node']['nodeId'],
-                          backend_id=node['node']['backendNodeId'])
-    if ele.tag in __FRAME_ELEMENT__:
+    node_info = node['node']
+    ele = ChromiumElement(page, obj_id=obj_id, node_id=node_info['nodeId'],
+                          backend_id=node_info['backendNodeId'])
+    # 直接使用 describeNode 返回的标签，避免创建元素后再查询一次
+    ele._tag = (node_info.get('localName') or '').lower()
+    if ele._tag in __FRAME_ELEMENT__:
         from .._pages.chromium_frame import ChromiumFrame
         ele = ChromiumFrame(page, ele, node)
     return ele
