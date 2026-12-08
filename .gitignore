@@ -116,3 +116,7 @@ dmypy.json
 test*
 .idea
 tmp
+/.workbuddy/memory/
+/.workbuddy/
+/.openidea/
+/.openidea/
