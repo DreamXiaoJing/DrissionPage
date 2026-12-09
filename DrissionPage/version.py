@@ -5,4 +5,4 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
-__version__ = '5.0.0b1'
+__version__ = '5.0.1'
