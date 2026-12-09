@@ -5,7 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from collections.abc import Mapping
 from json import dumps, loads
 from pathlib import Path
@@ -242,6 +242,16 @@ class ChromiumBaseSetter(BrowserBaseSetter):
     def __init__(self, owner):
         super().__init__(owner)
         self._mouse_trail = False
+        self._real_response = None
+
+    @property
+    def real_response(self):
+        """最近一次 fulfill(body=None) 命中的真实响应，dict 含 url、status、headers、body。
+
+        headers 为 CDP 的 [{'name': ..., 'value': ...}] 列表；
+        3xx、204、304、流式响应或请求失败时 body 为 None。
+        """
+        return self._real_response
 
     @property
     def scroll(self):
@@ -257,10 +267,31 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         self._owner._enable_domain('Network')
         self._owner._run_cdp('Network.setExtraHTTPHeaders', headers=format_headers(headers))
 
+    def _capture_real_response(self, kwargs):
+        """记录 Response 阶段暂停的真实响应，流式响应不读取 body。"""
+        status = kwargs.get('responseStatusCode')
+        headers = kwargs.get('responseHeaders') or []
+        content_type = next((h.get('value', '') for h in headers
+                             if h.get('name', '').lower() == 'content-type'), '')
+        body = None
+        if (not kwargs.get('responseErrorReason') and status not in (204, 304)
+                and not (status and 300 <= status < 400)
+                and kwargs.get('resourceType') != 'EventSource'
+                and 'text/event-stream' not in content_type.lower()):
+            r = self._owner._run_cdp('Fetch.getResponseBody', requestId=kwargs['requestId'], _ignore=True)
+            if 'error' not in r:
+                body = r.get('body') or ''
+                body = b64decode(body) if r.get('base64Encoded') else body.encode('utf-8', 'replace')
+        self._real_response = {'url': (kwargs.get('request') or {}).get('url'),
+                               'status': status, 'headers': headers, 'body': body}
+
     def fulfill(self, url_pattern, body=None, response_code=200, headers=None,
                 content_type=None, encoding='utf-8'):
-        """拦截匹配的请求并立即返回指定内容，不发起真实网络请求。
+        """拦截匹配的请求：body 为 None 时返回服务器真实响应，否则伪造响应内容。
 
+        body 为 None 时在 Response 阶段拦截，读取真实响应后原样放行，不发起额外请求，
+        最近一次真实响应可从 real_response 属性获取。
+        body 不为 None 时在 Request 阶段拦截并立即返回指定内容，不发起真实网络请求，
         用于让页面在指定 URL 上就位（如安全校验页），随后可注入 JS 执行计算。
         匹配使用 CDP urlPattern 语法（支持 * 通配）。
 
@@ -269,10 +300,10 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         并自动补充 charset。若 Content-Type 为 JSON 但 body 不是合法 JSON，会抛出 ValueError。
 
         :param url_pattern: CDP URL 匹配模式，如 '*security-check.html*'
-        :param body: 返回内容，str、bytes、dict 或 list，默认空白 HTML
-        :param response_code: HTTP 状态码，默认 200
-        :param headers: 响应头列表或 dict，默认根据 body 自动生成 Content-Type
-        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值
+        :param body: 返回内容，str、bytes、dict 或 list；为 None 时返回服务器真实响应
+        :param response_code: HTTP 状态码，默认 200；body 为 None 时不可指定
+        :param headers: 响应头列表或 dict，默认根据 body 自动生成 Content-Type；body 为 None 时不可指定
+        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值；body 为 None 时不可指定
         :param encoding: str 的编码方式，同时作为默认 charset，默认 utf-8
         :return: 当前 setter 对象
         """
@@ -283,7 +314,22 @@ class ChromiumBaseSetter(BrowserBaseSetter):
             raise ValueError(f'content_type 必须是非空字符串，当前为 {content_type!r}')
 
         if body is None:
-            body = '<!doctype html><html><body></body></html>'
+            if response_code != 200 or headers is not None or content_type is not None:
+                raise ValueError('body 为 None 时返回真实响应，不能同时指定 response_code、headers '
+                                 '或 content_type')
+
+            def on_paused(**kwargs):
+                request_id = kwargs.get('requestId')
+                if not request_id:
+                    return
+                self._capture_real_response(kwargs)
+                owner._run_cdp('Fetch.continueResponse', requestId=request_id,
+                               _ignore=True, _timeout=0)
+
+            self._real_response = None
+            owner._fetch.add('fulfill', [{'urlPattern': url_pattern, 'requestStage': 'Response'}],
+                             on_paused, priority=0)
+            return self
 
         json_checked = False
         if isinstance(body, (dict, list, tuple)):

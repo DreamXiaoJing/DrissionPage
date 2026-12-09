@@ -305,8 +305,16 @@ class BrowserSetter(BrowserContextSetter, BrowserBaseSetter):
 class ChromiumBaseSetter(BrowserBaseSetter):
     _owner: ChromiumBase = ...
     _mouse_trail: bool = ...
+    _real_response: Optional[dict] = ...
 
     def __init__(self, owner): ...
+
+    @property
+    def real_response(self) -> Optional[dict]:
+        """最近一次 fulfill(body=None) 命中的真实响应，dict 含 url、status、headers、body
+        headers 为 CDP 的 [{'name': ..., 'value': ...}] 列表；3xx、204、304、流式响应或请求失败时 body 为 None
+        """
+        ...
 
     @property
     def scroll(self) -> PageScrollSetter:
@@ -333,18 +341,22 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         """
         ...
 
+    def _capture_real_response(self, kwargs: dict) -> None:
+        """记录 Response 阶段暂停的真实响应，流式响应不读取 body"""
+        ...
+
     def fulfill(self, url_pattern: str,
                 body: Union[str, bytes, dict, list, Tuple, None] = None,
                 response_code: int = 200,
                 headers: Union[dict, list, None] = None,
                 content_type: str = None,
                 encoding: str = 'utf-8') -> 'ChromiumBaseSetter':
-        """拦截匹配的请求并立即返回指定内容，不发起真实网络请求
+        """拦截匹配的请求：body 为 None 时返回服务器真实响应，否则伪造响应内容
         :param url_pattern: CDP URL匹配模式，如 '*security-check.html*'
-        :param body: 返回内容，支持 str、bytes、dict、list；dict/list 自动序列化为 JSON，默认空白 HTML
-        :param response_code: HTTP状态码，默认200
-        :param headers: 响应头，dict或list；未指定 Content-Type 时自动推断
-        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值
+        :param body: 返回内容，支持 str、bytes、dict、list；dict/list 自动序列化为 JSON；为 None 时返回服务器真实响应
+        :param response_code: HTTP状态码，默认200；body 为 None 时不可指定
+        :param headers: 响应头，dict或list；未指定 Content-Type 时自动推断；body 为 None 时不可指定
+        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值；body 为 None 时不可指定
         :param encoding: str 的编码方式，同时作为默认 charset，默认 utf-8
         :return: 当前 setter 对象
         :raises ValueError: 参数不合法，或 Content-Type 为 JSON 但 body 不是合法 JSON
