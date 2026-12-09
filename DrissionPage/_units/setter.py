@@ -32,14 +32,15 @@ def _get_charset(content_type):
 
 def _add_charset(content_type, encoding):
     """给文本类 Content-Type 补上 charset，已是 UTF-8 的 JSON 保持原样。"""
-    lower = content_type.lower()
-    if 'charset=' in lower:
+    if _CHARSET_RE.search(content_type):
         return content_type
-    if lower == 'application/json':
+    lower = content_type.lower()
+    media_type = lower.split(';', 1)[0].strip()
+    if media_type.startswith(_TEXT_TYPES):
+        return f'{content_type}; charset={encoding}'
+    if 'json' in media_type:
         return content_type if encoding.lower().replace('_', '-') in ('utf-8', 'utf8') \
             else f'{content_type}; charset={encoding}'
-    if lower.startswith(_TEXT_TYPES):
-        return f'{content_type}; charset={encoding}'
     return content_type
 
 
@@ -75,6 +76,8 @@ def _make_fulfill_headers(headers):
             if isinstance(h, Mapping):
                 if 'name' in h:
                     items.append((h['name'], h.get('value', '')))
+                else:
+                    raise ValueError(f'响应头格式不正确：{h!r}')
             elif isinstance(h, (list, tuple)) and len(h) == 2:
                 items.append(h)
             else:
@@ -311,6 +314,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
                     content_type = _guess_content_type(bytes(body).decode(encoding))
                 except (UnicodeDecodeError, LookupError):
                     content_type = 'application/octet-stream'
+        content_type = content_type.strip()
         content_type = _add_charset(content_type, encoding)
         if ct_index is None:
             resp_headers.append(('Content-Type', content_type))
@@ -338,29 +342,15 @@ class ChromiumBaseSetter(BrowserBaseSetter):
             owner._run_cdp('Fetch.fulfillRequest', requestId=request_id, responseCode=response_code,
                            responseHeaders=resp_headers, body=encoded, _ignore=True)
 
-        # 取消旧的注册
-        old = getattr(owner, '_fulfill_callback', None)
-        if old:
-            owner._remove_callback('Fetch.requestPaused', old)
-        owner._fulfill_callback = on_paused
         # 用普通事件队列回调：immediate 回调会在接收线程执行，
         # 而其中调用 run_cdp 需等接收线程送回结果，会死锁
-        # 代理认证场景内置了 _onRequestPaused，会与 fulfill 冲突，先移除
-        auth_cb = getattr(owner, '_onRequestPaused', None)
-        if auth_cb:
-            owner._remove_callback('Fetch.requestPaused', auth_cb)
-        owner._set_callback('Fetch.requestPaused', on_paused)
-        owner._run_cdp('Fetch.enable', patterns=[{'urlPattern': url_pattern, 'requestStage': 'Request'}], _ignore=True)
+        owner._fetch.add('fulfill', [{'urlPattern': url_pattern, 'requestStage': 'Request'}],
+                         on_paused, priority=0)
         return self
 
     def cancel_fulfill(self):
         """取消 fulfill() 设置的请求拦截。"""
-        owner = self._owner
-        old = getattr(owner, '_fulfill_callback', None)
-        if old:
-            owner._remove_callback('Fetch.requestPaused', old)
-            owner._fulfill_callback = None
-            owner._run_cdp('Fetch.disable', _ignore=True)
+        self._owner._fetch.remove('fulfill')
         return self
 
     def user_agent(self, ua, platform=None):

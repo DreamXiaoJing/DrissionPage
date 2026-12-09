@@ -6,7 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
-from typing import Union, Tuple, Literal, Any, Optional, Callable
+from typing import Union, Tuple, Literal, Any, Optional
 
 from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
 
@@ -303,7 +303,6 @@ class BrowserSetter(BrowserContextSetter, BrowserBaseSetter):
 
 
 class ChromiumBaseSetter(BrowserBaseSetter):
-    _fulfill_callback: Optional[Callable] = ...
     _owner: ChromiumBase = ...
     _mouse_trail: bool = ...
 
