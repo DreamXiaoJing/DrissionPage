@@ -23,7 +23,7 @@ setup(
         'lxml',
         'curl_cffi>=0.11',
         'cssselect',
-        'DrissionRecord',
+        'openpyxl',
         'websocket-client',
         'click',
         'tldextract>=3.4.4',

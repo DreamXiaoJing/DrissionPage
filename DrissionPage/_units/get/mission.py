@@ -2,7 +2,7 @@
 from time import sleep, perf_counter
 from urllib.parse import quote, urlparse
 
-from DrissionRecord import Recorder
+from ..._record import Recorder
 from ..http import CaseInsensitiveDict, get_apparent_encoding
 
 from ._funcs import copy_session, set_session_cookies

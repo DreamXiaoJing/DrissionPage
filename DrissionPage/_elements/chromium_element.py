@@ -13,8 +13,7 @@ from platform import system
 from re import search
 from time import perf_counter, sleep
 
-from DrissionRecord.tools import get_usable_path, make_valid_name
-
+from .._record.tools import get_usable_path, make_valid_name
 from .none_element import NoneElement
 from .session_element import make_session_ele
 from .._base.base import DrissionElement, BaseElement

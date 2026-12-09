@@ -8,7 +8,7 @@ from re import search, sub
 from time import time
 from urllib.parse import unquote
 
-from DrissionRecord.tools import get_usable_path, make_valid_name
+from ..._record.tools import get_usable_path, make_valid_name
 from ..http import Session, get_apparent_encoding
 
 FILE_EXISTS_MODE = {'rename': 'rename', 'overwrite': 'overwrite', 'skip': 'skip', 'add': 'add', 'r': 'rename',

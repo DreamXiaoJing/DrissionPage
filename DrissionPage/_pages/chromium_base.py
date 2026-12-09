@@ -11,8 +11,7 @@ from pathlib import Path
 from threading import Thread
 from time import perf_counter, sleep
 
-from DrissionRecord.tools import make_valid_name
-
+from .._record.tools import make_valid_name
 from .._base.base import BasePage, Messenger
 from .._configs.session_options import SessionOptions
 from .._elements.chromium_element import run_js, make_chromium_eles, find_by_ax, wait_for_ele, make_ele

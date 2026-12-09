@@ -1,5 +1,5 @@
 # -*- coding:utf-8 -*-
-from DrissionRecord import Recorder
+from ..._record import Recorder
 from ..http import Session
 
 from ._funcs import get_file_exists_mode, get_save_path
