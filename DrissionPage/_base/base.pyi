@@ -22,6 +22,7 @@ from .._elements.session_element import SessionElement
 from .._functions.elements import SessionElementsList, ChromiumElementsList
 from .._functions.web import NavResult
 from .._pages.chromium_frame import ChromiumFrame
+from .fetch import FetchManager
 
 
 class BaseParser(object):
@@ -465,6 +466,7 @@ class Messenger(object):
     _type: str = ...
     _run_func: Callable = ...
     _enabled: dict = ...
+    _fetch: FetchManager = ...
 
     def __init__(self) -> None:
         """与Driver通讯的方法"""

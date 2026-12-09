@@ -22,6 +22,7 @@ from .._functions.web import format_html
 from .._units.get import DrissionGet
 from .._units.http import Session
 from ..errors import ElementNotFoundError, LocatorError, PageDisconnectedError
+from .fetch import FetchManager
 
 _CLEAR_WS = str.maketrans('', '', ' \n\t\r')
 
@@ -377,6 +378,7 @@ class Messenger(object):
         self._debug = False
         self._run_func = self._run_cdp_
         self._enabled = {}
+        self._fetch = FetchManager(self)
 
     @property
     def _run_cdp(self):
@@ -392,6 +394,7 @@ class Messenger(object):
         self._messenger_running = False
         self._browser._detach(self._session_id)
         self._run_func = self._raise_stopped
+        self._fetch.reset()
 
     def _run_cdp_(self, cmd, _ignore=None, _user=False, _timeout=None, **cmd_args):
         r = self._driver.run(cmd, _timeout=_timeout, _session_id=self._session_id, _debug=self._debug, **cmd_args)

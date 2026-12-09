@@ -466,35 +466,18 @@ class BrowserListener(BaseListener):
         self.clear()
         if not self.listening:
             self.resume()
-            if self._urls is True or self._is_regex:
-                if self._res_type is True:
-                    patterns = [{'requestStage': 'Response'}]
-                else:
-                    patterns = []
-                    for m in self._res_type:
-                        patterns.append({'resourceType': m, 'requestStage': 'Response'})
-            else:
-                patterns = []
-                if self._res_type is True:
-                    for t in self._urls:
-                        patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Response'})
-                else:
-                    for t in self._urls:
-                        p = {'urlPattern': f'*{t}*', 'requestStage': 'Response'}
-                        for m in self._res_type:
-                            p['resourceType'] = m
-                            patterns.append(p)
-
-            self._owner._enable_domain('Fetch', patterns=patterns)
+        else:
+            self._owner._fetch.add('listener', self._patterns(), self._onRequestPaused, priority=10)
 
     def stop(self):
         if self.listening:
             self.pause()
-        self._owner._disable_domain('Fetch')
+        else:
+            self._owner._fetch.remove('listener')
 
     def pause(self, clear=True):
         if self.listening:
-            self._owner._set_callback('Fetch.requestPaused', None)
+            self._owner._fetch.remove('listener')
             self.listening = False
         if clear:
             self.clear()
@@ -503,8 +486,23 @@ class BrowserListener(BaseListener):
         self._caught = {}
         self._request_ids = {}
 
+    def _patterns(self):
+        if self._urls is True or self._is_regex:
+            if self._res_type is True:
+                return [{'requestStage': 'Response'}]
+            return [{'resourceType': m, 'requestStage': 'Response'} for m in self._res_type]
+        patterns = []
+        if self._res_type is True:
+            for t in self._urls:
+                patterns.append({'urlPattern': f'*{t}*', 'requestStage': 'Response'})
+        else:
+            for t in self._urls:
+                for m in self._res_type:
+                    patterns.append({'urlPattern': f'*{t}*', 'resourceType': m, 'requestStage': 'Response'})
+        return patterns
+
     def _init_callback(self):
-        self._owner._set_callback('Fetch.requestPaused', self._onRequestPaused)
+        self._owner._fetch.add('listener', self._patterns(), self._onRequestPaused, priority=10)
 
     def _onRequestPaused(self, **kwargs):
         target = is_target(self, kwargs['request']['url'], kwargs['request']['method'], kwargs['resourceType'])
@@ -519,11 +517,15 @@ class BrowserListener(BaseListener):
             sleep(.001)
             times += 1
 
-        if tab_id:
-            body = self._owner._run_cdp('Fetch.getResponseBody', requestId=kwargs['requestId'], _ignore=True)
-            kwargs['body'] = None if 'error' in body else body
+        if not tab_id:
+            # 帧还未注册时也要继续请求，否则会被永久挂起
             self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
-            self._caught.setdefault(tab_id, Queue(maxsize=0)).put(BrowserDataPacket(tab_id, target, kwargs))
+            return
+
+        body = self._owner._run_cdp('Fetch.getResponseBody', requestId=kwargs['requestId'], _ignore=True)
+        kwargs['body'] = None if 'error' in body else body
+        self._owner._run_cdp('Fetch.continueResponse', requestId=kwargs['requestId'], _ignore=True, _timeout=0)
+        self._caught.setdefault(tab_id, Queue(maxsize=0)).put(BrowserDataPacket(tab_id, target, kwargs))
 
 
 def is_target(listener, url, method, res_type):

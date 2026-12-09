@@ -100,9 +100,8 @@ class ChromiumBase(BasePage, Messenger):
         if usr:
             self._proxy_usr = usr
             self._proxy_pwd = pwd
-            self._enable_domain('Fetch', handleAuthRequests=True)
-            self._set_callback("Fetch.authRequired", self._onAuthRequired)
-            self._set_callback("Fetch.requestPaused", self._onRequestPaused)
+            self._fetch.add('proxy', [{'requestStage': 'Request'}], self._onRequestPaused,
+                            handle_auth=True, auth_callback=self._onAuthRequired, priority=20)
         else:
             self._proxy_usr = None
             self._proxy_pwd = None
