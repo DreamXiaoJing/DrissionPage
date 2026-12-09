@@ -13,6 +13,24 @@ from .mission import Task, Mission
 from .setter import Setter
 
 
+def _iter_content(response, chunk_size):
+    """按指定大小切分响应内容。
+
+    curl_cffi 0.17.1 起 iter_content() 忽略 chunk_size，改为按网络读取节奏返回，
+    分块下载依赖固定块大小，因此这里重新缓冲切分。
+    """
+    buffer = bytearray()
+    for chunk in response.iter_content():
+        if not chunk:
+            continue
+        buffer.extend(chunk)
+        while len(buffer) >= chunk_size:
+            yield bytes(buffer[:chunk_size])
+            del buffer[:chunk_size]
+    if buffer:
+        yield bytes(buffer)
+
+
 class DrissionGet(object):
     file_exists = FileExistsSetter()
     save_path = PathSetter()
@@ -430,7 +448,7 @@ def do_download_(r, task, show, size):
 
     try:
         if show and size:
-            for chunk in r.iter_content(chunk_size=block_size):
+            for chunk in _iter_content(r, block_size):
                 if task.state in ('cancel', 'done'):
                     result = 'canceled'
                     task.clear_cache()
@@ -440,7 +458,7 @@ def do_download_(r, task, show, size):
                     print(f'\r{task.rate}% ', end='')
 
         else:
-            for chunk in r.iter_content(chunk_size=block_size):
+            for chunk in _iter_content(r, block_size):
                 if task.state in ('cancel', 'done'):
                     result = 'canceled'
                     task.clear_cache()
@@ -472,7 +490,7 @@ def do_download(r, task, first=False):
     try:
         if first:  # 分块是第一块
             if task.range[1] <= block_size or task.range[1] % block_size != 0:
-                r_content = r.iter_content(chunk_size=task.range[1] + 1)
+                r_content = _iter_content(r, task.range[1] + 1)
                 task.add_data(next(r_content), seek=0 + task.mission.data.offset)
                 if task.state in ('cancel', 'done'):
                     result = 'canceled'
@@ -481,7 +499,7 @@ def do_download(r, task, first=False):
             else:
                 blocks = task.range[1] // block_size
                 remainder = task.range[1] % block_size
-                r_content = r.iter_content(chunk_size=block_size)
+                r_content = _iter_content(r, block_size)
                 for b in range(blocks):
                     task.add_data(next(r_content), seek=b * block_size + task.mission.data.offset)
                     if task.state in ('cancel', 'done'):
@@ -497,7 +515,7 @@ def do_download(r, task, first=False):
 
         else:
             if task.range is None:  # 不分块
-                for chunk in r.iter_content(chunk_size=block_size):
+                for chunk in _iter_content(r, block_size):
                     if task.state in ('cancel', 'done'):
                         result = 'canceled'
                         task.clear_cache()
@@ -507,7 +525,7 @@ def do_download(r, task, first=False):
 
             elif task.range[1] == '':  # 结尾的数据块
                 begin = task.range[0]
-                for chunk in r.iter_content(chunk_size=block_size):
+                for chunk in _iter_content(r, block_size):
                     if task.state in ('cancel', 'done'):
                         result = 'canceled'
                         task.clear_cache()
@@ -519,7 +537,7 @@ def do_download(r, task, first=False):
             else:  # 有始末数字的数据块
                 begin, end = task.range
                 num = (end - begin) // block_size
-                for ind, chunk in enumerate(r.iter_content(chunk_size=block_size), 1):
+                for ind, chunk in enumerate(_iter_content(r, block_size), 1):
                     if task.state in ('cancel', 'done'):
                         result = 'canceled'
                         task.clear_cache()

@@ -21,7 +21,7 @@ setup(
     zip_safe=False,
     install_requires=[
         'lxml',
-        'curl_cffi>=0.11',
+        'curl_cffi>=0.17.1',
         'cssselect',
         'openpyxl',
         'websocket-client',
