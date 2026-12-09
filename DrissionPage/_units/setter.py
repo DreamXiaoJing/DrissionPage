@@ -23,11 +23,41 @@ from ..errors import ElementLostError, JavaScriptError
 _CHARSET_RE = re_compile(r'charset\s*=\s*["\']?([^\s;"\']+)', I)
 _HTML_RE = re_compile(r'^\s*(?:<!doctype\s+html\b|<html[\s>]|<head[\s>]|<body[\s>]|<[a-z][\w:.-]*[\s/>])', I)
 _TEXT_TYPES = ('text/', 'application/xml', 'application/javascript', 'image/svg+xml')
+_FILE_EXISTS_MODES = {'rename': 'rename', 'overwrite': 'overwrite', 'skip': 'skip',
+                      'r': 'rename', 'o': 'overwrite', 's': 'skip'}
+
+
+def _check_file_exists_mode(mode):
+    """规范化并校验下载文件已存在时的处理方式。"""
+    mode = _FILE_EXISTS_MODES.get(mode, mode)
+    if mode not in _FILE_EXISTS_MODES:
+        raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'mode',
+                                        ALLOW_VAL="', '".join(_FILE_EXISTS_MODES.keys()), CURR_VAL=mode))
+    return mode
 
 
 def _get_charset(content_type):
     m = _CHARSET_RE.search(content_type)
     return m.group(1) if m else None
+
+
+def _header_value(headers, name):
+    """从 CDP 响应头列表中取指定头的值，不存在返回空字符串。"""
+    name = name.lower()
+    return next((h.get('value', '') for h in headers if h.get('name', '').lower() == name), '')
+
+
+def _body_to_bytes(body, charset):
+    """把 str、bytes、bytearray、dict、list、tuple 统一转成 bytes。"""
+    if isinstance(body, (dict, list, tuple)):
+        body = dumps(body, ensure_ascii=False)
+    if isinstance(body, str):
+        return body.encode(charset)
+    if isinstance(body, bytearray):
+        return bytes(body)
+    if isinstance(body, bytes):
+        return body
+    raise TypeError(f'body 只支持 str、bytes、dict、list，当前为 {type(body).__name__}')
 
 
 def _add_charset(content_type, encoding):
@@ -229,13 +259,7 @@ class BrowserSetter(BrowserContextSetter, BrowserBaseSetter):
         self._owner._dl_mgr.set_rename('browser', name, suffix)
 
     def when_download_file_exists(self, mode):
-        types = {'rename': 'rename', 'overwrite': 'overwrite', 'skip': 'skip', 'r': 'rename', 'o': 'overwrite',
-                 's': 'skip'}
-        mode = types.get(mode, mode)
-        if mode not in types:
-            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'mode',
-                                            ALLOW_VAL="', '".join(types.keys()), CURR_VAL=mode))
-        self._owner._dl_mgr.set_file_exists('browser', mode)
+        self._owner._dl_mgr.set_file_exists('browser', _check_file_exists_mode(mode))
 
 
 class ChromiumBaseSetter(BrowserBaseSetter):
@@ -246,10 +270,11 @@ class ChromiumBaseSetter(BrowserBaseSetter):
 
     @property
     def real_response(self):
-        """最近一次 fulfill(body=None) 命中的真实响应，dict 含 url、status、headers、body。
+        """最近一次 fulfill() 真实响应模式命中的响应，dict 含 url、status、headers、body。
 
         headers 为 CDP 的 [{'name': ..., 'value': ...}] 列表；
-        3xx、204、304、流式响应或请求失败时 body 为 None。
+        3xx、204、304、流式响应或请求失败时 body 为 None；
+        body 回调抛出异常时 error 键保存该异常，响应按真实内容放行。
         """
         return self._real_response
 
@@ -268,11 +293,10 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         self._owner._run_cdp('Network.setExtraHTTPHeaders', headers=format_headers(headers))
 
     def _capture_real_response(self, kwargs):
-        """记录 Response 阶段暂停的真实响应，流式响应不读取 body。"""
+        """读取 Response 阶段暂停的真实响应，返回响应信息 dict，流式响应不读取 body。"""
         status = kwargs.get('responseStatusCode')
         headers = kwargs.get('responseHeaders') or []
-        content_type = next((h.get('value', '') for h in headers
-                             if h.get('name', '').lower() == 'content-type'), '')
+        content_type = _header_value(headers, 'content-type')
         body = None
         if (not kwargs.get('responseErrorReason') and status not in (204, 304)
                 and not (status and 300 <= status < 400)
@@ -284,14 +308,23 @@ class ChromiumBaseSetter(BrowserBaseSetter):
                 body = b64decode(body) if r.get('base64Encoded') else body.encode('utf-8', 'replace')
         self._real_response = {'url': (kwargs.get('request') or {}).get('url'),
                                'status': status, 'headers': headers, 'body': body}
+        return self._real_response
+
+    def _fulfill_request(self, request_id, status, headers, body_b64):
+        """用 CDP 响应头和已编码的 body 完成 Fetch.fulfillRequest。"""
+        self._owner._run_cdp('Fetch.fulfillRequest', requestId=request_id,
+                             responseCode=status or 200, responseHeaders=headers,
+                             body=body_b64, _ignore=True)
 
     def fulfill(self, url_pattern, body=None, response_code=200, headers=None,
                 content_type=None, encoding='utf-8'):
-        """拦截匹配的请求：body 为 None 时返回服务器真实响应，否则伪造响应内容。
+        """拦截匹配的请求：body 为 None 或函数时基于真实响应返回，否则伪造响应内容。
 
-        body 为 None 时在 Response 阶段拦截，读取真实响应后原样放行，不发起额外请求，
+        body 为 None 时在 Response 阶段拦截，读取真实响应后原样放行，不发起额外请求。
+        body 为函数时同样在 Response 阶段拦截，把真实响应 dict 传给函数，
+        用返回值作为篡改后的 body；函数返回 None 时原样放行。
         最近一次真实响应可从 real_response 属性获取。
-        body 不为 None 时在 Request 阶段拦截并立即返回指定内容，不发起真实网络请求，
+        body 不为 None 且不是函数时，在 Request 阶段拦截并立即返回指定内容，不发起真实网络请求，
         用于让页面在指定 URL 上就位（如安全校验页），随后可注入 JS 执行计算。
         匹配使用 CDP urlPattern 语法（支持 * 通配）。
 
@@ -300,10 +333,13 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         并自动补充 charset。若 Content-Type 为 JSON 但 body 不是合法 JSON，会抛出 ValueError。
 
         :param url_pattern: CDP URL 匹配模式，如 '*security-check.html*'
-        :param body: 返回内容，str、bytes、dict 或 list；为 None 时返回服务器真实响应
-        :param response_code: HTTP 状态码，默认 200；body 为 None 时不可指定
-        :param headers: 响应头列表或 dict，默认根据 body 自动生成 Content-Type；body 为 None 时不可指定
-        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值；body 为 None 时不可指定
+        :param body: 返回内容，str、bytes、dict 或 list；为 None 时返回服务器真实响应；
+                     为函数时接收真实响应 dict，返回篡改后的内容（None 表示不修改）
+        :param response_code: HTTP 状态码，默认 200；body 为 None 或函数时不可指定
+        :param headers: 响应头列表或 dict，默认根据 body 自动生成 Content-Type；
+                        body 为 None 或函数时不可指定
+        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值；
+                             body 为 None 或函数时不可指定
         :param encoding: str 的编码方式，同时作为默认 charset，默认 utf-8
         :return: 当前 setter 对象
         """
@@ -313,18 +349,32 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         if content_type is not None and (not isinstance(content_type, str) or not content_type.strip()):
             raise ValueError(f'content_type 必须是非空字符串，当前为 {content_type!r}')
 
-        if body is None:
+        if body is None or callable(body):
             if response_code != 200 or headers is not None or content_type is not None:
-                raise ValueError('body 为 None 时返回真实响应，不能同时指定 response_code、headers '
-                                 '或 content_type')
+                raise ValueError('body 为 None 或函数时基于真实响应返回，不能同时指定 response_code、'
+                                 'headers 或 content_type')
 
             def on_paused(**kwargs):
                 request_id = kwargs.get('requestId')
                 if not request_id:
                     return
-                self._capture_real_response(kwargs)
-                owner._run_cdp('Fetch.continueResponse', requestId=request_id,
-                               _ignore=True, _timeout=0)
+                real = self._capture_real_response(kwargs)
+                if callable(body) and real['body'] is not None:
+                    try:
+                        new_body = body(real)
+                        if new_body is not None:
+                            charset = _get_charset(_header_value(real['headers'], 'content-type')) or encoding
+                            data = _body_to_bytes(new_body, charset)
+                            # 真实 body 已解码，篡改后需去掉编码和长度相关的响应头
+                            resp_headers = [h for h in real['headers']
+                                            if h.get('name', '').lower()
+                                            not in ('content-encoding', 'content-length', 'transfer-encoding')]
+                            self._fulfill_request(request_id, real['status'], resp_headers,
+                                                  b64encode(data).decode())
+                            return
+                    except Exception as e:
+                        real['error'] = e
+                owner._fetch._continue(request_id, 'Response')
 
             self._real_response = None
             owner._fetch.add('fulfill', [{'urlPattern': url_pattern, 'requestStage': 'Response'}],
@@ -368,7 +418,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
             resp_headers[ct_index] = (resp_headers[ct_index][0], content_type)
 
         charset = _get_charset(content_type) or encoding
-        body = body_text.encode(charset) if body_text is not None else bytes(body)
+        body = _body_to_bytes(body_text if body_text is not None else body, charset)
 
         # Content-Type 声明为 JSON 时校验内容，尽早发现格式错误（自动推断时已解析过）
         if 'json' in content_type.split(';', 1)[0].strip().lower() and not json_checked:
@@ -385,8 +435,7 @@ class ChromiumBaseSetter(BrowserBaseSetter):
             if not request_id:
                 return
             # Fetch.enable 的 patterns 已按 url_pattern 过滤，无需再次匹配
-            owner._run_cdp('Fetch.fulfillRequest', requestId=request_id, responseCode=response_code,
-                           responseHeaders=resp_headers, body=encoded, _ignore=True)
+            self._fulfill_request(request_id, response_code, resp_headers, encoded)
 
         # 用普通事件队列回调：immediate 回调会在接收线程执行，
         # 而其中调用 run_cdp 需等接收线程送回结果，会死锁
@@ -405,31 +454,26 @@ class ChromiumBaseSetter(BrowserBaseSetter):
             keys['platform'] = platform
         self._owner._run_cdp('Emulation.setUserAgentOverride', **keys)
 
-    def session_storage(self, item, value):
+    def _storage(self, item, value, is_local):
+        """设置或删除一项 DOMStorage，value 为 False 时删除。"""
         self._owner.wait.doc_loaded()
         self._owner._enable_domain('DOMStorage')
         i = self._owner._run_cdp('Storage.getStorageKeyForFrame', frameId=self._owner._frame_id)['storageKey']
+        storage_id = {'storageKey': i, 'isLocalStorage': is_local}
         if value is False:
-            self._owner._run_cdp('DOMStorage.removeDOMStorageItem',
-                                 storageId={'storageKey': i, 'isLocalStorage': False}, key=item)
+            self._owner._run_cdp('DOMStorage.removeDOMStorageItem', storageId=storage_id, key=item)
         else:
-            self._owner._run_cdp('DOMStorage.setDOMStorageItem', storageId={'storageKey': i, 'isLocalStorage': False},
-                                 key=item, value=value)
+            self._owner._run_cdp('DOMStorage.setDOMStorageItem', storageId=storage_id, key=item, value=value)
         self._owner.wait.doc_loaded()
         self._owner._disable_domain('DOMStorage')
 
+    def session_storage(self, item, value):
+        """设置或删除 sessionStorage 项，value 为 False 时删除。"""
+        self._storage(item, value, False)
+
     def local_storage(self, item, value):
-        self._owner.wait.doc_loaded()
-        self._owner._enable_domain('DOMStorage')
-        i = self._owner._run_cdp('Storage.getStorageKeyForFrame', frameId=self._owner._frame_id)['storageKey']
-        if value is False:
-            self._owner._run_cdp('DOMStorage.removeDOMStorageItem',
-                                 storageId={'storageKey': i, 'isLocalStorage': True}, key=item)
-        else:
-            self._owner._run_cdp('DOMStorage.setDOMStorageItem', storageId={'storageKey': i, 'isLocalStorage': True},
-                                 key=item, value=value)
-        self._owner.wait.doc_loaded()
-        self._owner._disable_domain('DOMStorage')
+        """设置或删除 localStorage 项，value 为 False 时删除。"""
+        self._storage(item, value, True)
 
     def upload_files(self, files):
         if not self._owner._upload_list:
@@ -624,13 +668,7 @@ class ChromiumTabSetter(ChromiumBaseSetter):
         self._owner.browser._dl_mgr.set_rename(self._owner.tab_id, name, suffix)
 
     def when_download_file_exists(self, mode):
-        types = {'rename': 'rename', 'overwrite': 'overwrite', 'skip': 'skip',
-                 'r': 'rename', 'o': 'overwrite', 's': 'skip'}
-        mode = types.get(mode, mode)
-        if mode not in types:
-            raise ValueError(_S._lang.joinn(_S._lang.INCORRECT_VAL_, 'mode',
-                                            ALLOW_VAL="', '".join(types.keys()), CURR_VAL=mode))
-        self._owner.browser._dl_mgr.set_file_exists(self._owner.tab_id, mode)
+        self._owner.browser._dl_mgr.set_file_exists(self._owner.tab_id, _check_file_exists_mode(mode))
 
 
 class ChromiumElementSetter(object):
@@ -738,9 +776,8 @@ class WindowSetter(object):
 
     def normal(self):
         s = self._get_info()['bounds']['windowState']
-        if s == 'fullscreen':
+        if s != 'normal':
             self._perform({'windowState': 'normal'})
-        self._perform({'windowState': 'normal'})
 
     def size(self, width=None, height=None):
         if width or height:

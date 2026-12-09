@@ -6,7 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from pathlib import Path
-from typing import Union, Tuple, Literal, Any, Optional
+from typing import Union, Tuple, Literal, Any, Optional, Callable
 
 from .cookies_setter import SessionCookiesSetter, CookiesSetter, BrowserCookiesSetter, ChromiumTabCookiesSetter
 
@@ -311,8 +311,9 @@ class ChromiumBaseSetter(BrowserBaseSetter):
 
     @property
     def real_response(self) -> Optional[dict]:
-        """最近一次 fulfill(body=None) 命中的真实响应，dict 含 url、status、headers、body
+        """最近一次 fulfill() 真实响应模式命中的响应，dict 含 url、status、headers、body
         headers 为 CDP 的 [{'name': ..., 'value': ...}] 列表；3xx、204、304、流式响应或请求失败时 body 为 None
+        body 回调抛出异常时 error 键保存该异常，响应按真实内容放行
         """
         ...
 
@@ -341,22 +342,28 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         """
         ...
 
-    def _capture_real_response(self, kwargs: dict) -> None:
-        """记录 Response 阶段暂停的真实响应，流式响应不读取 body"""
+    def _capture_real_response(self, kwargs: dict) -> dict:
+        """读取 Response 阶段暂停的真实响应并返回响应信息，流式响应不读取 body"""
+        ...
+
+    def _fulfill_request(self, request_id: str, status: int, headers: list, body_b64: str) -> None:
+        """用 CDP 响应头和已编码的 body 完成 Fetch.fulfillRequest"""
         ...
 
     def fulfill(self, url_pattern: str,
-                body: Union[str, bytes, dict, list, Tuple, None] = None,
+                body: Union[str, bytes, dict, list, Tuple, Callable, None] = None,
                 response_code: int = 200,
                 headers: Union[dict, list, None] = None,
                 content_type: str = None,
                 encoding: str = 'utf-8') -> 'ChromiumBaseSetter':
-        """拦截匹配的请求：body 为 None 时返回服务器真实响应，否则伪造响应内容
+        """拦截匹配的请求：body 为 None 或函数时基于真实响应返回，否则伪造响应内容
         :param url_pattern: CDP URL匹配模式，如 '*security-check.html*'
-        :param body: 返回内容，支持 str、bytes、dict、list；dict/list 自动序列化为 JSON；为 None 时返回服务器真实响应
-        :param response_code: HTTP状态码，默认200；body 为 None 时不可指定
-        :param headers: 响应头，dict或list；未指定 Content-Type 时自动推断；body 为 None 时不可指定
-        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值；body 为 None 时不可指定
+        :param body: 返回内容，支持 str、bytes、dict、list；dict/list 自动序列化为 JSON；
+                     为 None 时返回服务器真实响应；为函数时接收真实响应 dict，
+                     返回篡改后的内容（None 表示不修改）
+        :param response_code: HTTP状态码，默认200；body 为 None 或函数时不可指定
+        :param headers: 响应头，dict或list；未指定 Content-Type 时自动推断；body 为 None 或函数时不可指定
+        :param content_type: 显式指定 Content-Type，优先级高于 headers 中的值；body 为 None 或函数时不可指定
         :param encoding: str 的编码方式，同时作为默认 charset，默认 utf-8
         :return: 当前 setter 对象
         :raises ValueError: 参数不合法，或 Content-Type 为 JSON 但 body 不是合法 JSON
@@ -367,6 +374,10 @@ class ChromiumBaseSetter(BrowserBaseSetter):
         """取消 fulfill() 设置的请求拦截
         :return: 当前 setter 对象
         """
+        ...
+
+    def _storage(self, item: str, value: Union[str, bool], is_local: bool) -> None:
+        """设置或删除一项 DOMStorage，value 为 False 时删除"""
         ...
 
     def session_storage(self, item: str, value: Union[str, bool]) -> None:
