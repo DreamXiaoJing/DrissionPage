@@ -6,8 +6,7 @@
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
 from copy import copy
-from threading import Lock
-from time import sleep
+from threading import Event, Lock
 
 from .._functions.cookies import set_session_cookies, set_tab_cookies
 from .._functions.settings import Settings as _S
@@ -20,30 +19,56 @@ from .._units.waiter import ChromiumTabWaiter
 
 class ChromiumTab(ChromiumBase, SessionPage):
     _TABS = {}
+    _TAB_EVENTS = {}
     _lock = Lock()
 
     def __new__(cls, browser, tab_id, context_id):
-        with cls._lock:
-            if _S.singleton_tab_obj and tab_id in cls._TABS:
-                r = cls._TABS[tab_id]
-                while not hasattr(r, '_inited'):
-                    sleep(.01)
-                return r
-            r = object.__new__(cls)
-            cls._TABS[tab_id] = r
-            return r
+        if not _S.singleton_tab_obj:
+            return object.__new__(cls)
+        while True:
+            with cls._lock:
+                r = cls._TABS.get(tab_id)
+                if r is None:
+                    r = object.__new__(cls)
+                    cls._TABS[tab_id] = r
+                    cls._TAB_EVENTS[tab_id] = Event()
+                    return r
+                if hasattr(r, '_inited'):
+                    return r
+                event = cls._TAB_EVENTS.get(tab_id)
+                if event is None:
+                    cls._TABS.pop(tab_id, None)
+                    continue
+            # 在锁外等待，避免持有全局锁时阻塞其它标签页创建
+            event.wait()
+            with cls._lock:
+                if cls._TABS.get(tab_id) is r and hasattr(r, '_inited'):
+                    return r
+                if cls._TABS.get(tab_id) is r:
+                    cls._TABS.pop(tab_id, None)
+                    cls._TAB_EVENTS.pop(tab_id, None)
 
     def __init__(self, browser, tab_id, context_id):
         if _S.singleton_tab_obj and hasattr(self, '_created'):
             return
         self._created = True
-        self._d_mode = True
-        self._mode_obj = super()
-        self._response = None
-        self._encoding = None
-        super().__init__(browser, tab_id, context_id)
-        self._tab = self
-        self._type = 'ChromiumTab'
+        try:
+            self._d_mode = True
+            self._mode_obj = super()
+            self._response = None
+            self._encoding = None
+            super().__init__(browser, tab_id, context_id)
+            self._tab = self
+            self._type = 'ChromiumTab'
+        except BaseException:
+            with ChromiumTab._lock:
+                if ChromiumTab._TABS.get(tab_id) is self:
+                    ChromiumTab._TABS.pop(tab_id, None)
+            raise
+        finally:
+            event = ChromiumTab._TAB_EVENTS.pop(tab_id, None)
+            if event is not None:
+                event.set()
 
     def __call__(self, locator, index=1, timeout=None):
         return self._mode_obj.__call__(locator, index=index, timeout=timeout)
@@ -228,3 +253,6 @@ class ChromiumTab(ChromiumBase, SessionPage):
     def _on_disconnect(self):
         if not self._disconnect_flag:
             ChromiumTab._TABS.pop(self.tab_id, None)
+            event = ChromiumTab._TAB_EVENTS.pop(self.tab_id, None)
+            if event is not None:
+                event.set()

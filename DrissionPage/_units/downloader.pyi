@@ -125,6 +125,10 @@ class DownloadManager(object):
         """下载状态变化时执行"""
         ...
 
+    def _finish_download(self, mission: DownloadMission) -> None:
+        """在工作线程中完成文件移动并结束任务"""
+        ...
+
 
 class TabDownloadSettings(object):
     TABS: dict = ...

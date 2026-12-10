@@ -190,7 +190,9 @@ class SessionPageSetter(BaseSetter):
         self._owner.session.cert = cert
 
     def stream(self, on_off):
-        self._owner.session.stream = on_off
+        """设置后续请求是否流式读取；curl_cffi 的 stream 是请求参数，不是 Session 属性。"""
+        self._owner._stream = on_off
+        self._owner._session_options.set_stream(on_off)
 
     def trust_env(self, on_off):
         self._owner.session.trust_env = on_off

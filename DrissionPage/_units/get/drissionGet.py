@@ -1,7 +1,7 @@
 # -*- coding:utf-8 -*-
 from copy import copy
 from pathlib import Path
-from queue import Queue
+from queue import Empty, Queue
 from threading import Thread, Lock
 from time import sleep, perf_counter
 
@@ -45,6 +45,7 @@ class DrissionGet(object):
         self._running_count = 0  # 正在运行的任务数
         self._stop_printing = False  # 用于控制显示线程停止
         self._lock = Lock()
+        self._schedule_lock = Lock()  # 保护任务编号、运行计数和线程槽位
         self.page = None
         self._retry = None
         self._interval = None
@@ -130,14 +131,7 @@ class DrissionGet(object):
         # show_msg 是下载器的显示开关，不能透传给 session 请求参数
         if not url and file_url:
             url = file_url
-        self._missions_num += 1
-        self._running_count += 1
-        if file_exists is not None:
-            file_exists = get_file_exists_mode(file_exists)
-        mission = Mission(self._missions_num, self, url, get_save_path(save_path) if save_path else self.save_path,
-                          rename, suffix, file_exists or self.file_exists,
-                          self.split if split is None else split, self._encoding, kwargs)
-        self._missions[self._missions_num] = mission
+        mission = self._create_mission(url, save_path, rename, suffix, file_exists, split, kwargs)
 
         self._run_or_wait(mission)
         return mission
@@ -146,14 +140,7 @@ class DrissionGet(object):
                  show_msg=None, file_url=None, **kwargs):
         if not url and file_url:
             url = file_url
-        self._missions_num += 1
-        self._running_count += 1
-        if file_exists is not None:
-            file_exists = get_file_exists_mode(file_exists)
-        mission = Mission(self._missions_num, self, url, get_save_path(save_path) if save_path else self.save_path,
-                          rename, suffix, file_exists or self.file_exists,
-                          self.split if split is None else split, self._encoding, kwargs)
-        self._missions[self._missions_num] = mission
+        mission = self._create_mission(url, save_path, rename, suffix, file_exists, split, kwargs)
 
         tmp, self._print_mode = self._print_mode, None
         if show_msg is None:
@@ -198,38 +185,66 @@ class DrissionGet(object):
         else:
             raise RuntimeError('非浏览器调用无法使用浏览器下载。')
 
+    def _create_mission(self, url, save_path, rename, suffix, file_exists, split, kwargs):
+        if file_exists is not None:
+            file_exists = get_file_exists_mode(file_exists)
+        with self._schedule_lock:
+            self._missions_num += 1
+            mission_id = self._missions_num
+            self._running_count += 1
+        try:
+            mission = Mission(mission_id, self, url, get_save_path(save_path) if save_path else self.save_path,
+                              rename, suffix, file_exists or self.file_exists,
+                              self.split if split is None else split, self._encoding, kwargs)
+        except Exception:
+            with self._schedule_lock:
+                self._running_count -= 1
+            raise
+        with self._schedule_lock:
+            self._missions[mission_id] = mission
+        return mission
+
     def _run_or_wait(self, mission):
-        thread_id = self._get_usable_thread()
-        if thread_id is None:
-            self._waiting_list.put(mission)
-        else:
+        with self._schedule_lock:
+            thread_id = self._get_usable_thread()
+            if thread_id is None:
+                self._waiting_list.put(mission)
+                return
             thread = Thread(target=self._run, args=(thread_id, mission), daemon=False)
             self._threads[thread_id] = {'thread': thread, 'mission': None}
-            thread.start()
+        thread.start()
 
     def _run(self, ID, mission):
-        while True:
-            if not mission:  # 如果没有任务，就从等候列表中取一个
-                if self._waiting_list.empty():
-                    break
-                else:
-                    try:
-                        mission = self._waiting_list.get(True, .5)
-                    except Exception:
-                        self._waiting_list.task_done()
-                        break
+        slot = self._threads[ID]
+        try:
+            while True:
+                if mission is None:  # 如果没有任务，就从等候列表中取一个
+                    with self._schedule_lock:
+                        try:
+                            mission = self._waiting_list.get_nowait()
+                        except Empty:
+                            # 必须与“检查空队列”在同一把锁内释放槽位，
+                            # 否则新任务可能刚入队就因没有可用线程而永远等待
+                            if self._threads.get(ID) is slot:
+                                self._threads[ID] = None
+                            return
 
-            self._threads[ID]['mission'] = mission
-            self._download(mission, ID)
-            mission = None
-
-        self._threads[ID] = None
+                self._threads[ID]['mission'] = mission
+                try:
+                    self._download(mission, ID)
+                finally:
+                    mission = None
+                    self._threads[ID]['mission'] = None
+        finally:
+            with self._schedule_lock:
+                if self._threads.get(ID) is slot:
+                    self._threads[ID] = None
 
     def get_mission(self, mission_or_id):
         return self._missions[mission_or_id] if isinstance(mission_or_id, int) else mission_or_id
 
     def get_failed_missions(self):
-        return [i for i in self._missions.values() if i.result is False]
+        return [i for i in tuple(self._missions.values()) if i.result is False]
 
     def wait(self, mission=None, show=False, timeout=None):
         timeout = 0 if timeout is None else timeout
@@ -245,7 +260,7 @@ class DrissionGet(object):
                     sleep(0.1)
 
     def cancel(self):
-        for m in self._missions.values():
+        for m in tuple(self._missions.values()):
             m.cancel()
 
     def show(self, asyn=True, keep=False):
@@ -330,7 +345,8 @@ class DrissionGet(object):
         self._stop_printing = True
 
     def _when_mission_done(self, mission):
-        self._running_count -= 1
+        with self._schedule_lock:
+            self._running_count -= 1
         if self._print_mode == 'all' or (self._print_mode == 'failed' and mission.result is False):
             print(f'[{mission.RESULT_TEXTS[mission.result]}] {mission.info} {mission.data.url}')
         if self._log_mode == 'all' or (self._log_mode == 'failed' and mission.result is False):

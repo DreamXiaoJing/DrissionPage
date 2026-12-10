@@ -65,7 +65,14 @@ class ElementStates(object):
 
     @property
     def is_clickable(self):
-        return self.has_rect and self.is_enabled and self.is_displayed and self._ele.style('pointer-events') != 'none'
+        if not self.has_rect:
+            return False
+        # 合并可用、显示、pointer-events 三项判断，减少两次 CDP 往返
+        js = ('const s = window.getComputedStyle(this);'
+              'return !(this.disabled || this.hidden'
+              ' || s.visibility === "hidden" || s.display === "none"'
+              ' || s.pointerEvents === "none");')
+        return bool(self._ele._run_js(js))
 
     @property
     def has_rect(self):

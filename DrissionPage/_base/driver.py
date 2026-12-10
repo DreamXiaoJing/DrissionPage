@@ -93,7 +93,7 @@ class Driver(object):
                 return result
 
             except Empty:
-                if (self.alert_flag and message['sessionId'] in self.alert_flag
+                if (self.alert_flag and message.get('sessionId') in self.alert_flag
                         and message['method'].startswith(('Input.', 'Runtime.'))):
                     return {'error': {'message': 'alert exists.'}}
 

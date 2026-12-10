@@ -5,6 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from ast import literal_eval
 from configparser import RawConfigParser, NoSectionError, NoOptionError
 from pathlib import Path
 from pprint import pprint
@@ -79,12 +80,17 @@ class OptionsManager(object):
     def __getattr__(self, item):
         return self.get_option(item)
 
+    def _parse_value(self, value):
+        """把配置中的字面量转成 Python 对象，非字面量保持原字符串。"""
+        try:
+            return literal_eval(value)
+        except (ValueError, SyntaxError):
+            return value
+
     def get_value(self, section, item):
         try:
-            return eval(self._conf.get(section, item))
-        except (SyntaxError, NameError):
-            return self._conf.get(section, item)
-        except NoSectionError and NoOptionError:
+            return self._parse_value(self._conf.get(section, item))
+        except (NoSectionError, NoOptionError):
             return None
 
     def get_option(self, section):
@@ -92,10 +98,7 @@ class OptionsManager(object):
         option = dict()
 
         for j in items:
-            try:
-                option[j[0]] = eval(self._conf.get(section, j[0]))
-            except Exception:
-                option[j[0]] = self._conf.get(section, j[0])
+            option[j[0]] = self._parse_value(j[1])
 
         return option
 
@@ -123,7 +126,8 @@ class OptionsManager(object):
         path.parent.mkdir(exist_ok=True, parents=True)
 
         path = str(path)
-        self._conf.write(open(path, 'w', encoding='utf-8'))
+        with open(path, 'w', encoding='utf-8') as f:
+            self._conf.write(f)
 
         print(f'{_S._lang.OPTIONS_HAVE_SAVED}: {path}')
         if path == str(default_path):

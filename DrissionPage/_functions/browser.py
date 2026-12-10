@@ -48,7 +48,7 @@ def connect_browser(opt):
     if not Path(opt._browser_path).exists():
         opt._browser_path = get_edge_path() if is_edge else get_chrome_path()
     if not Path(opt._browser_path).exists():
-        FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
+        raise FileNotFoundError(_S._lang.BROWSER_EXE_NOT_FOUND)
 
     if not user_path:
         user_path = (Path(opt.tmp_path or gettempdir()) / 'DrissionPage'
@@ -277,9 +277,13 @@ def _set_value_to_dict(target_dict: dict, src: list, value) -> None:
     :param value: 属性值
     :return: None
     """
-    src = "']['".join(src)
-    src = f"target_dict['{src}']=value"
-    exec(src)
+    for key in src[:-1]:
+        child = target_dict.get(key)
+        if not isinstance(child, dict):
+            child = {}
+            target_dict[key] = child
+        target_dict = child
+    target_dict[src[-1]] = value
 
 
 def _remove_arg_from_dict(target_dict: dict, arg: str) -> None:
@@ -289,15 +293,12 @@ def _remove_arg_from_dict(target_dict: dict, arg: str) -> None:
     :return: None
     """
     args = arg.split('.')
-    args = [f"['{i}']" for i in args]
-    src = ''.join(args)
-    src = f"target_dict{src}"
+    target = target_dict
     try:
-        exec(src)
-        src = ''.join(args[:-1])
-        src = f"target_dict{src}.pop({args[-1][1:-1]})"
-        exec(src)
-    except:
+        for key in args[:-1]:
+            target = target[key]
+        target.pop(args[-1])
+    except (KeyError, TypeError, AttributeError):
         pass
 
 

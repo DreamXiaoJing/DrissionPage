@@ -338,10 +338,12 @@ class SessionOptions(object):
             for url, adapter in self.adapters:
                 s.mount(url, adapter)
 
-        for i in ['auth', 'proxies', 'hooks', 'params', 'verify', 'cert', 'stream', 'trust_env', 'max_redirects']:
+        # 用私有属性判断“是否设置过”，避免 verify=False、trust_env=False、max_redirects=0 被过滤掉。
+        # stream 不写回 session：curl_cffi 的 Session.stream 是方法，按请求传入 stream 参数即可。
+        for i in ('_auth', '_proxies', '_hooks', '_params', '_verify', '_cert', '_trust_env', '_max_redirects'):
             attr = self.__getattribute__(i)
-            if attr:
-                s.__setattr__(i, attr)
+            if attr is not None:
+                s.__setattr__(i[1:], attr)
 
         return s, h
 
@@ -357,7 +359,8 @@ class SessionOptions(object):
         self._params = getattr(session, 'params', None)
         self._verify = getattr(session, 'verify', None)
         self._cert = getattr(session, 'cert', None)
-        self._stream = getattr(session, 'stream', None)
+        stream = getattr(session, 'stream', None)
+        self._stream = None if callable(stream) else stream
         self._trust_env = getattr(session, 'trust_env', None)
         self._max_redirects = getattr(session, 'max_redirects', None)
         self._impersonate = getattr(session, 'impersonate', DEFAULT_IMPERSONATE)

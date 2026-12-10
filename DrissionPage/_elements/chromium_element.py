@@ -5,6 +5,7 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from functools import lru_cache
 from json import loads
 from math import inf
 from os.path import basename, isfile
@@ -1165,6 +1166,7 @@ def make_ele(page, obj_id, node):
     return ele
 
 
+@lru_cache(maxsize=256)
 def make_js_for_find_ele_by_xpath(xpath, type_txt, node_txt):
     for_txt = ''
 

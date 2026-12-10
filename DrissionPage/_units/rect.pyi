@@ -86,6 +86,10 @@ class ElementRect(object):
         """返回滚动条位置，格式：(x, y)"""
         ...
 
+    def _get_box_model(self) -> dict:
+        """返回 DOM.getBoxModel 的 model 数据"""
+        ...
+
     def _get_viewport_rect(self, quad: str) -> Union[list, None]:
         """按照类型返回在可视窗口中的范围
         :param quad: 方框类型，margin border padding

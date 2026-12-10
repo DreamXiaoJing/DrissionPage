@@ -7,7 +7,8 @@
 """
 from os.path import sep
 from pathlib import Path
-from shutil import move
+from shutil import copy, move
+from threading import Thread
 from time import sleep, perf_counter
 
 from .._record.tools import get_usable_path
@@ -173,41 +174,54 @@ class DownloadManager(object):
                 mission.total_bytes = kwargs['totalBytes']
 
             elif kwargs['state'] == 'completed':
-                if mission.state == 'skipped':
+                if mission.state == 'canceled':
+                    self.set_done(mission, 'canceled')
+                    return
+                if mission.state != 'running':
                     return
 
+                mission.state = 'finishing'
                 mission.received_bytes = kwargs['receivedBytes']
                 mission.total_bytes = kwargs['totalBytes']
-                form_path = f'{mission.tmp_path}{sep}{mission.id}'
-                to_path = Path(mission.folder) / mission.name
-                txt = 'completed'
-                if to_path.exists():
-                    if mission._when_file_exists == 'skip':
-                        Path(form_path).unlink()
-                        self.set_done(mission, 'skipped')
-                        return
-                    elif mission._when_file_exists == 'rename':
-                        to_path = str(get_usable_path(f'{mission.folder}{sep}{mission.name}'))
-                        txt = 'rename'
-                    else:
-                        txt = 'overwritten'
-
-                Path(mission.folder).mkdir(parents=True, exist_ok=True)
-                not_moved = True
-                for _ in range(10):
-                    try:
-                        move(form_path, to_path)
-                        not_moved = False
-                        break
-                    except PermissionError:
-                        sleep(.5)
-                if not_moved:
-                    from shutil import copy
-                    copy(form_path, to_path)
-                self.set_done(mission, txt, final_path=to_path)
+                # 文件移动可能因占用重试数秒，放到工作线程，避免阻塞 CDP 事件线程
+                Thread(target=self._finish_download, args=(mission,), daemon=True).start()
 
             else:
                 self.set_done(mission, 'canceled')
+
+    def _finish_download(self, mission):
+        if mission.state == 'skipped':
+            return
+        if mission.state == 'canceled':
+            self.set_done(mission, 'canceled')
+            return
+        form_path = f'{mission.tmp_path}{sep}{mission.id}'
+        to_path = Path(mission.folder) / mission.name
+        txt = 'completed'
+        if to_path.exists():
+            if mission._when_file_exists == 'skip':
+                Path(form_path).unlink(missing_ok=True)
+                self.set_done(mission, 'skipped')
+                return
+            elif mission._when_file_exists == 'rename':
+                to_path = str(get_usable_path(f'{mission.folder}{sep}{mission.name}'))
+                txt = 'rename'
+            else:
+                txt = 'overwritten'
+
+        Path(mission.folder).mkdir(parents=True, exist_ok=True)
+        not_moved = True
+        for _ in range(10):
+            try:
+                move(form_path, to_path)
+                not_moved = False
+                break
+            except PermissionError:
+                sleep(.5)
+        if not_moved:
+            copy(form_path, to_path)
+        # 即使中途被取消，也要调用 set_done 收尾并从 _missions 中移除
+        self.set_done(mission, txt, final_path=to_path)
 
 
 class TabDownloadSettings(object):

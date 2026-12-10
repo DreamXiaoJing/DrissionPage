@@ -150,13 +150,15 @@ class SelectElement(object):
 
     def _select_options(self, option, mode):
         if isinstance(option, (list, tuple, set)):
-            if not self.is_multi and len(option) > 1:
-                option = option[:1]
-            for o in option:
-                o._run_js(f'this.selected={mode};')
-                self._dispatch_change()
+            options = list(option)
+            if len(options) > 1 and not self.is_multi:
+                options = options[:1]
         else:
-            option._run_js(f'this.selected={mode};')
+            options = [option]
+        # 先完成所有选项的设置，最后只派发一次 change，避免多选时产生 N 次 CDP 调用
+        for o in options:
+            o._run_js(f'this.selected={mode};')
+        if options:
             self._dispatch_change()
         return self._ele
 

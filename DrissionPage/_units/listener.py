@@ -406,9 +406,9 @@ class Listener(BaseListener):
         r = self._extra_info_ids.get(kwargs['requestId'])
         if r:
             obj = r.get('obj')
-            if obj is False or (isinstance(obj, DataPacket) and not self._extra_info_ids.get('request')):
+            if obj is False or (isinstance(obj, DataPacket) and not r.get('request')):
                 self._extra_info_ids.pop(kwargs['requestId'], None)
-            elif isinstance(obj, DataPacket) and self._extra_info_ids.get('response'):
+            elif isinstance(obj, DataPacket) and r.get('response'):
                 response = r.get('response')
                 obj._requestExtraInfo = r['request']
                 obj._responseExtraInfo = response

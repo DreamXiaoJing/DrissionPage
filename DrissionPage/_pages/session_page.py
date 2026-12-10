@@ -5,11 +5,13 @@
 @Website  : https://DrissionPage.cn
 @Copyright: (c) 2020 by g1879, Inc. All Rights Reserved.
 """
+from functools import lru_cache
 from pathlib import Path
-from re import search, DOTALL, IGNORECASE
+from re import search, sub, DOTALL, IGNORECASE
 from time import sleep
 from urllib.parse import urlparse
 
+from lxml.html import fromstring
 from tldextract import TLDExtract
 
 from .._base.base import BasePage
@@ -21,6 +23,13 @@ from .._functions.web import format_headers, NavResult
 from .._units.setter import SessionPageSetter
 
 
+@lru_cache(maxsize=4)
+def _get_tld_extract(suffixes_path):
+    """按后缀表路径缓存 TLDExtract，避免每次取 cookie 都重新加载后缀列表。"""
+    return TLDExtract(suffix_list_urls=['https://publicsuffix.org/list/public_suffix_list.dat',
+                                        f'file:///{suffixes_path}'])
+
+
 class SessionPage(BasePage):
     def __init__(self, session_or_options=None):
         super().__init__()
@@ -28,6 +37,9 @@ class SessionPage(BasePage):
         self._set = None
         self._encoding = None
         self._type = 'SessionPage'
+        self._lxml_root = None
+        self._lxml_root_response = None
+        self._lxml_root_encoding = None
         self._set_session_options(session_or_options)
         self._s_set_runtime_settings()
         if not self._session:
@@ -41,6 +53,21 @@ class SessionPage(BasePage):
         self._download_path = str(Path(self._session_options.download_path or '.').resolve())
         self.retry_times = self._session_options.retry_times
         self.retry_interval = self._session_options.retry_interval
+        self._stream = self._session_options.stream
+
+    def _get_lxml_root(self):
+        """返回当前响应对应的 lxml 根节点，响应未变时复用，避免每次查找元素都重新解析整个页面。"""
+        response = self._response
+        encoding = getattr(response, 'encoding', None)
+        if (self._lxml_root is None or self._lxml_root_response is not response
+                or self._lxml_root_encoding != encoding):
+            html = self.html
+            if html.startswith('<?xml '):
+                html = sub(r'^<\?xml.*?>', '', html)
+            self._lxml_root = fromstring(html)
+            self._lxml_root_response = response
+            self._lxml_root_encoding = encoding
+        return self._lxml_root
 
     def __call__(self, locator, index=1, timeout=None):
         return self.ele(locator, index=index)
@@ -110,6 +137,7 @@ class SessionPage(BasePage):
                 r.url = self._url
                 r.encoding = 'utf-8'
                 self._response = r
+                self._lxml_root = None
             return True
         if timeout is None:
             timeout = self._timeout
@@ -142,9 +170,7 @@ class SessionPage(BasePage):
             cookies = self.session.cookies
         else:
             if self.url:
-                ex_url = TLDExtract(
-                    suffix_list_urls=["https://publicsuffix.org/list/public_suffix_list.dat",
-                                      f"file:///{_S.suffixes_list}"]).extract_str(self._session_url)
+                ex_url = _get_tld_extract(_S.suffixes_list).extract_str(self._session_url)
                 domain = f'{ex_url.domain}.{ex_url.suffix}' if ex_url.suffix else ex_url.domain
                 cookies = tuple(c for c in iter_cookies(self.session.cookies)
                                 if domain in c.domain or c.domain == '')
@@ -171,6 +197,7 @@ class SessionPage(BasePage):
         retry, interval, is_file = self._before_connect(url, retry, interval)
         self._response = self._make_response(url=self._url, mode=mode, retry=retry, interval=interval,
                                              raise_err=raise_err, **kwargs)
+        self._lxml_root = None
 
         self._nav_result = NavResult()
         if self._response is not None:
@@ -206,6 +233,10 @@ class SessionPage(BasePage):
             kwargs['headers'].pop('Host')
         if not check_headers(kwargs, self._headers, 'timeout'):
             kwargs['timeout'] = self.timeout
+        if 'stream' not in kwargs:
+            stream = getattr(self, '_stream', None)
+            if stream is not None:
+                kwargs['stream'] = stream
 
         h = CaseInsensitiveDict(self._headers)
         for k, v in kwargs['headers'].items():
@@ -222,11 +253,13 @@ class SessionPage(BasePage):
                 elif mode == 'post':
                     r = self.session.post(url, **kwargs)
 
-                if r is not None and r.content:
+                if r is not None:
                     if self._encoding:
                         r.encoding = self._encoding
+                    if kwargs.get('stream'):
                         return r
-                    return set_charset(r)
+                    if r.content:
+                        return r if self._encoding else set_charset(r)
 
             except Exception as e:
                 err = e

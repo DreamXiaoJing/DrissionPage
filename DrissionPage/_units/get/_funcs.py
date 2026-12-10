@@ -36,7 +36,7 @@ class BlockSizeSetter(object):
         if isinstance(val, int) and val > 0:
             size = val
         elif isinstance(val, str):
-            units = {'b': 1, 'k': 1024, 'm': 1048576, 'g': 21474836480}
+            units = {'b': 1, 'k': 1024, 'm': 1048576, 'g': 1073741824}
             num = int(val[:-1])
             unit = units.get(val[-1].lower(), None)
             if unit and num > 0:

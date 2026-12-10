@@ -189,8 +189,11 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
         # 若css以>开头，表示找元素的直接子元素，要用page以绝对路径才能找到
         elif mode == 'css selector' and loc.lstrip().startswith('>'):
             loc = f'{html_or_ele.css_selector}{loc}'
-            if html_or_ele.owner:
-                html_or_ele = fromstring(html_or_ele.owner.html)
+            owner = html_or_ele.owner
+            if owner and getattr(owner, '_type', None) == 'SessionPage':
+                html_or_ele = owner._get_lxml_root()
+            elif owner:
+                html_or_ele = fromstring(owner.html)
             else:  # 接收html文本，无page的情况
                 html_or_ele = fromstring(html_or_ele('xpath:/ancestor::*').html)
 
@@ -225,10 +228,14 @@ def make_session_ele(html_or_ele, loc=None, index=1, method=None):
     # 各种页面对象
     elif isinstance(html_or_ele, BasePage):
         page = html_or_ele
-        html = html_or_ele.html
-        if html.startswith('<?xml '):
-            html = sub(r'^<\?xml.*?>', '', html)
-        html_or_ele = fromstring(html)
+        # SessionPage 的 html 在响应变化前不会变，复用已解析的 lxml 树，避免每次查找元素都解析全页
+        if the_type == 'SessionPage':
+            html_or_ele = html_or_ele._get_lxml_root()
+        else:
+            html = html_or_ele.html
+            if html.startswith('<?xml '):
+                html = sub(r'^<\?xml.*?>', '', html)
+            html_or_ele = fromstring(html)
 
     # ShadowRoot
     elif isinstance(html_or_ele, BaseElement):

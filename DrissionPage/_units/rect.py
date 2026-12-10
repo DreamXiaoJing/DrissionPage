@@ -54,8 +54,11 @@ class ElementRect(object):
 
     @property
     def viewport_click_point(self):
-        m = self._get_viewport_rect('padding')
-        return self.viewport_midpoint[0], m[1] + 3
+        # 一次 getBoxModel 同时获取 border 和 padding，避免重复请求 CDP
+        model = self._get_box_model()
+        border = model['border']
+        padding = model['padding']
+        return border[0] + (border[2] - border[0]) // 2, padding[1] + 3
 
     @property
     def screen_location(self):
@@ -96,8 +99,11 @@ class ElementRect(object):
         w, h = r.split(' ')
         return int(w), int(h)
 
+    def _get_box_model(self):
+        return self._ele.owner._run_cdp('DOM.getBoxModel', backendNodeId=self._ele._backend_id)['model']
+
     def _get_viewport_rect(self, quad):
-        return self._ele.owner._run_cdp('DOM.getBoxModel', backendNodeId=self._ele._backend_id)['model'][quad]
+        return self._get_box_model()[quad]
 
     def _get_page_coord(self, x, y):
         r = self._ele.owner._run_cdp_loaded('Page.getLayoutMetrics')['visualViewport']
