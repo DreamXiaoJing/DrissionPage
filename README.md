@@ -68,6 +68,7 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 - 集成大量常用功能，代码更优雅，功能强大稳定
 - 无处不在的等待和自动重试，使不稳定的网络变得易于控制，程序更稳定，编写更省心
 - 提供强大的下载工具，操作浏览器时也能享受快捷可靠的下载功能
+- 内置动作录制器，可把手动操作转换成 DrissionPage 代码
 - 允许反复使用已经打开的浏览器，无需每次运行从头启动浏览器，调试方便
 - 使用 ini 文件保存常用配置，自动调用，提供便捷的设置，远离繁杂的配置项
 - 内置 lxml 作为解析引擎，解析速度成几个数量级提升
@@ -130,6 +131,38 @@ page.set.fulfill('*security-check.html*', '<html><body>ok</body></html>')
 page.get('https://example.com/security-check.html')
 ```
 
+## 动作录制
+
+Chromium 页面新增 `page.recorder`，可以记录手动操作并生成 DrissionPage 代码：
+
+```python
+from DrissionPage import Chromium
+
+browser = Chromium()
+page = browser.latest_tab
+page.get('https://example.com')
+
+page.recorder.start()
+# 在浏览器里手动点击、输入、选择……
+page.recorder.stop()
+
+print(page.recorder.to_code())
+page.recorder.save('record.py')
+```
+
+也可以使用上下文管理器：
+
+```python
+with page.recorder:
+    ...
+code = page.recorder.to_code()
+```
+
+- 记录：页面跳转、左/右/中键点击、双击、文本输入、复选框/单选框、下拉选择。
+- `page.recorder.records` 查看原始记录；`clear()` 清空；`start(clear=True)` 可在开始前清空旧记录；`to_code(var='page')` 生成代码；`save(path)` 保存为可直接运行的脚本。
+- 同源 iframe 会自动生成 `get_frame()` 切换代码；跨域 iframe 会给出提示，DrissionPage 本身支持跨 iframe 查找。
+- 暂不记录：新标签页中的后续动作、文件上传路径、键盘特殊键、滚动、悬停和拖拽；Shadow DOM 内的元素定位可能需要手动调整。
+
 ## 下载器与数据记录
 
 - 外部 `DrissionGet` 替换为内置 `_units/get`（源自 DrissionGet 1.2.1），改用 curl_cffi，下载请求同样支持 TLS 指纹伪装。
@@ -162,6 +195,7 @@ page.get('https://example.com/security-check.html')
 | 下载器 | 外部 DrissionGet | 内置 DrissionGet |
 | 数据记录 | 外部 DrissionRecord | 内置 DrissionRecord 2.0.2 |
 | 请求拦截 | 无内置 fulfill | `set.fulfill()` |
+| 动作录制 | 无 | `page.recorder` |
 | 系统浏览器配置 | 复制目录 | 目录链接 |
 
 --- 

@@ -26,6 +26,7 @@ from .._functions.web import location_in_viewport, NavResult
 from .._units.actions import Actions
 from .._units.console import Console
 from .._units.listener import Listener
+from .._units.recorder import ActionRecorder
 from .._units.rect import TabRect
 from .._units.screencast import Screencast
 from .._units.scroller import PageScroller
@@ -62,6 +63,7 @@ class ChromiumBase(BasePage, Messenger):
         self._frame_id = None
         self._set = None
         self._screencast = None
+        self._recorder = None
         self._actions = None
         self._states = None
         self._has_alert = False
@@ -288,6 +290,13 @@ class ChromiumBase(BasePage, Messenger):
         if self._listener is None:
             self._listener = Listener(self)
         return self._listener
+
+    @property
+    def recorder(self):
+        """动作录制器，用于记录用户操作并生成 DrissionPage 代码。"""
+        if self._recorder is None:
+            self._recorder = ActionRecorder(self)
+        return self._recorder
 
     @property
     def states(self):
