@@ -509,6 +509,15 @@ class ActionRecorder(object):
                 if record.get('download'):
                     arg = 'new_tab=True' if record.get('download_new_tab') else ''
                     lines.append(f'{target}.ele({locator!r}).click.to_download({arg})')
+                elif _is_generic_locator(locator):
+                    # 纯结构路径容易受动态 DOM 影响，找不到时跳过，避免中断后续下载等动作。
+                    lines.append(f'ele = {target}.ele({locator!r}, timeout=1)')
+                    lines.append('if ele:')
+                    count = record.get('count') or 1
+                    if count > 1:
+                        lines.append(f'    ele.click.at(count={count})')
+                    else:
+                        lines.append('    ele.click()')
                 else:
                     count = record.get('count') or 1
                     if count > 1:
@@ -710,6 +719,14 @@ def _css_locator(locator):
     if not locator:
         return ''
     return locator if locator.startswith(('css:', 'xpath:', '@')) else f'css:{locator}'
+
+
+def _is_generic_locator(locator):
+    """判断是否为只靠标签层级生成的定位，这类定位容易受动态 DOM 影响。"""
+    if not locator:
+        return False
+    return not (locator.startswith(('xpath:', '@')) or '#' in locator or '[' in locator
+                or '"' in locator or "'" in locator)
 
 
 def _make_select_code(target, locator, record):
