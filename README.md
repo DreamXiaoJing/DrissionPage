@@ -159,9 +159,11 @@ code = page.recorder.to_code()
 ```
 
 - 记录：页面跳转、左/右/中键点击、双击、文本输入、复选框/单选框、下拉选择。
+- 录制期间新开的标签页会自动跟随，生成 `tab1 = page.browser.latest_tab` 切换代码。
+- 点击触发下载时会生成 `click.to_download()`；录制期间会启用下载管理，下载文件保存到当前下载路径，避免普通 `click()` 无法下载或不等待下载的问题。
 - `page.recorder.records` 查看原始记录；`clear()` 清空；`start(clear=True)` 可在开始前清空旧记录；`to_code(var='page')` 生成代码；`save(path)` 保存为可直接运行的脚本。
 - 同源 iframe 会自动生成 `get_frame()` 切换代码；跨域 iframe 会给出提示，DrissionPage 本身支持跨 iframe 查找。
-- 暂不记录：新标签页中的后续动作、文件上传路径、键盘特殊键、滚动、悬停和拖拽；Shadow DOM 内的元素定位可能需要手动调整。
+- 暂不记录：录制开始前已经打开的其他标签页、文件上传路径、键盘特殊键、滚动、悬停和拖拽；Shadow DOM 内的元素定位可能需要手动调整。
 
 ## 下载器与数据记录
 
