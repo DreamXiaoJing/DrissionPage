@@ -16,6 +16,12 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 
 您的星星是对我最大的支持💖
 
+> **说明：本仓库是 DrissionPage 的个人增强分支（fork），不是官方仓库。**
+>
+> 仓库地址：[DreamXiaoJing/DrissionPage](https://github.com/DreamXiaoJing/DrissionPage)
+>
+> 在保留原有 API 的基础上，重点改造了请求层、请求拦截、下载器和性能。与上游原版的差异见下方[「与原版的区别」](#differences)。
+
 --- 
 
 <table>
@@ -68,6 +74,95 @@ DrissionPage 是一个基于 python 的网页自动化工具。
 - 使用 POM 模式封装，可直接用于测试，便于扩展
 - 高度集成的便利功能，从每个细节中体现
 - 还有很多细节，这里不一一列举，欢迎实际使用中体验：D
+
+---
+
+<a id="differences"></a>
+# 🔀 与原版的区别
+
+本仓库基于上游 `dev` 分支（`5.0.0b1`）继续开发，当前版本为 `5.0.1`。以下差异以本仓库与上游 `dev` 对比，上游后续提交可能未同步。
+
+## 请求层：requests → curl_cffi
+
+- `SessionPage` 及内部 HTTP 请求由 `requests` 切换为 `curl_cffi`，请求时默认使用 `chrome` 的 TLS/JA3 指纹，降低被指纹识别的概率。
+- 新增 `SessionOptions.impersonate` / `SessionOptions.set_impersonate()`，以及运行时的 `SessionPage.set.impersonate()`；传 `None` 或 `False` 可关闭伪装。
+- 内部 CDP 连接使用 `Session(impersonate=None)`，不启用指纹伪装。
+- 适配 curl_cffi 的 `Response`、Cookie、编码探测和 `stream` 行为。
+- 依赖由 `requests` 改为 `curl_cffi>=0.17.1`，Python 最低版本由 3.6 提升到 3.10。
+
+兼容性注意：
+
+- `SessionPage` 不再接受 `requests.Session`；请使用 `SessionOptions`，或传入本库包装后的 `Session` 对象。
+- `Session.mount()` / `adapters` 和 `hooks` 仅为兼容接口保留，不会像 requests 那样生效。
+- curl_cffi 使用 c-ares 解析 DNS。如果系统 DNS 中存在不可达的 IPv6 DNS，首次请求可能多等约 2 秒；可显式指定 DNS：
+
+```python
+from DrissionPage import SessionPage
+
+page = SessionPage()
+
+# 方式一：给会话设置
+page.session.dns = '223.5.5.5'  # 或当前网络可用的 DNS
+
+# 方式二：单次请求指定
+page.get(url, dns='223.5.5.5')
+```
+
+## 请求拦截：set.fulfill()
+
+Chromium 页面新增 `set.fulfill()`、`set.cancel_fulfill()` 和 `set.real_response`：
+
+| 用法 | 行为 |
+|---|---|
+| `body` 为 `str` / `bytes` / `dict` / `list` | Request 阶段拦截，直接返回指定内容，不发起真实网络请求 |
+| `body=None` | Response 阶段读取服务器真实响应后原样放行，并记录到 `set.real_response` |
+| `body` 为函数 | Response 阶段把真实响应 dict 传给函数，返回修改后的 body；返回 `None` 表示不修改 |
+
+- `dict` / `list` 自动序列化为 JSON；未指定 `Content-Type` 时自动推断并补充 charset；声明为 JSON 时校验 body 是否合法。
+- 支持 `response_code`、`headers`、`content_type`、`encoding` 参数。
+- `set.real_response` 包含最近一次真实响应的 `url`、`status`、`headers`、`body`；3xx、204、304、流式响应等情况下 `body` 为 `None`。
+- 新增 `FetchManager` 统一调度 `fulfill`、代理认证和监听器使用的 Fetch 域，避免同时启用时互相覆盖。
+
+示例：
+
+```python
+page.set.fulfill('*security-check.html*', '<html><body>ok</body></html>')
+page.get('https://example.com/security-check.html')
+```
+
+## 下载器与数据记录
+
+- 外部 `DrissionGet` 替换为内置 `_units/get`（源自 DrissionGet 1.2.1），改用 curl_cffi，下载请求同样支持 TLS 指纹伪装。
+- 保留多线程/分块下载、重试、进度显示、日志、文件存在策略等接口。
+- 适配 curl_cffi 0.17.1 的流式读取；下载完成后的文件移动放到工作线程，避免阻塞 CDP 事件线程；修复最后一个线程退出/入队竞态和 `show_msg` 透传。
+- 外部 `DrissionRecord` 替换为内置 `_record`（DrissionRecord 2.0.2 源码），下载日志等内部使用不再需要单独安装；Excel 支持由 `openpyxl` 提供。
+- 依赖移除 `DrissionGet`、`DrissionRecord`，新增 `curl_cffi>=0.17.1`、`openpyxl`。
+
+## 浏览器用户目录
+
+- 使用 `use_system_user_path(True)`（未启用 `old_ver`）时，不再把系统 Chrome/Edge 用户目录复制到临时目录，而是创建目录链接（Windows 使用 `mklink /J` junction，其他平台使用 symlink）。
+- 启动更快、不占额外磁盘；但会直接使用系统真实配置目录，可能与正在运行的系统浏览器冲突。需要隔离环境时请指定独立的用户数据目录。
+- 退出清理只删除链接，不会删除系统真实目录；链接创建失败会抛出 `RuntimeError`。
+
+## 性能优化
+
+- `SessionPage` 按 response/encoding 缓存 lxml 根树，重复查找元素不再重新解析整页；`TLDExtract` 按后缀表缓存。
+- 元素查找：延迟解析 `objectId`，复用 `describeNode` 返回的标签；XPath JS 缓存；多选只派发一次 `change`。
+- 点击/状态：`viewport_click_point` 单次 `getBoxModel`，`is_clickable` 合并 JS，`is_displayed` 单次 JS。
+- 框架：递归遍历 `frameTree`，一次注册全部子帧。
+- 其他：`str.translate` 清理空白字符，优化 `any_of_s` / `any_of_c` 循环，`ChromiumTab` 创建改用 `Event` 等待，配置解析移除 `exec`，并修复下载/配置相关隐患。
+
+## 版本与依赖对比
+
+| 项目 | 上游原版（dev） | 本仓库 |
+|---|---|---|
+| 版本 | 5.0.0b1 | 5.0.1 |
+| Python | >=3.6 | >=3.10 |
+| HTTP 请求 | requests | curl_cffi>=0.17.1 |
+| 下载器 | 外部 DrissionGet | 内置 DrissionGet |
+| 数据记录 | 外部 DrissionRecord | 内置 DrissionRecord 2.0.2 |
+| 请求拦截 | 无内置 fulfill | `set.fulfill()` |
+| 系统浏览器配置 | 复制目录 | 目录链接 |
 
 --- 
 
